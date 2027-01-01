@@ -478,3 +478,20 @@ it('admits background work on a definitive failure and takes the claim back on R
     expect(driver.cameraClaim).toBeUndefined();
   } finally { vi.unstubAllGlobals(); }
 });
+
+it.each(['east-s7','east-s9'] as const)('admits background rows while %s is missing its parent', id => {
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  const {minX,maxX,minZ,maxZ} = bounds[id];
+  const driver = new Driver({
+    boards:[{id,bounds:bounds[id],floor:'white'},{id:'r16',bounds:bounds.r16,floor:'white'}],
+    eastRows:[id], low:true, camera:new PerspectiveCamera(),
+    fogFar:()=>5000, sceneGeometryMB:()=>0,inShadow:()=>false,
+    target:()=>({x:(minX+maxX)/2,z:(minZ+maxZ)/2}), standsOn:board=>board===id,
+    needed:()=>false,wanted:()=>false,mounted:()=>new Map(),canUnmount:()=>false,unmount(){},
+  },{
+    pending:()=>undefined,ready:()=>false,unavailable:()=>false,
+    requestable: (row:string) => mosaic.canRequestRow(row),
+    retry(){},yieldNorth:()=>false,reclaim(){},resumeDetail(){},
+  },new Selection('low'));
+  expect(driver.canReserve('r16')).toBe(true);
+});

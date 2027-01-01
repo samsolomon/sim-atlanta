@@ -263,6 +263,10 @@ export class SquareMosaic {
   private inflight = new Set<Promise<void>>();
   private failed = new Set<Section>();
   hasFailed(id: string) { return this.failed.has(id as Section); }
+  canRequestRow(id: string) {
+    return !isEastRow(id) || (this.areas.has(this.stem(id)) &&
+      (standsFree(id) || this.areas.has(neighbors[id][0])));
+  }
   /** Called when a failed section is no longer requested (the camera moved off it): its failure
    * notice no longer applies, and coming back loads it again. */
   onForget?: (d: Section) => void;
@@ -457,7 +461,7 @@ export class SquareMosaic {
       if (this.patches.has(id)) continue;
       if (next && this.reaches(id, next.x, next.z)) head(id);
       const now = calls(id);
-      if (this.areas.has(this.stem(id)) && (now || this.headingFor(id))) {
+      if (this.canRequestRow(id) && (now || this.headingFor(id))) {
         // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
         askedEast = true;
         if (this.eastGate && !this.eastGate(id, target)) {

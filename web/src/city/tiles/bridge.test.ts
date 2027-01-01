@@ -820,3 +820,36 @@ it('bounds a refusal that first appears when the built row reports its measured 
     if (!Array.isArray(mesh.material)) mesh.material.dispose();
   }
 });
+
+it('waits for occupied R16 to clear before making room for the strip', async () => {
+  const {d,host,crossing,ledger} = scene();
+  let occupied = true;
+  host.mounted = () => new Map([['r16',{group:new Group()}]]);
+  host.canUnmount = () => !occupied;
+  Object.assign(crossing,{waitingForRail:()=>occupied});
+  ledger.charge('near/r16',cost(51_914_768));
+  host.unmount = vi.fn(id => d.leave(id));
+  vi.useFakeTimers();
+  try {
+    const result = expect(d.makeRoom(cost(52_000_000),new AbortController().signal)).resolves.toBeUndefined();
+    await vi.advanceTimersByTimeAsync(15_050);
+    expect(host.unmount).not.toHaveBeenCalled();
+    occupied = false;
+    await vi.advanceTimersByTimeAsync(50);
+    await result;
+    expect(host.unmount).toHaveBeenCalledExactlyOnceWith('r16',true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('leaves R16 when the pending S1 destination is still beyond the camera clamp', () => {
+  const {d,host,crossing,east,west} = scene();
+  host.target = () => west;
+  host.standsOn = (id, p = west) => id === (p.x < 1800 ? 'r16' : 'east-s1');
+  host.mounted = () => new Map([['r16',{group:new Group()}]]);
+  crossing.pending = () => east;
+  d.tick(0);
+  expect(host.unmount).toHaveBeenCalledExactlyOnceWith('r16',true);
+  expect(d.permits('r16')).toBe(true);
+  crossing.pending = () => undefined;
+  expect(d.permits('r16')).toBe(false);
+});

@@ -13,6 +13,8 @@ export interface Crossing {
   pending(): Point | undefined;
   following?(): boolean;
   failed?(id: string): boolean;
+  requestable?(id: string): boolean;
+  waitingForRail?(): boolean;
   ready(id: string): boolean;
   unavailable(id: string): boolean;
   retry(): void;
@@ -53,10 +55,19 @@ export class Driver {
   // new ones while staging, then yield only as many as the checked peak needs.
   async makeRoom(extra: ReturnType<typeof cost>, signal: AbortSignal) {
     this.opening = true;
-    const deadline = performance.now()+15000;
+    let deadline = performance.now()+15000;
+    let railWait: number | undefined;
     while (!this.ledger.fits(extra)) {
       signal.throwIfAborted();
-      if (performance.now() >= deadline) throw Error('Strip opening busy');
+      const now = performance.now();
+      const waitingForRail = this.host.mounted().has('r16') && this.ledger.charged('near/r16') &&
+        this.crossing.waitingForRail?.();
+      if (waitingForRail) railWait ??= now;
+      else {
+        if (railWait !== undefined) deadline += now - railWait;
+        railWait = undefined;
+        if (now >= deadline) throw Error('Strip opening busy');
+      }
       if (!this.yielding.size) {
         const id = [...this.host.mounted().keys()].filter(id =>
           this.ledger.charged('near/'+id) && !this.active.has(id) && this.host.canUnmount!(id))
@@ -66,7 +77,7 @@ export class Driver {
           this.host.unmount(id,true);
           continue;
         }
-        if (!this.active.size) throw Error('Strip opening budget');
+        if (!this.active.size && !waitingForRail) throw Error('Strip opening budget');
       }
       await new Promise(resolve=>setTimeout(resolve,50));
     }
@@ -152,6 +163,9 @@ export class Driver {
     }
     return row;
   }
+  private intoS1(destination: Point) {
+    return this.host.standsOn!('east-s1',destination) && !this.host.standsOn!('r16',destination);
+  }
   private keep(id: string): boolean {
     if (this.returning()) {
       if (id === 'r16') return true;
@@ -160,7 +174,7 @@ export class Driver {
     }
     const destination = this.crossing.pending() ?? this.host.target!();
     if (this.deferEast(id,destination)) return false;
-    if (id === 'r16' && this.host.standsOn!('east-s1',destination) && !this.host.standsOn!(id,destination))
+    if (id === 'r16' && this.intoS1(destination))
       return false;
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
@@ -190,7 +204,8 @@ export class Driver {
     if (!this.host.low) return;
     const target = this.host.target!();
     const row = this.host.boards.find(board => !board.pinned && this.host.standsOn!(board.id,target));
-    if (row && !this.host.mounted().has(row.id) && !this.crossing.failed?.(row.id)) return row.id;
+    if (row && !this.host.mounted().has(row.id) && !this.crossing.failed?.(row.id) &&
+        this.crossing.requestable?.(row.id) !== false) return row.id;
   }
   canReserve(id: string) {
     const claim = this.cameraClaim;
@@ -225,7 +240,9 @@ export class Driver {
       const claim = this.cameraClaim;
       return !!claim && this.canYieldFor(id,claim) && !this.ledger.fits(this.peak(claim),true);
     }
-    if (this.host.low && this.host.standsOn!(id) && !this.returning()) return false;
+    const destination = this.crossing.pending();
+    const pendingS1 = id === 'r16' && destination && this.intoS1(destination);
+    if (this.host.low && this.host.standsOn!(id) && !this.returning() && !pendingS1) return false;
     const east = this.onEast();
     if (east && this.host.eastRows?.includes(id)) return east.permits(id);
     return this.leaving.has(id) && !this.keep(id);
