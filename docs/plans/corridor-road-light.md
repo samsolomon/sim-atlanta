@@ -40,5 +40,10 @@ is no pools code. The `CHECK_STRIP_OFF=1` build must report zero leaks when ther
 **Not measured.** How additive pools look beside the painted ground pools: the ground past the strip is not
 covered, so they should not double, but brightness needs matched stills.
 
+**Also for this route, listed and not fixed** (night stills of the combined build, `lamps-night.jpg` on #1590 at
+`b461b5d9`):
+- lampsA: the painted pool of the upper-left lamp is cut off by the embankment, lit on the lower ground only;
+- the seated bank lamps of #1595 have no pool.
+
 **Before any GO.** Build with the release overlay and release data: night stills of GA 400 near and far,
 before and after, a day still showing no change, High's join peak, and Low and strip-off byte checks.
