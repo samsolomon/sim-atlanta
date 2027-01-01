@@ -3,12 +3,12 @@ import type { StripRuntime } from '../../src/city/tiles/runtime';
 import { cost } from '../../src/city/tiles/selection';
 import { PAL } from '../../src/vignette/world';
 
-type Pack = { mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
+type Pack = { cuts:number[]; fill:number[][]; depths:Record<number,number>; mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
-const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,'#121421','#aca696'];
-const heights=[.03,.16,.048,0,.048,.065,.21];
+const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,PAL.asphalt,'#aca696','#706c69','#d7d5c9'];
+const heights=[.03,.16,.048,0,.048,.03,.21,.03,.048];
 
 function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   const {left,top,count,triangles,data}=pack;
@@ -25,9 +25,10 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
     const u=word(5*i)/50, v=word(5*i+2)/50, layer=raw.charCodeAt(5*i+4);
     const x=left+u, z=top+v, y=area.groundAt(x,z);
     if (y==null || layer>=heights.length) throw Error('Peachtree outside sharp terrain');
-    positions.set([x,y+heights[layer],z],3*i);
+    const depth=(pack.depths[i]??0)/100;
+    positions.set([x,y+heights[layer]-depth,z],3*i);
     normals[3*i+1]=127;
-    colour.set(surfaces[layer]);
+    colour.set(surfaces[layer]).multiplyScalar(1-.55*(depth/5)**3);
     if (pixels) {
       const k=Math.round(u*(size-1)/800)+size*Math.round(v*(size-1)/800);
       const a=pixels[k*4+3]/255;
@@ -44,6 +45,41 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   g.setAttribute('normal',new BufferAttribute(normals,3,true));
   g.setAttribute('color',colours);
   g.setIndex(new BufferAttribute(indices,1));
+  return g;
+}
+
+// Only the sharp Phipps leaf has openings. Never modify shared grid
+// indices or the original land buffers borrowed by the rail sampler.
+export function openApproaches(source:BufferGeometry, pack:Pick<Pack,'cuts'|'fill'>) {
+  const g=new BufferGeometry(), base=161*161;
+  const index=source.index!.array;
+  if (source.attributes.position.count!==base || index.length!==160*160*6)
+    throw Error('Unexpected Phipps terrain');
+  const skip=new Set(pack.cuts);
+  const out=new Uint16Array(index.length+3*(pack.fill.length-skip.size));
+  let j=0;
+  for (let i=0;i<index.length;i++) if (!skip.has(Math.floor(i/3))) out[j++]=index[i];
+  for (let i=0;i<3*pack.fill.length;i++) out[j++]=base+i;
+  g.setIndex(new BufferAttribute(out,1));
+  for (const [name,attr] of Object.entries(source.attributes)) {
+    const {array,itemSize}=attr;
+    const Type=array instanceof Int8Array ? Int8Array : Uint16Array;
+    const values=new Type(array.length+3*pack.fill.length*itemSize);
+    values.set(array);
+    let k=array.length;
+    for (const [face,...points] of pack.fill) {
+      const cell=Math.floor(face/2);
+      for (let i=0;i<6;i+=2) {
+        const x=points[i]/250-cell%160, z=points[i+1]/250-Math.floor(cell/160);
+        const [a,b,c]=face%2 ? [1-x,z,x-z] : [1-z,z-x,x];
+        for (let d=0;d<itemSize;d++) {
+          const at=(n:number)=>array[index[face*3+n]*itemSize+d];
+          values[k++]=Math.round(a*at(0)+b*at(1)+c*at(2));
+        }
+      }
+    }
+    g.setAttribute(name,new BufferAttribute(values,itemSize,attr.normalized));
+  }
   return g;
 }
 
@@ -121,22 +157,29 @@ export class PeachtreeStudy {
       if (!pack || this.active.has(key)) continue;
       const tile=runtime.detail?.getObjectByName(key) as Mesh|undefined;
       const map=(tile?.material as {map?:Texture})?.map;
-      if (!map) continue;
+      if (!tile || !map) continue;
       const sheet=map.image as HTMLCanvasElement|undefined;
       if (!sheet) continue;
       const id='near/peachtree/'+key;
       const mask=maskSheet(pack,map,sheet);
-      const bytes=mask.bytes+2*(21*pack.count+6*pack.triangles);
-      const resident=cost(bytes,pack.triangles,1);
+      const extra=pack.fill.length-pack.cuts.length;
+      const land=pack.cuts.length ? 2*(13*(161*161+3*pack.fill.length)+6*(160*160*2+extra)) : 0;
+      const bytes=mask.bytes+land+2*(21*pack.count+6*pack.triangles);
+      const resident=cost(bytes,pack.triangles+extra,1);
       const scratch=2*(5*pack.count+6*pack.triangles)+(night ? sheet.width**2*4 : 0);
-      if (!runtime.selection.charge(id,cost(bytes+scratch,pack.triangles,1))) continue;
+      if (!runtime.selection.charge(id,cost(bytes+scratch,pack.triangles+extra,1))) continue;
       try {
         const mesh=new Mesh(build(pack,area,sheet,night),parent.material);
+        const original=tile.geometry;
+        const cut=pack.cuts.length ? openApproaches(original,pack) : undefined;
         const restore=mask.apply();
+        if (cut) tile.geometry=cut;
         mesh.name=id;
         parent!.add(mesh);
         runtime.selection.charge(id,resident);
         this.active.set(key,{area,night,drop() {
+          if (cut && tile.geometry===cut) tile.geometry=original;
+          cut?.dispose();
           restore();
           mesh.removeFromParent();
           mesh.geometry.dispose();

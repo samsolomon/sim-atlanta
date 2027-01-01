@@ -79,13 +79,13 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   const crossings=new Set<Plan>();
   // A service loop shares the asphalt through the dropped kerb. Open
   // the walk on the signed side of each approach segment only.
-  function drive(axis:Plan[], half=2.5) {
+  function drive(axis:Plan[], half=2.5, lift=.03) {
     let prev:Point[]|undefined;
     axis.forEach(([x,z],i)=>{
       const a=axis[Math.max(0,i-1)], b=axis[Math.min(axis.length-1,i+1)];
       const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
       const row=[-half,half].map(w=>[x-w*Math.sin(angle),0,z+w*Math.cos(angle)]);
-      if (prev) surface([prev[0],row[0],row[1],prev[1]],asphalt,.03);
+      if (prev) surface([prev[0],row[0],row[1],prev[1]],asphalt,lift);
       prev=row;
     });
   }
@@ -165,7 +165,22 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
         if (!perimeter && colour===PAL.sidewalk) {
           const side=Math.hypot(points[0][0]-a[0],points[0][2]-a[1])<.01 ? -1 : 1;
           if (mouth(side)) surface(points,asphalt,.024);
-          else surface(points,walk,.174,start===n.east && side===1 ? 'station' : true);
+          else {
+            surface(points,walk,.174,start===n.east && side===1 ? 'station' : true);
+            // Turn the walk out along the edge of a dropped driveway.
+            // Keep the return entirely on the verge side.
+            for (const j of [0,1]) {
+              if (!open.includes(side*(i+2*j-1))) continue;
+              const outer=side===1 ? 3-j : j;
+              const p=points[outer], q=points[3-outer], r=points[outer^1];
+              const dx=p[0]-q[0], dz=p[2]-q[2];
+              const near=(t:number)=>[p[0]+t*dx,0,p[2]+t*dz];
+              const along=(t:number)=>[r[0]+t*dx,0,r[2]+t*dz];
+              const width=Math.min(.55,1.7/Math.hypot(r[0]-p[0],r[2]-p[2]));
+              const inset=(t:number)=>near(t).map((v,k)=>v+width*(along(t)[k]-v));
+              surface([p,near(.85),inset(.85),inset(0)],walk,.174,true);
+            }
+          }
         }
         // The raised walk already supplies the kerb edge.
         if (colour===PAL.lineYellow && half>4 && !perimeter && !crossing && !(mouth(1) && mouth(-1))) {
@@ -257,8 +272,9 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   drive([[3085.12,-10187.26],[3153.37,-10230.25],
     [3163.29,-10232.73],[3171.23,-10227.78],[3179.41,-10216.14],[3184.12,-10208.45],
     [3199,-10217],[3207,-10227],[3204,-10239],[3198,-10249.82]]);
-  // Remove the duplicate straight service chord through the hood.
-  clearPath([[3184.12,-10208.45],[2961.69,-10071.47]],4.5);
+  // c0a1bee0 is the return leg of the bus circuit. The bridge
+  // carries Lenox above it. Keep the approach on top at the abutment.
+  drive([[3184.12,-10208.45],[2961.69,-10071.47]],2.5,.014);
   // Continue the walk cleanup across the Wright join to the edge of
   // this crop. Leave the painted side-street mouths open.
   clearPath([[2962,-10348],[2977,-10321],[2988,-10302]],10);

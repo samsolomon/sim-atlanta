@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { Color, Float16BufferAttribute } from 'three';
+import { expect, it, vi } from 'vitest';
+import { BufferGeometry, BufferAttribute, Color, Float16BufferAttribute } from 'three';
 import { asphaltDecks, appendRoads, drawLenoxRoads, roadSheet } from './modelled-roads';
 import { PAL } from '../../src/vignette/world';
 
@@ -102,7 +102,7 @@ it('carries asphalt through both mapped service mouths and leaves the bend kerb 
       [3099.51,-10219.01],[3134.37,-10238.4],[3160,-10255],[3184,-10272],
       [3165,-10253],[2971.79,-10314.36],[2988.57,-10323.75],
       [3011.62,-10204.63],[3020.84,-10206.42],[3004.07,-10204.84],
-      [3104,-10064],[3108,-10062.38],[3101,-10022],[3105.23,-10024.9]]) {
+      [3000,-10095.06],[3140,-10181.28],[3104,-10064],[3108,-10062.38],[3101,-10022],[3105.23,-10024.9]]) {
     const covers=(t:number[][])=>{
       const cross=t.map(([u,,v],i)=>{
         const [r,,s]=t[(i+1)%3];
@@ -156,4 +156,25 @@ it('uses asphalt only on the two road treads and preserves the path, sides, soff
   asphaltDecks(bytes);
   const road=new Color(PAL.asphalt).toArray().map(v=>Math.round(v*255));
   expect([...bytes]).toEqual([...road,...other,...road]);
+});
+
+it('cuts only the specified Phipps faces and preserves the shared sharp grid',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {openApproaches}=await import('./peachtree-study');
+    const {railGrid}=await import('../../src/city/tiles/rail-grid.fixture');
+    const grid=railGrid(800,(x,z)=>100+2*x+4*z);
+    const original=new BufferGeometry();
+    original.setAttribute('position',new BufferAttribute(grid.p,3,true));
+    original.setIndex(new BufferAttribute(grid.index,1));
+    const cut=openApproaches(original,{cuts:[0,1],fill:[
+      [0,0,0,0,125,125,125],[1,0,0,125,125,125,0],
+    ]});
+    expect([...cut.index!.array.slice(0,3)]).toEqual([1,162,163]);
+    expect([...cut.attributes.position.array.slice(-9)]).toEqual([0,100,0,100,115,100,100,105,0]);
+    expect([...grid.index.slice(0,6)]).toEqual([0,161,162,0,162,1]);
+    expect(original.attributes.position.count).toBe(161*161);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

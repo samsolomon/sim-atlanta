@@ -93,26 +93,28 @@ def layers(rows):
     drives = []
     # Lenox passes under Phipps. The two missing strips of pavement in
     # the surface model must not expose the old ground-level lane paint.
-    tunnels, shadows, lips = [], [], []
+    tunnels, bores, cuts, rims, stripes = [], [], [], [], []
     for p, line in rows:
         if p['id'][:8] in ('1b5c0e64', 'd1d7e82d'):
             for rule in p['road_flags']:
                 if 'is_tunnel' in rule['values']:
                     a, b = [v*line.length for v in rule['between']]
                     tunnels.append(substring(line, a, b).buffer(10))
-                    # Give the mapped portals an illustrative recessed mouth
-                    # and concrete lip rather than ending the road in lawn.
-                    for at, direction in ((a, 1), (b, -1)):
-                        q = line.interpolate(at)
-                        u = line.interpolate(at+direction)
-                        dx, dz = u.x-q.x, u.y-q.y
-                        def slab(start, end, width):
-                            return sh.Polygon([(q.x+s*dx-t*dz, q.y+s*dz+t*dx)
-                                               for s,t in [(start,-width), (start,width),
-                                                           (end,width), (end,-width)]])
-                        shadows.append(slab(-3, .55, 5.5))
-                        lips.extend([slab(.5, 1.3, 7.9),
-                                     slab(-3, .5, 6.1).difference(slab(-4, 1, 5.5))])
+                    # Measured tunnel interval. The 5 m drop and approach
+                    # grade are illustrative. Continue the pavement under the roof.
+                    lo, hi = max(0, a-75), min(line.length, b+75)
+                    bores.append((line, lo, a, b, hi))
+                    for start, end in ((lo, a), (b, hi)):
+                        cut = substring(line, start, end).buffer(5.5, cap_style='flat')
+                        cuts.append(cut)
+                        rims.append(cut.buffer(.38, join_style='mitre').difference(cut))
+                    for m in range(math.ceil(lo)+2, int(hi)-4, 10):
+                        stripes.append(substring(line, m, m+3.5).buffer(.115, cap_style='flat'))
+    if len(bores) != 2:
+        raise ValueError('Expected both Lenox underpasses')
+    opening = sh.set_precision(sh.union_all(cuts), .02)
+    pavement = sh.union_all([substring(line, lo, hi).buffer(5.5, cap_style='flat')
+                             for line, lo, a, b, hi in bores])
     phipps = next(line for p, line in rows if p['id'].startswith('7145ad52'))
     kerbs = phipps.buffer(WIDTH['secondary']/2+2.4)
     runs = list(network(rows))
@@ -171,11 +173,15 @@ def layers(rows):
     # The Lenox study owns its own crop southeast of Wright. Leave room
     # for independent restoration at both the 512 and 1152 sheet sizes.
     duplicate = duplicate.difference(sh.box(2660, -10352, 3000, -9700))
-    cleanup = duplicate.difference(sh.union_all(mouths)).union(sh.union_all(tunnels)).simplify(.24)
-    return [sh.set_precision(g, .02) for g in (road, walk, marks, yellow, sh.union_all(shadows), sh.union_all(lips))], cleanup
+    cleanup = duplicate.union(sh.union_all(tunnels)).simplify(.24).difference(sh.union_all(mouths))
+    yellow = sh.union_all([p for p in sh.get_parts(yellow) if p.area >= .65])
+    flat = [g.difference(opening) for g in (road, walk, marks, yellow)]
+    shapes = flat + [pavement, sh.union_all(rims), sh.union_all(stripes)]
+    return [sh.set_precision(g, .02) for g in shapes], cleanup, bores, opening
 
 
-def packet(shapes, cleanup, left, top):
+def packet(shapes, cleanup, bores, opening, left, top):
+    cuts, fill, depths = [], [], {}
     # Clip to each drawn 5 m triangle before triangulation. Local 2 cm
     # coordinates share the exact diagonal across independently packed leaves.
     vertices, indices = {}, []
@@ -194,7 +200,7 @@ def packet(shapes, cleanup, left, top):
                 for b in range(z, z+50, 5):
                     cells.extend([[(a,b), (a,b+5), (a+5,b+5)], [(a,b), (a+5,b+5), (a+5,b)]])
             grid = sh.polygons(cells)
-            for layer, shape in zip((0, 1, 2, 4, 5, 6), shapes):
+            for layer, shape in zip((0, 1, 2, 4, 5, 6, 8), shapes):
                 # Discard point and line contacts at the edge of the box.
                 part = shape.intersection(box).buffer(0)
                 if part.is_empty:
@@ -202,6 +208,27 @@ def packet(shapes, cleanup, left, top):
                 faces = sh.constrained_delaunay_triangles(sh.intersection(grid, part, grid_size=.02))
                 for face in sh.orient_polygons(sh.get_parts(faces), exterior_cw=True):
                     indices.extend(vertex(p, layer) for p in list(face.exterior.coords)[:3])
+            if opening.intersects(box):
+                # Preserve the original diagonal and interpolate all terrain
+                # attributes in the client for the surviving part of each face.
+                for k, cell in enumerate(grid):
+                    if not opening.intersects(cell) or opening.touches(cell):
+                        continue
+                    u, v = cells[k][0]
+                    number = 2*((v-top)//5*160+(u-left)//5)+k%2
+                    cuts.append(number)
+                    pieces = sh.constrained_delaunay_triangles(cell.difference(opening, grid_size=.02))
+                    for face in sh.orient_polygons(sh.get_parts(pieces), exterior_cw=True):
+                        fill.append([number, *[round((p-origin)*50) for xy in list(face.exterior.coords)[:3]
+                                              for p, origin in zip(xy, (left, top))]])
+            if shapes[4].intersects(box):
+                for edge in sh.get_parts(sh.intersection(grid, shapes[4].boundary.intersection(box))):
+                    if edge.geom_type != 'LineString':
+                        continue
+                    for a, b in zip(edge.coords, list(edge.coords)[1:]):
+                        u, v, w, t = vertex(a, 6), vertex(b, 6), vertex(b, 7), vertex(a, 7)
+                        if u != v:
+                            indices.extend([u, v, w, u, w, t, w, v, u, t, w, u])
             # Only original walk rims get faces. No kerb across a leaf split.
             for edge in sh.get_parts(sh.intersection(grid, shapes[1].boundary.intersection(box))):
                 if edge.geom_type != 'LineString':
@@ -210,6 +237,12 @@ def packet(shapes, cleanup, left, top):
                     u, v, w, t = vertex(a, 1), vertex(b, 1), vertex(b, 3), vertex(a, 3)
                     if u != v:
                         indices.extend([u, v, w, u, w, t])
+    for (x, z, layer), index in vertices.items():
+        if layer in (5, 7, 8):
+            point = sh.Point(left+x/50, top+z/50)
+            line, lo, a, b, hi = min(bores, key=lambda r: r[0].distance(point))
+            m = line.project(point)
+            depths[index] = round(500*max(0, min(1, (m-lo)/(a-lo), (hi-m)/(hi-b))))
     raw = b''.join(struct.pack('<HHB', *p) for p in vertices)
     raw += struct.pack(f'<{len(indices)}H', *indices)
     clip = sh.box(left, top, left+800, top+800)
@@ -217,14 +250,14 @@ def packet(shapes, cleanup, left, top):
     for polygon in sh.get_parts(cleanup.intersection(clip).buffer(0)):
         for ring in (polygon.exterior, *polygon.interiors):
             rings.append([[round(x-left, 2), round(z-top, 2)] for x, z in ring.coords])
-    return dict(left=left, top=top, mask=rings, count=len(vertices), triangles=len(indices)//3,
+    return dict(left=left, top=top, mask=rings, cuts=cuts, fill=fill, depths=depths, count=len(vertices), triangles=len(indices)//3,
                 data=base64.b64encode(raw).decode('ascii'))
 
 
 if __name__ == '__main__':
-    shapes, cleanup = layers(list(features(json.loads(Path(sys.argv[1]).read_text()))))
+    shapes, cleanup, bores, opening = layers(list(features(json.loads(Path(sys.argv[1]).read_text()))))
     for shape in shapes:
         sh.prepare(shape)
-    packs = {f'0/{i}/{j}': packet(shapes, cleanup, 1400+800*(i-40), -11300+800*(j-26))
+    packs = {f'0/{i}/{j}': packet(shapes, cleanup, bores, opening, 1400+800*(i-40), -11300+800*(j-26))
              for i in (40, 41) for j in (26, 27)}
     Path(sys.argv[2]).write_text(json.dumps(packs))
