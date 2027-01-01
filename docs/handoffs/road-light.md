@@ -90,9 +90,17 @@ Rerun on `b6d033948`: `tsc`, strip-off (0 leaks), `pnpm test` (web 4,076, worker
 skipped), audit, seam 0.000, `strip_road.py` over the new pack, join peaks twice per arm on both dates. The
 unlit arm is the merge-base's bake (main 9d474425a).
 
-## State (High only, after R89; no GO yet)
+## State: held, not in the next strip rebuild (31 December 2026)
 
-Local until pushed. Main was frozen and is not merged past 9d474425a.
+**The light does not show in a release build.** Releases build with the road overlay (`strip_road.py`,
+`CITY_STRIP_ROAD=1`), which takes the lit GA 400 out of every near square and draws a corridor road with no light. On
+the checked pack, lit road vertices go from 5,706 to 8 (I-85 only). Every join figure and still above was taken without
+the overlay; running the overlay only showed that it completes.
+
+**Decided:** keep #1442 out of the combined rebuild with #1542 and #1586. No GO. The 24 reseated lamps wait with it.
+
+**To ship it:** light the corridor road. Not designed or priced. Its packet is shared by Low and High, so High needs a
+packet of its own or Low pays the bytes. Then take the join peaks and stills on an overlay build.
 
 ## Deploy
 
