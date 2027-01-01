@@ -423,6 +423,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
       const name = el('span');
       name.textContent = hit.name; // place and station names come from data: text, never markup
       row.append(name);
+      if (hit.detail) row.append(el('span', { class: 'a2-tag' }, hit.detail));
       if (hit.view) row.append(el('span', { class: 'a2-tag', 'aria-label': 'opens in 3D' }, '3D'));
       else if (view === 'city' && o.search && !o.search.inCity(hit.lon, hit.lat)) row.append(el('span', { class: 'a2-tag a2-tag-map' }, 'Map only'));
       row.onclick = (e) => {

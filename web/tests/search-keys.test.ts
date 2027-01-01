@@ -170,3 +170,51 @@ it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.js
     }
   }, '?view=city&clean&q=low&weather=clear&t=2026-12-29T14:00:00-05:00&cam=0,0,0,50,450');
 }, 100_000);
+
+it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.json'))('a shared City station reopens with its card and legacy links keep their pose', async () => {
+  const legacy = '?view=city&clean&q=low&weather=clear&cam=0,0,0,50,450&t=2026-12-29T19:00:00Z&speed=0';
+  await withPage(async ({ send, read, until, type, key }) => {
+    const cityReady = () => read<boolean>('!!window.__diorama');
+    const title = () => read<string | undefined>("document.querySelector('.a2-selection #card-content h2')?.textContent");
+    await until('legacy link in City', cityReady, 60_000);
+    expect(await title()).toBeUndefined();
+    expect(await read("Math.hypot(window.__diorama.target().x, window.__diorama.target().z)")).toBeLessThan(1);
+    expect(await read("window.__clock.now().toISOString()")).toBe('2026-12-29T19:00:00.000Z');
+
+    await key('k', 2);
+    await type('five points');
+    await read(`[...document.querySelectorAll('.a2-results [role=option]')].find(el => el.querySelector('span').textContent === 'Five Points').click()`);
+    await until('Five Points card', async () => await title() === 'Five Points');
+    await read("document.querySelector('button.a2-share').click()");
+    const href = await read<string>("document.querySelector('.a2-share-url').textContent");
+    const shared = new URL(href);
+    expect(shared.searchParams.get('station')).toMatch(/^marta:stop:/);
+    expect(shared.searchParams.get('speed')).toBe('0');
+
+    // Load through the share URL so startup has to restore the card.
+    await send('Page.navigate', { url: href });
+    await until('share navigation', () => read<boolean>("new URLSearchParams(location.search).has('station')"));
+    await until('restored station', async () => await cityReady() && await title() === 'Five Points', 60_000);
+    expect(await read("document.querySelector('#card-content .sub').textContent")).toBe('Red · Gold · Blue · Green');
+    const [x, z] = shared.searchParams.get('cam')!.split(',').map(Number);
+    const target = await read<{ x: number; z: number }>('window.__diorama.target()');
+    expect(target.x).toBeCloseTo(x, 0);
+    expect(target.z).toBeCloseTo(z, 0);
+  }, legacy);
+}, 160_000);
+
+it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.json'))('Armour Yard keeps its facility card when City search falls back to Map', async () => {
+  await withPage(async ({ send, read, until, type, key }) => {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await read("window.__shell.setView('city')");
+    await until('City', () => read<boolean>('!!window.__diorama'), 60_000);
+    await key('k', 2);
+    await type('Armour Yard');
+    const choice = `[...document.querySelectorAll('.a2-results [role=option]')].find(el => el.querySelector('span').textContent === 'Armour Yard')`;
+    expect(await read(`${choice}.textContent`)).toContain('Map only');
+    expect(await read(`(${choice}.click(), document.querySelector('#view3d-canvas').style.opacity)`)).toBe('0');
+    await until('animated Map arrival', () => read<boolean>('window.__diorama === null'));
+    expect(await read("document.querySelector('.a2-selection #card-content h2')?.textContent")).toBe('Armour Yard');
+    expect(await read("document.querySelector('#card-content .sub')?.textContent")).toBe('MARTA rail maintenance facility');
+  }, '?view=map&clean&q=low&weather=clear&t=2026-12-29T19:00:00Z&speed=0#15/33.7539/-84.3916');
+}, 100_000);
