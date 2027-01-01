@@ -297,7 +297,10 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
 // Read only the Lenox neighbourhood of these two marked sheets.
 function crop(width:number, west:boolean) {
   const n=width-1, left=west ? Math.floor(n*.58) : 0;
-  return {left,top:Math.floor(n*.19),w:west ? width-left : Math.ceil(n*.46),h:Math.ceil(n*.56)};
+  // Wright reaches farther north on the east sheet. Include the outer
+  // drive vertices and their second bilinear sample in the saved crop.
+  const top=Math.floor(n*(west ? .19 : .17));
+  return {left,top,w:west ? width-left : Math.ceil(n*.46),h:Math.ceil(n*.75)-top};
 }
 export function cropBytes(east:number,west:number) {
   const a=crop(east,false),b=crop(west,true);
