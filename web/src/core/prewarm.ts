@@ -45,7 +45,7 @@ export interface Prewarmer {
   /** Scan the scene for never-drawn objects (after an area mounts or freight arrives). */
   scan(): void;
   /** Draw up to `maxObjects` of them in one scratch render. Returns how many it drew. */
-  step(maxObjects?: number, singleColdDraw?: boolean): number;
+  step(maxObjects?: number, singleColdDraw?: boolean, deferDepth?: boolean): number;
   /**
    * Upload a finished group's buffers (and compile its programs) a batch per frame before it shows:
    * every drawable in it is drawn once on the scratch layer, whether or not its material has
@@ -221,7 +221,7 @@ export function createPrewarmer(
         depthQueue.push(d);
       });
     },
-    step(maxObjects = 4, singleColdDraw = false) {
+    step(maxObjects = 4, singleColdDraw = false, deferDepth = false) {
       // A finished area waits on these to mount: they go first, and alone.
       if (aheads.length) return stepAhead();
       const batch: Drawable[] = [];
@@ -244,7 +244,7 @@ export function createPrewarmer(
       if (batch.length) { draw(batch); return batch.length; }
       // Then the depth programs, once nothing else waits, and only once every casting light has its
       // shadow map: the swap needs one to stand in for, or the pass would allocate and fill the real one.
-      if (depthQueue.length && !depthReady()) return 0;
+      if (deferDepth || (depthQueue.length && !depthReady())) return 0;
       while (depthQueue.length && batch.length < maxObjects) {
         const o = depthQueue.shift()!;
         const k = depthKey(o);

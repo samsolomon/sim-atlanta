@@ -1726,7 +1726,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
-  const installSunShadowGate = () => gateSunShadows(renderer.shadowMap, sun, camera, () => perf.shadowUpdate());
+  let refreshedSun = false;
+  const installSunShadowGate = () => gateSunShadows(renderer.shadowMap, sun, camera, () => {
+    refreshedSun = true;
+    perf.shadowUpdate();
+  });
   installSunShadowGate();
   const onContextRestored = () => {
     // Three installs a fresh WebGLShadowMap when the renderer's context is restored.
@@ -3494,6 +3498,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   const frame = (ts: number) => {
+    refreshedSun = false;
     if (mosaic?.priority && (options.follow?.active ||
         (mosaic.priority.size && [...mosaic.priority].every(id => mosaic.areas.has(id))))) {
       if (__CITY_STRIP__ && square && mosaic.direct && mosaic.direct !== 'r16' && !options.follow?.active && mosaic.priority.size === 1) {
@@ -4016,7 +4021,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const t = performance.now();
       // A phone can spend a whole frame linking one new material. Keep the
       // adaptive batch for uploads, where many objects share a compiled program.
-      if (prewarmer.step(prewarmBatch, low)) {
+      // The scratch camera deliberately bypasses culling. A depth batch
+      // can add 12 colour and 12 depth draws to a full shadow refresh.
+      if (prewarmer.step(prewarmBatch, low, refreshedSun)) {
         const ms = performance.now() - t;
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;
