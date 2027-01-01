@@ -86,7 +86,7 @@ export function drawArmourBuffer(body: Builder, line: Line, end: number, west = 
   }
 }
 
-export function silhouette(body: Builder, m: Matrix4, cq400 = false) {
+export function silhouette(body: Builder, m: Matrix4, stripe?: string) {
   const side = CAR_WIDTH / 2, length = CAR_LENGTH / 2;
   const at = (x: number, y: number, z: number) => {
     const e = m.elements;
@@ -97,9 +97,9 @@ export function silhouette(body: Builder, m: Matrix4, cq400 = false) {
   const low = .34, top = 3.66;
   // Across the distance band the body keeps a shallow bevel at its shoulders.
   // Use the same box faces, with the bevel expressed by corner positions.
-  body.quad(at(-side, top, -length), at(-side, top, length), at(side, top, length), at(side, top, -length), cq400 ? '#aeb2b6' : '#969c9e');
+  body.quad(at(-side, top, -length), at(-side, top, length), at(side, top, length), at(side, top, -length), stripe ? '#aeb2b6' : '#969c9e');
   body.quad(at(-side, low, -length), at(side, low, -length), at(side, low, length), at(-side, low, length), '#4f5556');
-  if(cq400) {
+  if(stripe) {
     for (const sign of [-1,1]) {
       const z=sign*length;
       body.quad(at(sign*side,low,z),at(sign*side,top,z),at(-sign*side,top,z),at(-sign*side,low,z),'#303740');
@@ -109,7 +109,7 @@ export function silhouette(body: Builder, m: Matrix4, cq400 = false) {
       };
       body.quad(at(sign*side,low,-z),at(sign*side,top,-z),at(sign*side,top,z),at(sign*side,low,z),'#c3c7ca');
       for(const m of [-1,1])panel(m*5.35-4.35,m*5.35+4.35,1.62,1.11,'#1d232b');
-      panel(-length+.5,length-.5,1.12,.30,'#2f6fc0');
+      panel(-length+.5,length-.5,1.12,.30,stripe);
     }
     return;
   }

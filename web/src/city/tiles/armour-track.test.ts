@@ -199,20 +199,22 @@ it.runIf(root)('checks the first approach against the staged sharp terrain',asyn
 it('keeps two groups of dark windows and a stripe per Low side on 12 quads',()=>{
   const stock=armourGeometry({tier:'low'});
   try {
-    const g=stock.sets[1].cars[0];
-    expect(g.index!.count).toBe(72);
-    const {color,position}=g.attributes;
-    const count=(side:number,paint:string)=>{
-      const sample=new Color(paint);
-      let n=0;
-      for(let i=0;i<position.count;i++) {
-        if(position.getX(i)*side>0 && new Color().fromBufferAttribute(color,i).getHex()===sample.getHex()) n++;
+    const palette=['#2f6fc0','#efbd2f','#ec8a2b'];
+    for(const [car,g] of stock.sets[1].cars.entries()) {
+      expect(g.index!.count).toBe(72);
+      const {color,position}=g.attributes;
+      const count=(side:number,paint:string)=>{
+        const sample=new Color(paint);
+        let n=0;
+        for(let i=0;i<position.count;i++) {
+          if(position.getX(i)*side>0 && new Color().fromBufferAttribute(color,i).getHex()===sample.getHex()) n++;
+        }
+        return n;
+      };
+      for(const side of [-1,1]){
+        expect(count(side,'#1d232b')).toBe(8);
+        expect(count(side,palette[Math.min(car,5-car)])).toBe(4);
       }
-      return n;
-    };
-    for(const side of [-1,1]){
-      expect(count(side,'#1d232b')).toBe(8);
-      expect(count(side,'#2f6fc0')).toBe(4);
     }
   } finally {stock.releaseStatic(); stock.dispose();}
 });

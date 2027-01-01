@@ -19,14 +19,16 @@ export function armourGeometry(options: ArmourOptions) {
   const {berths,pilotLine,rimMetres,shuntLine}=armourLayout();
   const distant=indexedArmourCar(false);
   const high=options.tier==='high';
-  let shell: BufferGeometry | undefined;
-  if(!options.pilot && !high) {
+  // One flat stripe per car. Mirror blue, gold and orange around the
+  // coupled middle. All three shells are released after the static copy.
+  const shells=options.pilot || high ? [] : ['#2f6fc0','#efbd2f','#ec8a2b'].map(stripe=>{
     const cars=new Builder();
-    silhouette(cars,new Matrix4(),true);
+    silhouette(cars,new Matrix4(),stripe);
     const raw=cars.geometry();
-    shell=mergeVertices(raw);
+    const shell=mergeVertices(raw);
     raw.dispose();
-  }
+    return shell;
+  });
   const parked=options.pilot ? [] : armourParked();
   const moving={id:armourShuntId,matrices:armourPair(options.pilot ? pilotLine : shuntLine,
     options.pilot ? rimMetres : armourShuntAt(0).metres),geometry:distant};
@@ -56,7 +58,7 @@ export function armourGeometry(options: ArmourOptions) {
   }
   // High parks in the distant batch. Keep the same pick and Follow matrices.
   const sets=[{...moving,cars:moving.matrices.map(()=>distant)},...parked.map(set=>({
-    ...set,cars:shell ? set.matrices.map(()=>shell!) : [],
+    ...set,cars:shells.length ? set.matrices.map((_,i)=>shells[Math.min(i,5-i)]) : [],
   }))];
   const components=[...sets.flatMap(set=>set.cars),...structure.map(part=>part.geometry)];
   return {
@@ -67,7 +69,7 @@ export function armourGeometry(options: ArmourOptions) {
       for(const part of structure) part.geometry.dispose();
       structure.length=0;
       sets.length=0;
-      shell?.dispose();
+      for(const shell of shells)shell.dispose();
     },
     dispose() { distant.dispose(); },
   };
