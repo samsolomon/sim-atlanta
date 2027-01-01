@@ -23,7 +23,7 @@ async function packet({hash,bytes},signal){
   }catch(e){if(n||signal?.aborted)throw e;}
 }
 // The mesh and paint of a near square, as City picks them (child() in runtime.ts). High's third and fourth squares
-// wear Low's mesh, but where I-85 runs they have one of their own, with an image that leaves its old paint out.
+// wear Low's mesh, but where a highway runs they have one of their own, with High's road and its image.
 export function near(row,slot,tier){
   const spec=row[slot<2?tier:'low'],outer=tier==='high'&&slot>1&&row.outer;
   return outer?{...spec,mesh:outer.mesh,paint:outer.paint,decoded:spec.decoded+outer.mesh.bytes-spec.mesh.bytes,

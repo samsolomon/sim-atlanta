@@ -137,8 +137,10 @@ for(const key of world.keys){
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
-  // High's third and fourth squares wear Low's mesh. Where I-85 runs they need it too, and an image without its old paint.
-  if(highways.i85[key])row.outer={paint:put(read(name+'-i85-512.png')),
+  // High's third and fourth squares wear Low's detail. Where a highway runs they need High's road instead: it carries
+  // the lamps' light, so all four near squares draw one road to their shared edges. I-85 also needs an image without
+  // its old paint.
+  if(highways.i85[key]||highways.mainline[key]?.idx?.length)row.outer={paint:highways.i85[key]?put(read(name+'-i85-512.png')):row.paint[512],
     mesh:file(addHighways(lit({buildings:[...buildings,...cell.units?.slice(0,4)??[]],roofs,trees:trees.slice(0,low)},key+' outer'),key,'high',roads))};
   rows.push(row);
 }

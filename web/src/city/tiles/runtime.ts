@@ -52,7 +52,7 @@ export function child(row: Row, slot: number, far: boolean, tier: Tier) {
   const width = row.coverage[2] - row.coverage[0];
   const key = far ? row.far ?? 'far' + width : '' + width;
   const detail = row[slot < 2 ? tier : 'low'];
-  const outer = !far && slot > 1 && tier === 'high' ? row.outer : undefined;    // with I-85, which Low does not draw
+  const outer = !far && slot > 1 && tier === 'high' ? row.outer : undefined;    // High's lit road, and I-85
   const terrain = far ? row.coarse : row.terrain;
   const mesh = far ? row.skyline : outer?.mesh ?? detail.mesh;
   const bank = far ? undefined : row.bank;

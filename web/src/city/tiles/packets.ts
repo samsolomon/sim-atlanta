@@ -19,7 +19,7 @@ export interface MeshPacket extends Packet {
 }
 export type Box = [number, number, number, number];
 export type Row = {
-  // Low's square with I-85 in it, and its image without I-85's old paint. Only for High's third and fourth place.
+  // Low's square with High's road in it, and its image (without I-85's old paint). Only for High's third and fourth place.
   outer?: { mesh: MeshPacket; paint: Packet };
   key: string; crowns: number; patches?: [number,number,number][]; y?: number; coverage: Box; bounds: Box;
   /** The shared index of this row's own far ground, where open track needs more detail. */

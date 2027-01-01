@@ -17,8 +17,10 @@ from strip_street_spots import OUT as SPOTS, surfaces
 
 LAWN = (0xb5, 0xbd, 0x97)     # tile_surface.py's ground
 
-# The squares with I-85. High draws it there in its third and fourth square too, from a mesh of their own.
+# The squares with I-85, and those with GA 400 or I-85. High draws their road in its third and fourth square from a
+# mesh of their own.
 I_85 = {'0/40/31', '0/41/30', '0/41/31', '0/42/30'}
+ROAD_SQUARES = I_85 | {'0/40/26', '0/40/27', '0/41/26', '0/41/27', '0/41/28', '0/41/29'}
 
 RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
 
@@ -89,6 +91,20 @@ def checked(root, ref):
     return body
 
 
+def road_light(mesh):
+    """The points and light of a mesh's lit road: compact.mjs stores ROAD_BASE + 1000 * light in base."""
+    base = mesh['base']
+    road = (base >= -32000) & (base <= -31000)
+    return mesh['p'].reshape(-1,3)[road], base[road]
+
+
+def same_road(key, outer, high):
+    """High's four near squares draw one road: a square in third or fourth place must not lose its light,
+    or cut a shared edge differently from its neighbour."""
+    if not all(np.array_equal(a,b) for a,b in zip(road_light(outer),road_light(high))):
+        raise ValueError(('Outer square road differs from High',key))
+
+
 def audit(root, original):
     index = json.loads(checked(root,json.loads((root / 'strip.json').read_bytes())))
     old = json.loads(original.read_bytes())['nodes']
@@ -97,10 +113,10 @@ def audit(root, original):
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):
         raise ValueError('Missing or duplicate strip cell')
-    # Without it City quietly shows Low's square, with I-85 as paint.
+    # Without it City quietly shows Low's square: an unlit road, and I-85 as paint.
     outer = {r['key'] for r in index['rows'] if r.get('outer')}
-    if outer != I_85:
-        raise ValueError(('Wrong squares with I-85 of their own',sorted(outer ^ I_85)))
+    if outer != ROAD_SQUARES:
+        raise ValueError(('Wrong squares with a road of their own',sorted(outer ^ ROAD_SQUARES)))
 
     records = json.loads(checked(root,index['reservations']))
     sites = {'Buckhead','Lenox','Lindbergh Center'}
@@ -196,11 +212,15 @@ def audit(root, original):
             if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes']+(row['bank']['bytes'] if bank else 0) or (
                     spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])+(len(bank['p'])//3 if bank else 0)):
                 raise ValueError('Cost mismatch')
+        high = arrays(row['high']['mesh'])
         if 'outer' in row:
-            # Low's square with I-85 in it.
+            # Low's square with High's road in it.
             m,plain = arrays(row['outer']['mesh']),arrays(row['low']['mesh'])
-            if len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style']):
+            if key in I_85 and (len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style'])):
                 raise ValueError(('No I-85 in the outer square',key))
+            same_road(key, m, high)
+        elif len(road_light(high)[1]):
+            raise ValueError(('High road without an outer square',key))
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
         ground = terrain_height(pos.reshape(-1,3)/40, shared[str(width)], shape[1])
         meshes = [row['low']['mesh'], row['high']['mesh']] + ([row['outer']['mesh']] if 'outer' in row else [])
