@@ -79,6 +79,14 @@ class StreetSpots(unittest.TestCase):
         ends = [way([(0, -7000), (100, -7000)]), way([(100, -7000), (200, -7000)])]
         self.assertTrue(s.kerbside(ends)(100, -6993.3, ends[0], 4))
 
+    def test_a_deck_without_a_sidewalk_seats_a_lamp_on_its_tread(self):
+        try:
+            import numpy, scipy, shapely  # noqa: F401  (City Python)
+        except ImportError:
+            self.skipTest('needs City Python')
+        level = next(level for shape, level, _ in s.surfaces() if shape.contains(shapely.Point(2015, -10900)))
+        self.assertAlmostEqual(level(2015, -10900), -30.93, delta=.03)
+
     def test_one_head_per_spot_and_the_nearer_controller_keeps_it(self):
         shared = [10.0, 0.0, 0, 0]
         same_way = s.one_head_each([dict(key='c', at=(0, 0), heads=[[0.0, 0.0, 282, 0]]),

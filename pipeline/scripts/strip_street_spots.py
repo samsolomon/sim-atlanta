@@ -31,7 +31,7 @@ WIDTH = {'motorway': 13, 'trunk': 14, 'primary': 13, 'secondary': 11, 'tertiary'
          'residential': 7.5, 'unclassified': 7, 'service': 4.5}
 LIT = ('trunk', 'primary', 'secondary')
 GA400 = 'T Harvey Mathis Parkway'
-DATUM, TREAD = 323.8, .27          # City's zero in NAVD88, and a deck sidewalk above its plane (decks.py)
+DATUM = 323.8                      # City's zero in NAVD88
 # Signals are drawn along these roads, busiest crossing first. Weights are rough daily
 # volumes in thousands, from docs/plans/buckhead-traffic-people.md.
 MAIN = ('Peachtree Road', 'Piedmont Road', 'Lenox Road')
@@ -288,7 +288,14 @@ def surfaces():
     sys.path.insert(0, str(HERE.parent / 'prototypes/ga400'))
     import decks
     import shapely as sh
-    out = [(d.shape, lambda x, z, d=d: float(d.level(x, z)) - DATUM + TREAD, True) for d in decks.load()]
+    out = []
+    for d in decks.load():
+        walks = sh.union_all([sh.Polygon(w) for w in d.walks])
+
+        def tread(x, z, d=d, walks=walks):     # the deck's tread, and a sidewalk's kerb only on a sidewalk
+            kerb = decks.KERB if walks.intersects(sh.Point(x, z)) else 0
+            return float(d.level(x, z)) - DATUM + decks.LIFT + kerb
+        out.append((d.shape, tread, True))
     for key, part in json.loads(gzip.decompress((HERE.parent / 'prototypes/ga400/mainline.json.gz').read_bytes())).items():
         col, row = map(int, key.split('/')[1:])
         # The pack's units: 1/40 m from 300 m outside the square and 100 m below City's zero.
