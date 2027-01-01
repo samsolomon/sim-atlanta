@@ -21,9 +21,9 @@ The worst pair of squares has 9,504, against about 10,300 approved.
 
 | Where | In 0/41/31 | In 0/42/30 | Could free |
 |---|---:|---:|---|
-| Deck sides and undersides | 2,197 | 1,551 | The most: about 480 and 330, where two faces in line could be one within 1 cm. Estimated. Check that no gap opens along the barriers, and that the piers still meet the deck. |
+| Deck sides and undersides | 2,197 | 1,551 | **Not yet.** #1077 may bring the camera almost to the ground, and then they show. Wait for that decision. About 480 and 330, where two faces in line could be one within 1 cm. Estimated. Check that no gap opens along the barriers, and that the piers still meet the deck. |
 | Barriers and columns | 1,342 | 1,150 | About 8 and 32 in the same way. |
-| White and yellow lines | 1,562 | 929 | About 42 and 18 in the same way. |
+| White and yellow lines | 1,562 | 929 | About 42 and 18 in the same way. Look here first. |
 | Asphalt | 782 | 610 | Not counted. The levels are read from it, so leave it for last. |
 
 Waiting for room: the solid line at the northbound split near (2597, −6890), about 10 triangles, and the shorter cracks in `i85-merge-marks.md`.
