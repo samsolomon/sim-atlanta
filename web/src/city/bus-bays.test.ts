@@ -115,24 +115,33 @@ it.skipIf(!r92)('keeps one Bay F owner at the actual January handoff', () => {
   }
 });
 
-it.skipIf(!r92)('ends the Route 39 hold at the missing eastbound Sidney Marcus snap', () => {
+it.skipIf(!r92)('keeps Route 39 moving on the eastbound Sidney Marcus carriageway', () => {
   const timetable = new BusTimetable(pack!);
   const buses = makeBuses();
   const start = Date.parse('2027-01-08T17:00:00-05:00');
   const id = 'marta:bus:trip:1010-61200-20270108';
-  const sample = (second: number) => {
-    const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
-    buses.update([report], second * 1000, undefined, id, 0, false, true);
-    return buses.positions.find(bus => bus.id === id);
-  };
   try {
-    const last = sample(133);
-    expect(last?.x).toBeCloseTo(2266.602, 2);
-    expect(sample(134)?.x).toBe(last?.x);
-    expect(sample(135)?.x).toBe(last?.x);
-    expect(sample(136)).toBeUndefined();
-    expect(buses.leftMappedRoads(id)).toBe(true);
-    expect(sample(186)).toBeUndefined();
+    let lastX = -Infinity;
+    for (let second = 133; second <= 438; second++) {
+      const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+      const snap = buses.snap(report);
+      expect(snap, `second ${second}`).not.toBeNull();
+      buses.update([report], second * 1000, undefined, id, 0, false, true);
+      const drawn = buses.positions.find(bus => bus.id === id);
+      if (second >= 135 && second <= 437) {
+        expect(drawn?.x, `second ${second}`).toBeGreaterThanOrEqual(lastX - 0.1);
+      }
+      expect(drawn?.x).toBeCloseTo(snap!.x, 5);
+      lastX = drawn!.x;
+      if (second === 186) {
+        expect(snap?.run.name).toBe('Sidney Marcus Boulevard Northeast');
+        expect(snap?.z).toBeGreaterThan(-7997);
+        expect(snap?.run.pts[0][0]).toBeLessThan(snap!.run.pts.at(-1)![0]);
+        const westbound = buses.snap({ ...report, bearing: { ...report.bearing!, value: 270 } });
+        expect(westbound?.run).not.toBe(snap?.run);
+      }
+    }
+    expect(lastX).toBeGreaterThan(3280);
   } finally {
     buses.dispose();
   }
