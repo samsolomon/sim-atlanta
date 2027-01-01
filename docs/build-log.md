@@ -8344,3 +8344,11 @@ across nearby platforms with the same name and shows each once. All four fit on
 one line at 384 pixels wide.
 
 [Phone width](log/station-card/phone.jpg) · [Desktop](log/station-card/desktop.jpg)
+
+### 2026-12-31 · Why the houses stayed blurry
+
+We dragged 201 metres into Virginia Highland and waited 105 seconds for the houses to sharpen. The phone never asked for the ground. The surprise was which number stopped it. Memory and draw calls both fit, but the next block needed room for 470,000 triangles on top of 1,145,031 already on the books. That put it 115,031 over the Low limit. The block behind us still had a claim on the space because it was close enough to see.
+
+Once its coloured model was ready, we let that block give up its detail. On the same phone the roofs, trees and streets appeared 2.62 seconds after we released the delayed response. The camera stayed put.
+
+![Virginia Highland on Low after S5 loaded, looking north from x 2450 and z −3099 at 490 m](log/east-residency/s5.jpg)

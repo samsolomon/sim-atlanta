@@ -28,6 +28,61 @@ function scene() {
   return {d,ledger,host,crossing,east,west};
 }
 
+function eastSeam(triangles: number) {
+  const {host,crossing,ledger} = scene();
+  const target = {x:2450,z:-3098.76};
+  const mounted = new Map([['east-s4',{group:new Group()}]]);
+  host.mounted = () => mounted;
+  host.target = () => target;
+  host.eastRows = ['east-s4','east-s5'];
+  host.boards = host.eastRows.map((id,i) => ({
+    id, bounds:{minX:1800,maxX:3500,minZ:-4100+800*i,maxZ:-3300+800*i}, floor:'white',
+  }));
+  host.standsOn = (id,p=target) => id === (p.z < -3300 ? 'east-s4' : 'east-s5');
+  crossing.pending = () => undefined;
+  ledger.charge('shared',cost(0,670980));
+  ledger.charge('near/east-s4',cost(0,triangles));
+  return {driver:new Driver(host,crossing,ledger),host,crossing,target,mounted};
+}
+
+it('lets the refused manual row retry after its unneeded partner has far coverage',async()=>{
+  const {driver,host,crossing,target,mounted} = eastSeam(474051);
+  const build = vi.fn(async()=>true);
+  await expect(driver.section('east-s5',build,'dropped')).rejects.toBe('dropped');
+  driver.tick(0);
+  crossing.ready = () => true;
+  crossing.following = () => true;
+  driver.tick(250);
+  crossing.following = () => false;
+  host.needed = id => id === 'east-s4';
+  driver.tick(500);
+  expect(host.unmount).not.toHaveBeenCalled();
+  host.needed = () => false;
+  driver.tick(750);
+  expect(host.unmount).toHaveBeenCalledWith('east-s4',true);
+  expect(driver.permits('east-s4')).toBe(true);
+  target.z = -3324;
+  expect(driver.permits('east-s4')).toBe(false);
+  target.z = -3280;
+  expect(driver.permits('east-s4')).toBe(true);
+  mounted.clear();
+  driver.leave('east-s4');
+  expect(driver.mayBuildEast('east-s4',target)).toBe(false);
+  expect(driver.mayBuildEast('east-s5',target)).toBe(true);
+  await driver.section('east-s5',build,'dropped');
+  expect(build).toHaveBeenCalledOnce();
+});
+
+it('keeps both east rows when the second peak fits on Low',async()=>{
+  const {driver,host,crossing,mounted} = eastSeam(350000);
+  crossing.ready = () => true;
+  await driver.section('east-s5',async()=>true,'dropped');
+  mounted.set('east-s5',{group:new Group()});
+  driver.tick(0);
+  driver.tick(105000);
+  expect(host.unmount).not.toHaveBeenCalled();
+});
+
 it('keeps S1 through the first attempt and retry, then yields to the plain backing',()=>{
   const {d,host,crossing,west}=scene();
   expect(d.mayBuildEast('east-s1',west)).toBe(false);

@@ -2006,6 +2006,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const stream: StreamCity | import('./tiles/driver').Driver | undefined = mosaic && square && streaming !== 'off'
     ? new (__CITY_STRIP__ && bridge ? bridge.driverClass({
       pending: () => mosaic.pendingTarget,
+      following: () => !!options.follow?.active,
       ready: id => !!eastFar?.rows.includes(id),
       unavailable: id => !!eastFar?.unavailable?.(id),
       retry: () => mosaic.rerun(),
