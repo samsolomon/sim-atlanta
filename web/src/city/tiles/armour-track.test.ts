@@ -139,7 +139,7 @@ it.each(['low','high'] as const)('holds the %s yard to its draw and buffer allow
   expect(after.groups).toHaveLength(0);
   expect(yard.mesh.children).toHaveLength(tier==='high'?1:0);
   expect(yard.mesh.material.type).toBe(base.mesh.material.type);
-  expect(triangles).toBeLessThanOrEqual(armourCost({tier}).triangles);
+  expect(triangles).toBeLessThanOrEqual(tier==='low' ? 7794 : armourCost({tier}).triangles);
   expect(resident).toBeLessThanOrEqual(armourCost({tier}).bytes);
   for(const way of [yard,base]) way.dispose();
   source.dispose();

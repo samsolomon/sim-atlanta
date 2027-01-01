@@ -14,6 +14,7 @@ import { extensions } from '../north-profile-study';
 import { clipZ, mouthZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
 import { armourLayout, drawArmourBacking, drawArmourTrack } from './armour-track';
 import { armourPair, armourShuntAt, armourShuntId } from './armour-stock';
+import { northTurnout } from './armour-fan';
 import { armourGeometry, type ArmourOptions } from './armour-draw';
 
 // One indexed draw. The southern suffix is present only while the detailed
@@ -120,6 +121,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     pts.splice(0,pts.findIndex(p=>p[1]>clipZ),[x,clipZ]);
   }
   const tracks = [...roads.values()];
+  if(armour && !armour.pilot)tracks.push(...northTurnout(roads.get('NR')!));
   // Add grade breaks to each crossing of the section. In the pocket all
   // roads use the same height at a given z, including the four frogs.
   const lines = tracks.map(pts=>pts.flatMap(([x,z],i)=>{

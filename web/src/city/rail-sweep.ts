@@ -78,3 +78,51 @@ export function sweepRails(body: Pick<Builder,'quad'>, lines: readonly Line[], g
     sweep([-gauge/2,gauge/2],.045,0,low ? '#c0b7a9' : '#d4cebf');
   }
 }
+
+// Static turnouts on one level pad. The ordinary rail sweep unions the
+// ballast and stock rails. Its transverse cuts extend through every road,
+// so join adjacent faces back along each straight pair of edges before
+// uploading. Keep bends, frogs and changes of width as real boundaries.
+export function sweepYard(body: Pick<Builder,'quad'>, lines: readonly Line[], gauge: number, high:boolean) {
+  type Strip = {a:number[]; b:number[]; c:number[]; d:number[]; colour:Parameters<Builder['quad']>[4]};
+  const ends=new Map<string,Strip>();
+  const key=(l:number[],r:number[])=>[l[1],l[2],Math.round(l[0]*1e6),Math.round(r[0]*1e6)].join('/');
+  const straight=(a:number[],b:number[],c:number[])=>Math.abs(
+    (b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]))<1e-7;
+  const emit=({a,b,c,d,colour}:Strip)=>body.quad(a,b,c,d,colour);
+  sweepRails({quad(a,b,c,d,colour){
+    if(a[1]===-.01) { body.quad(a,b,c,d,colour); return; }
+    const start=key(a,d), prior=ends.get(start);
+    if(prior) {
+      ends.delete(start);
+      if(straight(prior.a,a,b)&&straight(prior.d,d,c)){
+        a=prior.a;
+        d=prior.d;
+      } else emit(prior);
+    }
+    ends.set(key(b,c),{a,b,c,d,colour});
+  }},lines,gauge,true);
+  for(const strip of ends.values())emit(strip);
+  if(!high)return;
+  // Common sleeper stations avoid crossing ties. One timber spans the
+  // entire switch until there is daylight between the ballast shoulders.
+  const ties=new Map<number,number[][]>();
+  for(const road of lines)for(let i=1;i<road.length;i++){
+    const [x,z]=road[i-1],[u,v]=road[i];
+    const dx=(u-x)/(v-z), scale=Math.hypot(1,dx);
+    for(let t=Math.ceil(z/3)*3;t<v;t+=3){
+      const row=ties.get(t)??[];
+      row.push([x+dx*(t-z),scale]);
+      ties.set(t,row);
+    }
+  }
+  for(const [t,row] of ties){
+    row.sort(([a],[b])=>a-b);
+    for(let i=0;i<row.length;i++){
+      const left=row[i][0]-1.22*row[i][1];
+      while(i+1<row.length && row[i+1][0]-row[i][0]<=1.6*(row[i][1]+row[i+1][1]))i++;
+      const right=row[i][0]+1.22*row[i][1];
+      body.quad([left,-.035,t-.12],[left,-.035,t+.12],[right,-.035,t+.12],[right,-.035,t-.12],'#4f4438');
+    }
+  }
+}
