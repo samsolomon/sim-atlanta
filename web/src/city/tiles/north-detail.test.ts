@@ -277,7 +277,7 @@ it('adds only the protected Low freight ribbon, retaining it after denial and R1
     const far=way.mesh.geometry;
     const delta=(far.index!.count-before.mesh.geometry.index!.count)/3;
     console.log('Protected Low ribbon',delta);
-    expect(delta).toBe(336);
+    expect(delta).toBe(396);
     way.approachDetail(0,1,()=>-90,[3088,-10128]);
     expect(ledger.total().triangles).toBeGreaterThan(500);
     way.setR16(true);

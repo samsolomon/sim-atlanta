@@ -236,6 +236,7 @@ export function nsFarSections(): ProfilePoint[] {
  * their atlas pixels belong to the road or ground underneath. */
 export function drawBuckheadNsFar(body: Draw, surface: Draw = body, hood = false) {
   lenoxFaces(body,hood);
+  if (hood) drawLowRails(body);
   surface = belowLenox(surface);
   const points = nsFarSections();
   const { line, sample } = frame(points);
@@ -364,7 +365,12 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
 /** Low's local overlay clears the resident ribbon and follows the fitted
  * ground grade through crests the coarse ribbon leaves to the atlas. */
 export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325, heights?: Float64Array) {
-  body = belowLenox(body);
+  drawLowRails(belowLenox(body), eye, radius, heights);
+}
+
+// Without an eye, emit just the resident join. Keep the same section
+// vertices on both sides of the handoff, including the bridge exit ring.
+function drawLowRails(body: Draw, eye?: P2, radius = 325, heights?: Float64Array) {
   const far = nsFarSections();
   // The route and fitted ribbon are immutable. Number both ends even
   // for spans outside this cell so adjacent cells share exact heights.
@@ -377,17 +383,25 @@ export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325, heigh
     return p;
   };
   for (const route of nsRoute) {
-    const { line, sample } = frame(runningPoints(route));
+    const points = runningPoints(route);
+    const { line, sample } = frame(points);
+    const exit = route.bridges[0][2];
     const at = (s: number, i: number) => section(datumAt(sample(s),i), s === line.length);
-    const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
+    const close = (p: {x: number; z: number}) => eye && Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
     for (let i = 1; i < line.cum.length; i++) {
       const s = line.cum[i - 1], t = line.cum[i];
       slot += 2;
-      if (!close(sample((s + t) / 2))) continue;
+      const resident = points[i][1] >= exit;
+      if (resident === !!eye) continue;
+      if (eye && !close(sample((s + t) / 2))) continue;
+      // Without ties, subpixel rails read as dashed lane lines on Low.
+      // Broaden the paint around each rail centre, preserving the gauge.
+      const width = resident ? .20 : railWidth;
       const a = at(s,slot-2), b = at(t,slot-1);
       for (const o of [-nsRailGauge / 2, nsRailGauge / 2])
-        band(body, a, b, o - railWidth / 2, o + railWidth / 2, railLift, steel);
+        band(body, a, b, o - width / 2, o + width / 2, railLift, steel);
     }
+    if (!eye) continue;
     const ties = frame(route.points);
     const tie = (s: number, i: number) => section(datumAt(ties.sample(s),i), false);
     for (let s = .36; s + .11 < ties.line.length; s += s < 8 ? .72 : nsTiePitch) {
