@@ -161,7 +161,12 @@ it('uses asphalt only on the two road treads and preserves the path, sides, soff
 it('cuts only the specified Phipps faces and preserves the shared sharp grid',async()=>{
   vi.stubGlobal('__PEACHTREE__',{});
   try {
-    const {openApproaches}=await import('./peachtree-study');
+    const {openApproaches,approachDrop}=await import('./peachtree-study');
+    const ramp:[number,number,number][]=[[0,0,0],[45,0,3],[75,0,5]];
+    expect(approachDrop([ramp],60,2)).toBe(4);
+    expect(approachDrop([ramp],75,-2)).toBe(5);
+    expect(approachDrop([ramp],60,6)).toBe(0);
+    expect(approachDrop([ramp],80,0)).toBe(0);
     const {railGrid}=await import('../../src/city/tiles/rail-grid.fixture');
     const grid=railGrid(800,(x,z)=>100+2*x+4*z);
     const original=new BufferGeometry();

@@ -3,7 +3,8 @@ import type { StripRuntime } from '../../src/city/tiles/runtime';
 import { cost } from '../../src/city/tiles/selection';
 import { PAL } from '../../src/vignette/world';
 
-type Pack = { cuts:number[]; fill:number[][]; depths:Record<number,number>; mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
+type Ramp = [number,number,number][];
+type Pack = { ramps:Ramp[]; cuts:number[]; fill:number[][]; depths:Record<number,number>; mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
@@ -46,6 +47,27 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   g.setAttribute('color',colours);
   g.setIndex(new BufferAttribute(indices,1));
   return g;
+}
+
+// The rail grid stays intact. Only ground traffic on the four exposed
+// approaches follows the lower grade, and only while its leaf is admitted.
+export const activeRamps=new WeakMap<object,Ramp[]>();
+export let rampRevision=0;
+export function approachDrop(ramps:Ramp[],x:number,z:number) {
+  let best=5.5**2, drop=0;
+  for (const line of ramps) for (let i=1;i<line.length;i++) {
+    const [a,b,start]=line[i-1], [c,d,end]=line[i];
+    const dx=c-a, dz=d-b;
+    const t=((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz);
+    if ((i===1 && t<0) || (i===line.length-1 && t>1.01)) continue;
+    const u=Math.max(0,Math.min(1,t));
+    const r=(x-a-u*dx)**2+(z-b-u*dz)**2;
+    if (r<best) {
+      best=r;
+      drop=start+u*(end-start);
+    }
+  }
+  return drop;
 }
 
 // Only the sharp Phipps leaf has openings. Never modify shared grid
@@ -173,12 +195,17 @@ export class PeachtreeStudy {
         const original=tile.geometry;
         const cut=pack.cuts.length ? openApproaches(original,pack) : undefined;
         const restore=mask.apply();
-        if (cut) tile.geometry=cut;
+        if (cut) {
+          tile.geometry=cut;
+          activeRamps.set(area,pack.ramps);
+          rampRevision++;
+        }
         mesh.name=id;
         parent!.add(mesh);
         runtime.selection.charge(id,resident);
         this.active.set(key,{area,night,drop() {
           if (cut && tile.geometry===cut) tile.geometry=original;
+          if (cut && activeRamps.delete(area)) rampRevision++;
           cut?.dispose();
           restore();
           mesh.removeFromParent();

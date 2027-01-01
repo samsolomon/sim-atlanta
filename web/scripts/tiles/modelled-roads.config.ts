@@ -16,6 +16,20 @@ export default defineConfig(env=>{
         if (code.split(anchor).length!==2) throw Error('Check road study anchor '+anchor);
         code=code.replace(anchor,text);
       }
+      if (id.endsWith('/city/tiles/street-height.ts')) {
+        edit('return this.generation;', 'return this.generation+rampRevision;');
+        const anchor='const last = this.last;';
+        edit(anchor,`if (x>2450 && x<2750 && z> -11050 && z< -10700) {
+          const leaf=this.source.railAreas.get('0/41/26');
+          const ramps=leaf && activeRamps.get(leaf);
+          if (ramps) {
+            const y=leaf.groundAt(x,z);
+            if (y!=null) return y-approachDrop(ramps,x,z);
+          }
+        }
+        `+anchor);
+        return "import {activeRamps,approachDrop,rampRevision} from '../../../scripts/tiles/peachtree-study';\n"+code;
+      }
       if (id.endsWith('/city/tiles/strip-road.ts')) {
         // Both initial upload and context restore read a fresh colour copy.
         edit('function read(spec: RoadPacket, data: ArrayBuffer)', 'function read(spec: RoadPacket, data: ArrayBuffer, study=false)');

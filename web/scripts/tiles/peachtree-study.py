@@ -107,7 +107,9 @@ def layers(rows):
                     for start, end in ((lo, a), (b, hi)):
                         cut = substring(line, start, end).buffer(5.5, cap_style='flat')
                         cuts.append(cut)
-                        rims.append(cut.buffer(.38, join_style='mitre').difference(cut))
+                        # Widen sideways only. No raised transverse strip at grade.
+                        outer = substring(line, start, end).buffer(5.88, cap_style='flat')
+                        rims.append(outer.difference(cut))
                     for m in range(math.ceil(lo)+2, int(hi)-4, 10):
                         stripes.append(substring(line, m, m+3.5).buffer(.115, cap_style='flat'))
     if len(bores) != 2:
@@ -184,7 +186,15 @@ def packet(shapes, cleanup, bores, opening, left, top):
     cuts, fill, depths = [], [], {}
     # Do not project the top of a buried retaining wall through the
     # surface street. Allow two quantisation steps at the portal joints.
+    ramps = []
     exposed = shapes[4].boundary.intersection(opening.buffer(.04))
+    for line, lo, a, b, hi in bores:
+        for start, end in ((lo, a), (hi, b)):
+            ramp = substring(line, start, end)
+            # Remove the transverse wall where the ramp meets flat road.
+            head = substring(ramp, 0, 1).buffer(5.6, cap_style='flat').buffer(.05)
+            exposed = exposed.difference(head)
+            ramps.append([[x, z, 5*ramp.project(sh.Point(x, z))/ramp.length] for x, z in ramp.coords])
     # Clip to each drawn 5 m triangle before triangulation. Local 2 cm
     # coordinates share the exact diagonal across independently packed leaves.
     vertices, indices = {}, []
@@ -253,7 +263,7 @@ def packet(shapes, cleanup, bores, opening, left, top):
     for polygon in sh.get_parts(cleanup.intersection(clip).buffer(0)):
         for ring in (polygon.exterior, *polygon.interiors):
             rings.append([[round(x-left, 2), round(z-top, 2)] for x, z in ring.coords])
-    return dict(left=left, top=top, mask=rings, cuts=cuts, fill=fill, depths=depths, count=len(vertices), triangles=len(indices)//3,
+    return dict(left=left, top=top, mask=rings, ramps=ramps if cuts else [], cuts=cuts, fill=fill, depths=depths, count=len(vertices), triangles=len(indices)//3,
                 data=base64.b64encode(raw).decode('ascii'))
 
 
