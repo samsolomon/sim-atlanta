@@ -1,3 +1,4 @@
+import { runSync } from '../../core/slice';
 import { Matrix4, Vector3 } from 'three';
 import { extraStorage, washRoad, northLead, returnLeg } from './armour-west';
 import { bed } from './north-track';
@@ -6,7 +7,7 @@ import { ladderLinks, storageRoads, westSpineEnd } from '../../models/landmarks/
 import { shopRoads } from '../../models/landmarks/armour-shop-plan';
 import { drawArmourBuffer } from '../../models/landmarks/armour-yard';
 import { Line, type Builder, type P2 } from '../../vignette/geom';
-import { sweepYard } from '../rail-sweep';
+import { sweepYardSteps } from '../rail-sweep';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { armourLayout, armourRailhead, armourWorld } from './armour-track';
 
@@ -77,7 +78,11 @@ function wash(body:Builder,line:Line) {
   }
 }
 
-export function drawFan(body:Builder, high:boolean, north=true) {
+export function drawFan(...args: Parameters<typeof drawFanSteps>) {
+  return runSync(drawFanSteps(...args));
+}
+
+export function* drawFanSteps(body:Builder, high:boolean, north=true) {
   const paths=fanLines();
   const west=paths[0], lead=paths.at(-2)!, curve=paths.at(-1)!, washLine=paths.at(-3)!;
   const extras=paths.slice(-10,-3);
@@ -109,7 +114,7 @@ export function drawFan(body:Builder, high:boolean, north=true) {
     const [east,z]=armourWorld([u,-x]);
     return [east,padHead+y,z];
   };
-  sweepYard({quad(a,b,c,d,colour){
+  yield* sweepYardSteps({quad(a,b,c,d,colour){
     body.quad(point(a),point(b),point(c),point(d),colour);
   }},roads,TRACK_GAUGE,high);
   if(!north)return;

@@ -1,4 +1,5 @@
-import { drawFan } from './armour-fan';
+import { runSync } from '../../core/slice';
+import { drawFanSteps } from './armour-fan';
 import { Matrix4, Mesh, type BufferGeometry } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from '../../vignette/geom';
@@ -15,7 +16,11 @@ export function armourCost({tier,pilot}: ArmourOptions) {
   return tier==='high' ? {bytes:1572864,triangles:27000} : {bytes:704000,triangles:8100};
 }
 
-export function armourGeometry(options: ArmourOptions) {
+export function armourGeometry(...args: Parameters<typeof armourGeometrySteps>) {
+  return runSync(armourGeometrySteps(...args));
+}
+
+export function* armourGeometrySteps(options: ArmourOptions) {
   const {berths,pilotLine,rimMetres,shuntLine}=armourLayout();
   const distant=indexedArmourCar(false);
   const high=options.tier==='high';
@@ -33,28 +38,43 @@ export function armourGeometry(options: ArmourOptions) {
   const moving={id:armourShuntId,matrices:armourPair(options.pilot ? pilotLine : shuntLine,
     options.pilot ? rimMetres : armourShuntAt(0).metres),geometry:distant};
   const structure:{geometry: BufferGeometry; matrix:Matrix4; light:boolean}[]=[];
-  if (!options.pilot) {
-    const site=buildArmourShopShell(true,true);
-    const [x,z]=armourWorld([0,0]);
-    const matrix=new Matrix4().makeRotationY(-Math.atan2(.1522215,.9883464)).setPosition(x,landOriginY+249.6,z);
-    for (const [i,child] of site.group.children.entries()) {
-      if (!(child instanceof Mesh)) continue;
-      const geometry=child.geometry as BufferGeometry;
-      geometry.deleteAttribute('aSurface');
-      structure.push({geometry:mergeVertices(geometry),matrix,light:i===1});
+  let complete = false;
+  try {
+    if (!options.pilot) {
+      yield 'Armour cars';
+      const site=buildArmourShopShell(true,true);
+      const [x,z]=armourWorld([0,0]);
+      const matrix=new Matrix4().makeRotationY(-Math.atan2(.1522215,.9883464)).setPosition(x,landOriginY+249.6,z);
+      for (const [i,child] of site.group.children.entries()) {
+        if (!(child instanceof Mesh)) continue;
+        const geometry=child.geometry as BufferGeometry;
+        geometry.deleteAttribute('aSurface');
+        structure.push({geometry:mergeVertices(geometry),matrix,light:i===1});
+        geometry.dispose();
+        child.material.dispose();
+      }
+      yield 'Armour shop';
+      const stops=new Builder();
+      for(const line of [...berths,shuntLine]) {
+        const at=line.length-.48;
+        drawArmourBuffer(stops,line,at,false,armourRailhead(line,at),false);
+      }
+      yield 'Armour buffers';
+      drawArmourTrack(stops,high,false);
+      yield 'Armour track';
+      yield* drawFanSteps(stops,high);
+      yield 'Armour fan';
+      const geometry=stops.geometry();
+      structure.push({geometry:mergeVertices(geometry),matrix:new Matrix4(),light:false});
       geometry.dispose();
-      child.material.dispose();
     }
-    const stops=new Builder();
-    for(const line of [...berths,shuntLine]) {
-      const at=line.length-.48;
-      drawArmourBuffer(stops,line,at,false,armourRailhead(line,at),false);
+    complete = true;
+  } finally {
+    if (!complete) {
+      for (const part of structure) part.geometry.dispose();
+      for (const shell of shells) shell.dispose();
+      distant.dispose();
     }
-    drawArmourTrack(stops,high,false);
-    drawFan(stops,high);
-    const geometry=stops.geometry();
-    structure.push({geometry:mergeVertices(geometry),matrix:new Matrix4(),light:false});
-    geometry.dispose();
   }
   // High parks in the distant batch. Keep the same pick and Follow matrices.
   const sets=[{...moving,cars:moving.matrices.map(()=>distant)},...parked.map(set=>({

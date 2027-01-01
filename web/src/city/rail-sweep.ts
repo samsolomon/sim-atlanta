@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import type { Builder } from '../vignette/geom';
 
 type Point = readonly [number, number];
@@ -5,7 +6,11 @@ type Line = readonly Point[];
 
 // Union the running strips at shared switches. Inputs are ordered by
 // increasing z, with common point objects at the mapped connections.
-export function sweepRails(body: Pick<Builder,'quad'>, lines: readonly Line[], gauge: number, low: boolean) {
+export function sweepRails(...args: Parameters<typeof sweepRailSteps>) {
+  return runSync(sweepRailSteps(...args));
+}
+
+export function* sweepRailSteps(body: Pick<Builder,'quad'>, lines: readonly Line[], gauge: number, low: boolean) {
   // Shared endpoints use one ring even where the first branch segment
   // diverges from the through road. Use the main (or NX) tangent there.
   const rings = new Map<Point, number>();
@@ -16,6 +21,7 @@ export function sweepRails(body: Pick<Builder,'quad'>, lines: readonly Line[], g
   });
   const cuts = [...new Set(lines.flatMap(line => line.map(p => p[1])))].sort((x,y) => x-y);
   for (let i = 1; i < cuts.length; i++) {
+    yield 'Rail cut';
     const z0 = cuts[i-1], z1 = cuts[i];
     const active = lines.flatMap(line => {
       const j = line.findIndex(p => p[1] >= z1);
@@ -83,14 +89,18 @@ export function sweepRails(body: Pick<Builder,'quad'>, lines: readonly Line[], g
 // ballast and stock rails. Its transverse cuts extend through every road,
 // so join adjacent faces back along each straight pair of edges before
 // uploading. Keep bends, frogs and changes of width as real boundaries.
-export function sweepYard(body: Pick<Builder,'quad'>, lines: readonly Line[], gauge: number, high:boolean) {
+export function sweepYard(...args: Parameters<typeof sweepYardSteps>) {
+  return runSync(sweepYardSteps(...args));
+}
+
+export function* sweepYardSteps(body: Pick<Builder,'quad'>, lines: readonly Line[], gauge: number, high:boolean) {
   type Strip = {a:number[]; b:number[]; c:number[]; d:number[]; colour:Parameters<Builder['quad']>[4]};
   const ends=new Map<string,Strip>();
   const key=(l:number[],r:number[])=>[l[1],l[2],Math.round(l[0]*1e6),Math.round(r[0]*1e6)].join('/');
   const straight=(a:number[],b:number[],c:number[])=>Math.abs(
     (b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]))<1e-7;
   const emit=({a,b,c,d,colour}:Strip)=>body.quad(a,b,c,d,colour);
-  sweepRails({quad(a,b,c,d,colour){
+  yield* sweepRailSteps({quad(a,b,c,d,colour){
     if(a[1]===-.01) { body.quad(a,b,c,d,colour); return; }
     const start=key(a,d), prior=ends.get(start);
     if(prior) {
