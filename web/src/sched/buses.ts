@@ -1,0 +1,59 @@
+import type { BusState, Pattern, RoutesFile, TimetableFile } from '../model/types';
+import { Schedule } from './engine';
+
+type Calls = Pick<Pattern, 'stops' | 'dist'>;
+type BusPattern = Omit<Pattern, keyof Calls | 'dep'> & { calls: number; dep: number[] | null };
+type BusTable = Omit<TimetableFile['timetables'][number], 'patterns'> & { patterns: BusPattern[] };
+
+export interface BusTimetablePack {
+  routes: RoutesFile;
+  calls: Calls[];
+  timetable: Omit<TimetableFile, 'timetables'> & { timetables: BusTable[] };
+}
+
+export class BusTimetable {
+  private readonly schedule: Schedule;
+
+  constructor(pack: BusTimetablePack) {
+    const timetables = pack.timetable.timetables.map(table => ({
+      ...table,
+      patterns: table.patterns.map(({ calls, dep, ...p }) => {
+        const points = pack.calls[calls];
+        if (!points || points.stops.length !== p.arr.length || points.dist.length !== p.arr.length ||
+            (dep && dep.length !== p.arr.length)) throw new Error('Invalid bus timetable pattern');
+        return { ...p, ...points, dep: dep ?? p.arr };
+      }),
+    }));
+    this.schedule = new Schedule(pack.routes, { ...pack.timetable, timetables }, []);
+  }
+
+  at(date: Date): BusState[] {
+    const buses: BusState[] = [];
+    const occupiedBays = new Set<string>();
+    for (const trip of this.schedule.trainsAt(date)) {
+      const { tier, source, asOf } = trip.s;
+      const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);
+      const next = trip.nextStop ? this.schedule.stops.get(trip.nextStop) : undefined;
+      const stopName = next?.name.replace(/\s*-\s*BAY\s+[A-Z]$/i, '');
+      const stopPosition = stop && /LINDBERGH CENTER STATION\s*-\s*BAY\s+[A-Z]$/i.test(stop.name) ? stop : undefined;
+      if (stopPosition) {
+        if (occupiedBays.has(stopPosition.id)) continue;
+        occupiedBays.add(stopPosition.id);
+      }
+      buses.push({
+        id: trip.id.replace('marta-bus:trip:', 'marta:bus:trip:'),
+        at: null,
+        position: { value: { lon: stopPosition?.lon ?? trip.lon, lat: stopPosition?.lat ?? trip.lat }, tier, source, asOf },
+        routeId: { value: trip.routeId.replace('marta-bus:route:', 'marta:route:'), tier, source, asOf },
+        bearing: { value: trip.heading, tier, source, asOf },
+        timetable: {
+          destination: trip.headsign ? { value: trip.headsign, tier, source, asOf } : undefined,
+          nextStop: stopName ? { value: stopName, tier, source, asOf } : undefined,
+          bay: stopPosition ? { value: stopPosition.id, tier, source, asOf } : undefined,
+          projectedFrom: trip.projectedFrom,
+        },
+      });
+    }
+    return buses;
+  }
+}

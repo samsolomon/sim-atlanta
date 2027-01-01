@@ -312,6 +312,20 @@ map draws teal GPS dots for fixes up to three minutes old, at the real clock onl
 The endpoint retains older and undated fixes so other consumers can apply their
 own freshness rules.
 
+## City timetable buses
+
+City reads `data/ga/bus-timetable.json`, built from the MARTA GTFS edition.
+With a shifted clock, or once the bus endpoint has failed for over three
+minutes and fresh reports have expired, City draws timetable buses. A
+successful response restores the live fleet at the real clock. Timetable
+positions, destinations, times and GTFS stops are scheduled and the bus card
+labels them Timetable. Past service coverage, repeated trips carry Inferred.
+
+Lindbergh Center's lettered bays come from the published stop IDs and
+coordinates. City aligns buses to the drawn loop, and the Key describes
+that estimate. If consecutive trips in a published block use the same
+lettered bay, City shows a wait there for a gap of up to 20 minutes. Bus artwork is illustrative.
+
 ### Station platforms and boarding edges
 
 A station layout lists its physical tracks and platforms. Each boarding edge belongs to one platform and names the adjacent track. Its side is measured looking along the station’s declared positive axis. Reversing travel swaps the side of the train facing the same edge. A track may have platforms on both sides, and an island can serve two tracks. [Platform types and queries](../web/src/model/platforms.ts)

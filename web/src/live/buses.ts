@@ -10,6 +10,11 @@ export class LiveBuses {
   firstPollComplete = false;
   private pending = false;
   private serverOffset = 0;
+  private failedSince?: number;
+
+  timetableFallback(now = performance.now()) {
+    return this.failedSince !== undefined && now - this.failedSince > BUS_MAX_AGE_MS && this.current().length === 0;
+  }
 
   observationNow() {
     return performance.now() + this.serverOffset;
@@ -36,8 +41,10 @@ export class LiveBuses {
         };
       });
       this.unavailable = false;
+      this.failedSince = undefined;
     } catch {
       this.unavailable = true;
+      this.failedSince ??= performance.now();
       // Keep showing the previous observations until their individual fixes expire.
     } finally {
       this.firstPollComplete = true;

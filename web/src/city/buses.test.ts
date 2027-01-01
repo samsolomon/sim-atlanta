@@ -46,6 +46,29 @@ describe('CityBuses', () => {
     b.dispose();
   });
 
+  it('shares the triangle allotment between timetable and live instances nearest the eye', () => {
+    const b = make();
+    b.eye = new THREE.Vector3(60, 1, 0);
+    b.triangleLimit = 12; // one fixture box
+    const near = { ...fix('near', 60, 0), at: null, timetable: {} };
+    b.update([fix('far', -100, 0), near], 0);
+    expect(b.positions.map(p => p.id)).toEqual(['near']);
+    expect(b.drawnTriangles()).toBe(12);
+    b.update([fix('live', 55, 0)], 16);
+    expect(b.positions.map(p => p.id)).toEqual(['live']);
+  });
+
+  it('places Lindbergh dwell fixes on the painted north loop', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });
+    const berth = { value: 'marta-bus:stop:500281', tier: 'scheduled' as const, source: 'marta-bus-gtfs', asOf: '' };
+    b.update([{ ...fix('dwell', 2045.94, -7740.28), at: null, timetable: { bay: berth } }], 0);
+    expect(b.positions[0]?.x).toBeGreaterThan(2034);
+    expect(b.positions[0]?.x).toBeLessThan(2044);
+    expect(b.positions[0]?.y).toBe(0);
+    b.dispose();
+  });
+
   it('snaps Lenox access and the missing southwestbound Peachtree segment', () => {
     const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
       bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });

@@ -82,13 +82,14 @@ function keyNode(): HTMLElement {
     ${swatch('--city-rail', 'City rail', 'MARTA trains and the streetcar')}
     ${swatch('--intercity', 'Intercity', 'Amtrak’s Crescent')}
     ${swatch('--freight', 'Freight', 'Freight railroads, simulated')}
-    ${swatch('--bus', 'Bus', 'MARTA buses, at the present time only')}
+    ${swatch('--bus', 'Bus', 'MARTA live locations and timetable positions')}
     <div class="a2-sep a2-k-sep"></div>
     ${trainRows()}
     <div class="a2-sep a2-k-sep"></div>
     <p class="a2-h">Confidence</p>
     ${tier('Live', 'Real-time feed, moments ago')}
-    ${tier('Scheduled', 'From a published timetable')}
+    ${tier('Scheduled', 'From a published timetable, including assigned bus stops and times')}
+    <p class="a2-k-note">Lindbergh bus bay positions come from MARTA stop coordinates. City estimates the bus alignment on the drawn loop.</p>
     ${tier('Reported', 'Filed by an operator or agency, such as a crossing’s daily trains')}
     ${tier('Inferred', 'Filled in from nearby reports, modelled current conditions, or an expired timetable repeated')}
     ${tier('Illustrative', 'Typical, not observed')}

@@ -19,6 +19,7 @@ import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
 import type { Stop, LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
+import type { BusTimetable, BusTimetablePack } from './sched/buses';
 import type { Turnback, TurnbackReader } from './sched/turnback';
 import { LINDBERGH } from './sched/lindbergh-terminal';
 import { LiveBuses } from './live/buses';
@@ -134,14 +135,15 @@ function updateFollowPanel() {
     covered: reduced ? `${Noun} under cover` : 'Under cover · following the route above ground',
     unseen: reduced ? `${Noun} out of view` : `${Noun} out of view · following its position above ground`,
     lost: selectedFreight ? 'Follow ended · freight no longer drawn' : noun !== 'bus' ? 'Follow ended · trip unavailable'
-      : !clock.isRealTime() ? 'Follow ended · live buses show only at the present time'
+      : selectedBus?.startsWith('marta:bus:trip:') ? 'Follow ended · timetable bus no longer shown'
+      : !clock.isRealTime() ? 'Follow ended · the clock moved off the present'
       : buses.current().some(bus => bus.id === selectedBus) ? 'Follow ended · bus no longer shown' : 'Follow ended · bus stopped reporting',
     outside: `Follow ended · ${noun} left the board`,
   }[follow.phase];
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
   const html = followStatusHTML(text, follow, {
     train: id => source.find(id),
-    bus: id => clock.isRealTime() ? buses.current().find(b => b.id === id) : undefined,
+    bus: id => diorama?.buses.positions.find(p => p.id === id)?.report ?? (clock.isRealTime() ? buses.current().find(b => b.id === id) : undefined),
   });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
@@ -167,7 +169,7 @@ followAction.addEventListener('click', () => {
     const train = source.find(selectedTrain);
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
   } else if (selectedBus) {
-    const bus = clock.isRealTime() && diorama.buses.positions.find(p => p.id === selectedBus)?.report;
+    const bus = diorama.buses.positions.find(p => p.id === selectedBus)?.report;
     if (bus) follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
   } else if (selectedFreight) {
     follow.start({ kind: 'freight', id: selectedFreight, tier: 'illustrative' });
@@ -299,7 +301,8 @@ function selectedAt(): { lon: number; lat: number } | null {
   const t = selectedTrain ? source.find(selectedTrain) : null;
   if (t && Number.isFinite(t.lon) && Number.isFinite(t.lat)) return { lon: t.lon, lat: t.lat };
   if (selectedTrain && pendingFollow?.id === selectedTrain && pendingFollow.turnback) return pendingFollow.turnback.at;
-  const b = !t && selectedBus && clock.isRealTime() ? buses.current().find((x) => x.id === selectedBus) : null;
+  const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus)?.report;
+  const b = !t && selectedBus ? drawn ?? (clock.isRealTime() ? buses.current().find((x) => x.id === selectedBus) : undefined) : null;
   return b ? b.position.value : null;
 }
 function selectedInCityArea() {
@@ -364,7 +367,7 @@ function startPendingFollow() {
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
     renderTrainCard();
   } else {
-    const b = clock.isRealTime() && drawnBus?.report;
+    const b = drawnBus?.report;
     if (b) follow.start({ kind: 'bus', id: b.id, tier: b.position.tier });
     renderBusCard();
   }
@@ -420,7 +423,7 @@ function renderTrainCard() {
 
 function renderBusCard() {
   const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus);
-  const bus = clock.isRealTime() && (drawn?.report ?? buses.current().find(b => b.id === selectedBus));
+  const bus = drawn?.report ?? (clock.isRealTime() ? buses.current().find(b => b.id === selectedBus) : undefined);
   if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40'), !!follow);
   else if (follow?.ended && follow.ended.id === selectedBus) showCard('<h2>Bus no longer shown</h2><p class="sub">Tap another vehicle.</p>', true);
   else if (selectedBus && selectedBus === params.get('bus')) {
@@ -436,8 +439,9 @@ function cancelDeferredFollowLink() {
 
 // A review link names a route, not a trip id, which changes with each timetable refresh.
 function followFromLink() {
-  if (followBus && follow && diorama && clock.isRealTime()) {
-    const bus = buses.current().find(b => b.id === followBus);
+  if (followBus && follow && diorama) {
+    const bus = diorama.buses.positions.find(p => p.id === followBus)?.report ??
+      (clock.isRealTime() ? buses.current().find(b => b.id === followBus) : undefined);
     if (bus) {
       followBus = null;
       selectedBus = bus.id;
@@ -485,6 +489,13 @@ const [rf, tf, vts, meta] = await Promise.all([
   get<Meta>('meta.json'),
 ]);
 const buses = new LiveBuses();
+let busTimetable: BusTimetable | undefined;
+let busTimetableLoad: Promise<void> | undefined;
+function loadBusTimetable() {
+  busTimetableLoad ??= Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
+    .then(([{ BusTimetable }, pack]) => { busTimetable = new BusTimetable(pack); })
+    .catch(() => {});
+}
 // The shared bus heartbeat runs independently of the basemap, so City still gets live buses when
 // map tiles are slow or blocked. LiveBuses throttles to one request per 30 s (and one in flight),
 // so the Map's own per-frame poll below adds no extra requests.
@@ -849,7 +860,11 @@ async function openCity() {
       // A chosen Storm never expires; a live one only lasts as long as the card would show it.
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
-      buses: () => (clock.isRealTime() ? buses.current() : null),
+      buses: () => {
+        if (clock.isRealTime() && !buses.timetableFallback()) return buses.current();
+        loadBusTimetable();
+        return busTimetable?.at(clock.now()) ?? null;
+      },
       busObservationNow: () => buses.observationNow(),
       follow,
       // City x-rays the vehicle on the card where it is hidden (city/ghosts.ts); the card is unchanged.

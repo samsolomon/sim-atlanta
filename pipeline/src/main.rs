@@ -86,6 +86,51 @@ fn marta_keep(_rid: &str, short: &str, _long: &str, ty: &str) -> Option<(String,
     }
 }
 
+fn bus_keep(_rid: &str, short: &str, _long: &str, ty: &str) -> Option<(String, &'static str, &'static str)> {
+    (ty == "3" && !short.is_empty()).then(|| (short.to_owned(), "bus", "marta:vt:bus"))
+}
+
+fn reaches_city(coords: &[(f64, f64)]) -> bool {
+    // Envelope of the built boards with a small buffer. Keep full paths and clocks
+    // for selected patterns. City applies the exact bounds and surface checks.
+    coords.windows(2).any(|edge| {
+        let [(x0, y0), (x1, y1)] = edge else { return false };
+        x0.min(*x1) <= -84.350 && x0.max(*x1) >= -84.405 &&
+            y0.min(*y1) <= 33.858 && y0.max(*y1) >= 33.735
+    })
+}
+
+fn build_bus_timetable(feed: &Path, out: &Path) -> Result<()> {
+    let bus = gtfs::load_for_shapes(
+        feed,
+        &gtfs::FeedSpec { feed: "marta-bus", source: "marta-gtfs", operator: "MARTA", keep: bus_keep },
+        Some(reaches_city),
+    )?;
+    let table = bus.timetable;
+    let mut calls = Vec::new();
+    let mut call_ids = std::collections::HashMap::new();
+    let patterns = table.patterns.into_iter().map(|p| {
+        let key = (p.path_id.clone(), p.stops);
+        let id = *call_ids.entry(key.clone()).or_insert_with(|| {
+            let id = calls.len();
+            calls.push(json!({"stops": key.1, "dist": p.dist}));
+            id
+        });
+        let dep = if p.arr == p.dep { None } else { Some(p.dep) };
+        json!({"id": p.id, "routeId": p.route_id, "pathId": p.path_id, "headsign": p.headsign,
+               "calls": id, "arr": p.arr, "dep": dep})
+    }).collect::<Vec<_>>();
+    write_json(out, "bus-timetable.json", &json!({
+        "routes": {"routes": bus.routes, "stops": bus.stops, "paths": bus.paths},
+        "calls": calls,
+        "timetable": {
+            "sourceAsOf": {"marta-bus-gtfs": bus.feed_version},
+            "timetables": [{"feed": table.feed, "timezone": table.timezone, "patterns": patterns,
+                            "services": table.services, "trips": table.trips}],
+        },
+    }))
+}
+
 fn amtrak_keep(_rid: &str, _short: &str, long: &str, _ty: &str) -> Option<(String, &'static str, &'static str)> {
     (long == "Crescent").then(|| ("Crescent".to_string(), "intercity", "amtrak:vt:long-distance"))
 }
@@ -116,6 +161,7 @@ fn build() -> Result<()> {
         }
     })?;
     write_json(&out, "bus-routes.json", &bus_routes)?;
+    build_bus_timetable(&raw.join("marta_gtfs.zip"), &out)?;
     let amtrak = gtfs::load(
         &raw.join("amtrak_gtfs.zip"),
         &gtfs::FeedSpec { feed: "amtrak", source: "amtrak-gtfs", operator: "Amtrak", keep: amtrak_keep },

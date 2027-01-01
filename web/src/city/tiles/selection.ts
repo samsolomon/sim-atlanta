@@ -48,10 +48,18 @@ export class Selection {
     return total;
   }
 
+  private streetRoom() {
+    return Math.max(0, limits.low.triangles - 5_000 - this.fixed(this.total()).triangles);
+  }
+
+  lowStreetTriangles() {
+    return this.charged('street') ? this.reservedTriangles('street') : this.streetRoom();
+  }
+
   private balanceStreet() {
     const ticket = this.external.get('street');
     if (!ticket || this.tier !== 'low') return;
-    const room = limits.low.triangles - 5_000 - this.fixed(this.total()).triangles;
+    const room = this.streetRoom();
     ticket.triangles = Math.max(0, Math.min(this.streetMax, 400 * Math.floor(room / 400)));
   }
 

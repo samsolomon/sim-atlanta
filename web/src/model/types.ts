@@ -252,6 +252,15 @@ export interface LiveBus {
   speed?: Sourced<number>; // metres/second
 }
 
+export interface BusState extends LiveBus {
+  timetable?: {
+    destination?: Sourced<string>;
+    nextStop?: Sourced<string>;
+    bay?: Sourced<Id>;
+    projectedFrom?: Projection;
+  };
+}
+
 /** Compact wire representation; fields inherit the vehicle's observation time. */
 export interface BusFix {
   id: Id;

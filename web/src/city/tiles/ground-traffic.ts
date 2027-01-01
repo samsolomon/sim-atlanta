@@ -7,6 +7,7 @@ import { streetBounds, streetFade, streetPlan, type StreetPlan } from './street'
 import type { Tier } from './selection';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
+import { lindberghBusRoads } from './lindbergh-bus-roads';
 
 export const corridors = ['Peachtree Road','Piedmont Road','Roswell Road','West Paces Ferry Road',
   'Lenox Road','Sidney Marcus Boulevard'] as const;
@@ -391,6 +392,7 @@ export const busStreetBounds = {
  * Elevated and covered intervals need their own drawn tread before buses use them. */
 export function stripBusRoads(): import('../buses').BusRun[] {
   const runs: import('../buses').BusRun[] = [
+    ...lindberghBusRoads,
     // The strip paints these at-grade Overture ways, but the HPMS traffic archive omits them.
     // East Paces Ferry Road NE, b8144f1b-5b10-43a9-8a12-ff99a8e8ac9d.
     { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', pts: [

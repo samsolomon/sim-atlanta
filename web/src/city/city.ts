@@ -123,7 +123,7 @@ import { CityFreight, FREIGHT_ID } from './freight';
 import { freightNight } from './freight-batches';
 import { HeadlightPools } from './headlight-pools';
 import { CityBuses, busRuns } from './buses';
-import type { LiveBus } from '../model/types';
+import type { BusState } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { CityGhosts, GHOST, platformLevel, pushCarEnds } from './ghosts';
@@ -356,7 +356,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** The storm came from a live reading that has since aged out: no lightning from it. */
   stormExpired?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
-  buses?: () => LiveBus[] | null;
+  buses?: () => BusState[] | null;
   busObservationNow?: () => number;
   beforeFrame?: (timestamp: number) => void;
   follow?: VehicleFollow;
@@ -1705,7 +1705,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       height: (x:number,z:number) => bridge.streetHeight.at(x,z,'ground'),
     };
     bridge.streets.midtown = groundPlan(quality, { target: () => controls.target, ...floor }, join);
-    if (quality === 'low') bridge.streets.midtown.triangleLimit = () => bridge.runtime.selection.reservedTriangles('street');
+    if (quality === 'low') bridge.streets.midtown.triangleLimit = () => Math.max(0, bridge.runtime.selection.reservedTriangles('street') - buses.drawnTriangles());
     else bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
@@ -3511,6 +3511,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.updateMatrixWorld();
       buses.view = trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     }
+    buses.eye = camera.position;
+    if (__CITY_STRIP__ && bridge && low && busFixes?.length) buses.triangleLimit = bridge.runtime.selection.lowStreetTriangles();
     buses.update(busFixes, undefined, options.busObservationNow?.(),
       busPick?.kind === 'bus' ? busPick.id : undefined);
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);

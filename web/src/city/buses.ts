@@ -1,16 +1,8 @@
-/**
- * Live MARTA buses in City (tier: live, real present only). Fixes come from the app's shared
- * LiveBuses feed (main.ts already polls /api/marta/bus once for Map and City, so City adds no
- * requests). Each new reported fix is snapped once to the nearest rendered street, through a
- * spatial index, then the bus glides there. Buses sit on the drawn surface: at-grade streets are
- * painted onto the terrain (groundAt); street bridges sample the drawn tread triangles through
- * createSurfaceTransport's deckAt. Stale fixes expire in LiveBuses; off the real present, or with
- * no feed, City shows no buses at all rather than guessing.
- */
+/** Shared City mesh for the current live or timetable bus fleet. */
 import * as THREE from 'three';
 import { roadWidth, travelLaneOffset, type TerrainCity, type TransportRun } from '../terrain/transport-data';
 import type { VData } from '../vignette/world';
-import type { LiveBus } from '../model/types';
+import type { BusState } from '../model/types';
 import { BUS_MAX_AGE_MS } from '../live/buses';
 import { makeProjector } from '../core/scene-data';
 import { Line, segDist } from '../vignette/geom';
@@ -43,7 +35,7 @@ export function busRuns(vd: TerrainCity, measured: boolean): TransportRun[] {
     : vd.roads.filter((r) => !r.tunnel).map(asRun);
 }
 
-export type BusRun = TransportRun & { direction?: 1 | -1 };
+export type BusRun = TransportRun & { direction?: 1 | -1; transitOnly?: boolean; berths?: boolean };
 type RoadSegment = { run: BusRun; line: Line; i: number };
 type RoadSource = {
   bounds: BusBounds;
@@ -65,7 +57,7 @@ interface Snap {
 
 interface Shown {
   id: string;
-  report: LiveBus;
+  report: BusState;
   at: number;
   from: Snap;
   to: Snap;
@@ -77,12 +69,14 @@ export class CityBuses {
   /** Headlight pools at night on High (city/headlight-pools.ts); unset on Low. */
   lights: PoolSink | null = null;
   view?: THREE.Frustum;
+  eye?: THREE.Vector3;
+  triangleLimit = Infinity;
   // Keep bodies, their near shadows and their pools around the edge of the view.
   private readonly viewSphere = new THREE.Sphere(new THREE.Vector3(), 75);
   readonly mesh: THREE.InstancedMesh;
   readonly night = { value: 0 };
   /** Footprints drawn this frame (after update), for traffic and readouts. */
-  readonly positions: { id: string; x: number; y: number; z: number; a: number; report: LiveBus }[] = [];
+  readonly positions: { id: string; x: number; y: number; z: number; a: number; report: BusState }[] = [];
   /** Snaps performed (one per new reported fix), for tests. */
   snaps = 0;
   private shown = new Map<string, Shown>();
@@ -120,7 +114,7 @@ export class CityBuses {
     this.rejected.clear();
     this.pending.clear();
     for (const run of roads.runs) {
-      if (!BUS_STREETS.has(run.cls) || run.pts.length < 2) continue;
+      if ((!BUS_STREETS.has(run.cls) && !run.transitOnly) || run.pts.length < 2) continue;
       const line = new Line(run.pts);
       this.owners.set(run, roads);
       for (let i = 0; i + 1 < run.pts.length; i++) {
@@ -146,18 +140,20 @@ export class CityBuses {
   }
 
   /** Snap a fix within 25 m of an eligible street, keeping right of travel. */
-  snap(b: LiveBus): Snap | null {
+  snap(b: BusState): Snap | null {
     this.snaps++;
     const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
     return this.match(x, z, b);
   }
 
-  private match(x: number, z: number, b: LiveBus): Snap | null {
+  private match(x: number, z: number, b: BusState): Snap | null {
     if (!this.covered(x, z, 4)) return null;
-    const bearing = b.bearing?.value;
+    const bay = b.timetable?.bay;
+    const bearing = bay ? undefined : b.bearing?.value;
     const want = bearing === undefined ? null : Math.PI - bearing * Math.PI / 180;
     let best: { score: number; pose: Snap } | undefined;
     for (const roads of this.roads) for (const { run, line, i } of roads.index.at(x, z)) {
+      if (bay && !run.berths) continue;
       const a = run.pts[i], c = run.pts[i + 1];
       const d = segDist(x, z, a, c);
       if (d > BUS_SNAP_M) continue;
@@ -197,11 +193,7 @@ export class CityBuses {
     return run.kind === 'bridge' ? this.opts.deckAt(x, z, run) : this.opts.groundAt(x, z, run);
   }
 
-  /**
-   * Call every frame. `fixes` is null off the real present or without a feed: nothing shown.
-   * Otherwise the current (unexpired) fixes from the shared LiveBuses feed.
-   */
-  update(fixes: LiveBus[] | null, now = performance.now(), observationNow?: number, priority?: string) {
+  update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string) {
     this.positions.length = 0;
     if (!fixes) {
       this.shown.clear();
@@ -212,6 +204,14 @@ export class CityBuses {
     }
     const seen = new Set<string>();
     for (const b of fixes) {
+      if (b.timetable) {
+        const pose = this.snap(b);
+        if (pose) {
+          seen.add(b.id);
+          this.shown.set(b.id, { id: b.id, report: b, at: 0, from: pose, to: pose, t0: now });
+        }
+        continue;
+      }
       const at = b.at ?? 0;
       const prev = this.shown.get(b.id);
       if (prev && prev.at >= at && this.roads.has(this.owners.get(prev.to.run)!)) {
@@ -254,16 +254,22 @@ export class CityBuses {
     for (const id of this.rejected.keys()) if (!live.has(id)) this.rejected.delete(id);
     for (const id of this.pending.keys()) if (!live.has(id)) this.pending.delete(id);
     let i = 0;
-    const preferred = priority === undefined ? undefined : this.shown.get(priority);
-    const poses = preferred ? [preferred, ...Array.from(this.shown.values()).filter(s => s !== preferred)] : this.shown.values();
-    for (const s of poses) {
-      if (i >= MAX) break;
+    const candidates = [];
+    const eye = this.eye;
+    for (const s of this.shown.values()) {
       const p = this.lerp(s, now);
-      const run = p.run;
-      const y = this.surface(p.x, p.z, run);
+      const y = this.surface(p.x, p.z, p.run);
       if (y === null) continue;
       this.viewSphere.center.set(p.x, y, p.z);
-      if (s !== preferred && this.view && !this.view.intersectsSphere(this.viewSphere)) continue;
+      if (s.id !== priority && this.view && !this.view.intersectsSphere(this.viewSphere)) continue;
+      const distance = eye ? this.viewSphere.center.distanceToSquared(eye) : s.id === priority ? -1 : 0;
+      candidates.push({ s, p, y, distance });
+    }
+    candidates.sort((a, b) => a.distance - b.distance);
+    const limit = Math.min(MAX, Math.floor(this.triangleLimit / this.trianglesPerBus()));
+    for (const { s, p, y } of candidates) {
+      if (i >= limit) break;
+      const run = p.run;
       this.positions.push({ id: s.id, x: p.x, y, z: p.z, a: p.a, report: s.report });
       this.obj.position.set(p.x, y, p.z);
       this.obj.rotation.set(0, p.a, 0);
@@ -289,6 +295,15 @@ export class CityBuses {
   /** A known road can have a temporary gap in its published surface. */
   waitingForRoad(id: string) {
     return this.pending.get(id)?.pose ?? this.shown.get(id)?.to;
+  }
+
+  private trianglesPerBus() {
+    const geometry = this.mesh.geometry;
+    return (geometry.index?.count ?? geometry.attributes.position.count) / 3;
+  }
+
+  drawnTriangles() {
+    return this.mesh.count * this.trianglesPerBus();
   }
 
   summary() {
