@@ -17,7 +17,7 @@ Both tiers draw thin rails on ballast and use the existing ground sheet to cover
 - The south lead crosses R16 via 429222724, 429222725 and 1484648640. The north lead follows 429222726, bridge 429222727, 429222728 and 1484648641 into NR at node 4283507029 on 697038183. At 4283507028 the return follows 429222729, bridge 429222735 and 1484648642 back to 429222734.
 - The wash roof, three tanks and through opening are estimated from above. The wash stays dark because the night reference shows yard lighting but does not establish lighting on this building. Bridge grades and pier positions are inferred. The release shows the parallel NS route but omits the transverse freight track at the crossing. The test uses the alignment of 601780185 and the creek centre at z −6865. No freight vehicle clearance is claimed.
 
-[Overhead](../log/armour-fan/high-above-day.webp) · [South](../log/armour-fan/high-south-day.webp) · [Buffers](../log/armour-fan/high-tails-day.webp) · [Bridge by day](../log/armour-fan/high-side-day.webp) · [Bridge at night](../log/armour-fan/high-side-night.webp) · [Turnout](../log/armour-fan/high-switch-day.webp)
+[Buffers](../log/armour-fan/high-tails-day.webp) · [Bridge by day](../log/armour-fan/high-side-day.webp) · [Bridge at night](../log/armour-fan/high-side-night.webp) · [Turnout](../log/armour-fan/high-switch-day.webp)
 
 ### West grade and bridge checks
 
@@ -31,27 +31,26 @@ The first review build used 4.2 m side walls. The final lead and return use the 
 
 Camera-test web build with fresh transport bakes, R90 release data from `9e22357b3` and marked overlay `8b9ecacd`. The control used the original yard with the study option off. The new build uses `35892f41b`. Rebuild the web app. No strip re-pin.
 
-The southeast camera is `1925,-6668,-16,43,780`, 8 January 2027 at 15:01:05 and 23:01:05 EST. Each comparison shows the original above the new yard. The east doors are at `2045,-6680,-74,60,570` and the west approach at `1720,-6680,68,57,540`.
+The southeast camera is `1925,-6668,-16,43,780`, 8 January 2027 at 15:01:05 and 23:01:05 EST. Each comparison shows the original above the new yard. The full local set also includes both tiers in rain and snow. The east doors are at `2045,-6680,-74,60,570` and the west approach at `1720,-6680,68,57,540`.
 
-| Tier | Day | Night | Rain | Snow |
-| --- | --- | --- | --- | --- |
-| High | [Day](../log/armour-fan/high-day.webp) | [Night](../log/armour-fan/high-night.webp) | [Rain](../log/armour-fan/high-rain.webp) | [Snow](../log/armour-fan/high-snow.webp) |
-| Low | [Day](../log/armour-fan/low-day.webp) | [Night](../log/armour-fan/low-night.webp) | [Rain](../log/armour-fan/low-rain.webp) | [Snow](../log/armour-fan/low-snow.webp) |
+| Tier | Day | Night |
+| --- | --- | --- |
+| High | [Day](../log/armour-fan/high-day.webp) | [Night](../log/armour-fan/high-night.webp) |
+| Low | [Day](../log/armour-fan/low-day.webp) | [Night](../log/armour-fan/low-night.webp) |
 
-## Yard and door views
+## Yard and gate views
 
 | Camera | High day | High night | Low day | Low night |
 | --- | --- | --- | --- | --- |
 | `2060,-6600,290,70,780` | [Whole](../log/armour-fan/high-whole-day.webp) | [Whole](../log/armour-fan/high-whole-night.webp) | [Whole](../log/armour-fan/low-whole-day.webp) | [Whole](../log/armour-fan/low-whole-night.webp) |
 | `2219,-6668,250,70,158` | [Gate](../log/armour-fan/high-gate-day.webp) | [Gate](../log/armour-fan/high-gate-night.webp) | [Gate](../log/armour-fan/low-gate-day.webp) | [Gate](../log/armour-fan/low-gate-night.webp) |
-| `2045,-6680,-74,60,570` | [Doors](../log/armour-fan/high-doors-day.webp) | [Doors](../log/armour-fan/high-doors-night.webp) | [Doors](../log/armour-fan/low-doors-day.webp) | [Doors](../log/armour-fan/low-doors-night.webp) |
 
 ## High boot check
 
 The packed High boot mesh had 60,196 vertices in all four views, leaving 5,339 under 65,535 with 16-bit indices and no allowance errors. This includes 48 parked cars, the moving pair, full fan, 5,200 reserved sleeper vertices, protected freight, both stations and the strip ledger. The existing protected High test in `north-detail.test.ts` checks the index type and limit. The separately charged detailed approach can use 32-bit indices.
 
-- West at `1720,-6680,68,57,540` · [day](../log/armour-fan/high-west-day.webp) · [night](../log/armour-fan/high-west-night.webp)
-- Creek at `1700,-6860,68,60,350` · [day](../log/armour-fan/high-creek-day.webp) · [night](../log/armour-fan/high-creek-night.webp)
+- West at `1720,-6680,68,57,540`
+- Creek at `1700,-6860,68,60,350`
 
 ## Checks
 
