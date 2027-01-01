@@ -11,6 +11,7 @@ type Point = { x: number; z: number };
 type Built = ReadonlyMap<string, { group: Object3D }>;
 export interface Crossing {
   pending(): Point | undefined;
+  following?(): boolean;
   ready(id: string): boolean;
   unavailable(id: string): boolean;
   retry(): void;
@@ -79,6 +80,7 @@ export class Driver {
   private last = -Infinity;
   private deadline?: number;
   private leaving = new Set<string>();
+  private lastYielded?: string;
   private refused = new Map<string, string>();
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
@@ -131,6 +133,19 @@ export class Driver {
     return this.host.low && (id === 'east-s1' || id === 'east-s2') && this.crossing.southbound?.() &&
       !this.crossing.pending() && !this.host.standsOn!(id) && !this.host.standsOn!(id,target);
   }
+  // Inside the seam margin the retained partner can still rank first. Give a
+  // refused manual target priority by where it stands, even on a short drag.
+  private refusedNeighbor(id: string, wanted: string[]) {
+    if (!this.host.low || !this.refused.size || this.crossing.pending() || this.crossing.following?.() ||
+        !wanted.includes(id) || this.host.standsOn!(id)) return;
+    const row = wanted.find(row => this.refused.has(row) && this.host.standsOn!(row));
+    // Only a reversal needs a margin. A first short fling still gets detail.
+    if (row && row === this.lastYielded && this.host.mounted().has(id)) {
+      const {x,z} = this.host.target!();
+      if (eastRowUnder(this.rows,x,z,id,40) === id) return;
+    }
+    return row;
+  }
   private keep(id: string): boolean {
     if (this.returning()) {
       if (id === 'r16') return true;
@@ -143,8 +158,14 @@ export class Driver {
       return false;
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
-    if (this.host.needed(id) || (this.host.eastRows?.includes(id)
-      ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id))) return true;
+    if (this.host.needed(id)) return true;
+    if (this.host.eastRows?.includes(id)) {
+      const wanted = this.wanted(this.host.target!());
+      const row = this.refusedNeighbor(id,wanted);
+      if (row && this.crossing.ready(id) && this.blocked(row) && !this.ledger.fits(this.peak(row))) return false;
+      return wanted.includes(id);
+    }
+    if (this.host.wanted(id)) return true;
     // Keep already-built detail across Brookwood. This never requests a
     // build. A refused row that still needs room takes precedence.
     if (id !== 'r16' || !this.host.mounted().has(id)) return false;
@@ -160,7 +181,9 @@ export class Driver {
     if (!id) return true;
     if (this.deferEast(id,target) || (id === 'east-s1' && this.returning())) return false;
     const wanted = this.wanted(target);
-    if (!wanted.includes(id) && !this.host.needed(id)) return false;
+    // leave() reruns the mosaic in board order. Don't let the partner
+    // immediately take the reservation it just freed for the target.
+    if ((!wanted.includes(id) || this.refusedNeighbor(id,wanted)) && !this.host.needed(id)) return false;
     this.current = wanted[0] ?? id;
     return true;
   }
@@ -173,6 +196,8 @@ export class Driver {
   }
   cancel(id: string) { this.yielding.delete(id); this.leaving.delete(id); this.highEast?.cancel(id); }
   leave(id: string) {
+    if (this.host.low && this.host.eastRows?.includes(id))
+      this.lastYielded = this.refusedNeighbor(id,this.wanted(this.host.target!())) ? id : undefined;
     this.cancel(id);
     this.ledger.release('near/'+id);
     if (id === 'r16') this.crossing.resumeDetail();
