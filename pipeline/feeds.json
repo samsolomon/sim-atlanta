@@ -1,19 +1,19 @@
 {
  "amtrak": {
-  "end": "20271220",
+  "end": "20271227",
   "routeIds": [
    "36923"
   ],
   "routes": {
    "2": 1
   },
-  "sha256": "791ff3c7671aa9208a659cc840dfb349a0849b04d515885c13725e6d1bbb768d",
-  "start": "20261220",
+  "sha256": "d0edb5c4018bde32b5ba0e7cd10dbeb447769bbdd2ee2068510e226fa690a52e",
+  "start": "20261227",
   "trains": [
    "19",
    "20"
   ],
-  "trips": 24
+  "trips": 21
  },
  "marta": {
   "end": "20270416",
