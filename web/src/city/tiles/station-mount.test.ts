@@ -21,8 +21,8 @@ it('prices station buffers and index spans on both tiers', () => {
         for (let i = 0; i < index.length; i += 3)
           expect(new Set(index.slice(i, i + 3)).size).toBe(3);
         const far = tier === 'low'
-          ? { buckhead: [286, 134, 16100], lenox: [144, 76, 8400] }
-          : { buckhead: [286, 134, 16100], lenox: [152, 80, 8944] };
+          ? { buckhead: [286, 134, 16100], lenox: [144, 76, 8280] }
+          : { buckhead: [286, 134, 16100], lenox: [152, 80, 8744] };
         if (form === 'far') {
           const [expectedVertices, triangles, bytes] = far[id];
           expect(vertices).toBe(expectedVertices);
@@ -170,6 +170,11 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
       const glazing = id === 'buckhead' ? '#5d7480' : '#4a5f69';
       expect(Math.min(...gains(glazing).map(Math.abs))).toBeGreaterThan(10);
       expect(gains(glazing).length).toBeGreaterThan(0);
+      if (id === 'lenox' && form === 'far') {
+        const pools = gains('#cfc8ba');
+        expect(pools).toHaveLength(tier === 'low' ? 6 : 10);
+        expect(pools.every(gain => gain < 0)).toBe(true);
+      }
       if (form === 'near') {
         const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');
         expect(paving.length).toBeGreaterThan(0);

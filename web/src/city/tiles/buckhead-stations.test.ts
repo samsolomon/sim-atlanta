@@ -137,11 +137,14 @@ it('keeps the lights on past the swap, in paints the near form lights too', () =
   for (const id of ids) for (const high of [false, true]) {
     const lit = (form: 'near' | 'far', high: boolean) => {
       const m = collect(f => drawStation(f, id, rails(), form, high));
-      return m.lamps.map(l => ({ colour: m.colour[l.first], u: frames[id].local(m.position[12 * l.first / 4], m.position[12 * l.first / 4 + 2])[0] }));
+      return m.lamps.map(l => ({
+        colour: m.colour[l.first],
+        u: Math.min(...[0, 1, 2, 3].map(k => frames[id].local(m.position[3 * (l.first + k)], m.position[3 * (l.first + k) + 2])[0])),
+      }));
     };
     const far = lit('far', high), near = new Set([...lit('near', false), ...lit('near', true)].map(l => l.colour));
-    // Two of its own: Buckhead's averaged paving, warmed toward the lamps, and Lenox's lamp heads.
-    for (const { colour } of far) expect([...near, '#d7c0ad', '#4b4d4b']).toContain(colour);
+    // Two of its own: the coarse platform and plaza paving.
+    for (const { colour } of far) expect([...near, '#d7c0ad', '#cfc8ba']).toContain(colour);
     const glow = (colour: string) => far.filter(l => l.colour === colour);
     if (id === 'buckhead') {
       expect(glow('#d9cfae').length).toBe(20);                    // four sides of five pyramids
@@ -149,8 +152,8 @@ it('keeps the lights on past the swap, in paints the near form lights too', () =
       expect(glow('#5d7480').length).toBe(10);                    // the hall and both walks
     } else {
       expect(['#4a5f69', '#33424a', '#d9b98a'].map(c => glow(c).length)).toEqual([8, 8, 1]);
-      // A point of light at each lamp the near form has on this tier.
-      expect(glow('#4b4d4b').map(l => Math.round(l.u - (high ? .7 : 1.2)))).toEqual(high ? [-44, -28, -12, 4, 20] : [-44, -12, 20]);
+      // One pool per lamp on this tier, starting just before the lamp.
+      expect(glow('#cfc8ba').map(l => Math.round(l.u + (high ? 5 : 9)))).toEqual(high ? [-44, -28, -12, 4, 20] : [-44, -12, 20]);
     }
   }
 });

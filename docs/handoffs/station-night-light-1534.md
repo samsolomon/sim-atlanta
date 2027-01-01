@@ -37,3 +37,9 @@ Ten dimmer pools now sit beneath Lindbergh’s upper-deck lamps, and its platfor
 | High | 98 / 98 | 2,533,977 | 2,461,281 | 218 |
 
 The revised pinned suite passed 44 City tests and eight station-study tests. Type checking, the app build and the transport bake passed.
+
+## Distance swap verification
+
+Studio report `stations-1534/swap-review.html` has six matched before-and-after pairs for Lenox at 400 and 1,100 m and Lindbergh at 200 m. Both Lenox vaults read blue. Lindbergh’s glass reads blue-cyan with a distinct green band, while the concourse pools read warm amber.
+
+At 1,100 m the prior far form lost the amber paving and showed small pale lamp faces. The same three Low or five High faces now draw amber pools over the coarse plaza top. The far pools are more angular than the close pools, and both tiers retain amber across the swap. The far geometry retains its triangle count.

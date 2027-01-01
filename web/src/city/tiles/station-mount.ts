@@ -67,7 +67,7 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
       // City’s blue night grade swallows the softer platform pools and
       // glazed entrances. Preserve their falloff and leave fixture heads alone.
       const gain = gains[i];
-      const extra = Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40);
+      const extra = gain > 0 ? Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40) : 0;
       const warm = id === 'buckhead' ? platformPaint.has(paint) :
         paint === '#d8d1c2';
       light.push(vertices, tint.r, tint.g, tint.b, warm ? -(gain + extra) : gain + extra);

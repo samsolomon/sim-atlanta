@@ -301,11 +301,14 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
     const s = sites.lenox;
-    k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: '#cfc8ba' });
-    // One face for each near lamp, across its two heads and as dark by day. It
-    // stands for the pool too, so Low's three are wider than High's five.
-    const w = high ? .7 : 1.2;
-    for (const u of lenoxLamps(high)) k.sheet(u - w, u + w, -9, -6, s.plaza.top + 5, '#4b4d4b', high ? 118 : 200);
+    const p = s.plaza, paving = '#cfc8ba';
+    k.box(p.u0, p.u1, -p.v, p.v, s.lower - .5, p.top, concrete, { top: paving });
+    // Keep one face per lamp, using it for the pool where the light lands.
+    // Match the coarse plaza paint by day and fade toward its centre at night.
+    const w = high ? 5 : 9, pool = -4.8;
+    for (const u of lenoxLamps(high)) {
+      k.sheet(u - w, Math.min(u + w, p.u1), -9.6, 0, p.top + .025, paving, [pool, pool, 0, 0]);
+    }
     k.box(s.roof.u0, s.roof.u1, s.roof.v0, s.roof.v1, s.lower - .5, s.roof.top, concrete, { top: brown });
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
