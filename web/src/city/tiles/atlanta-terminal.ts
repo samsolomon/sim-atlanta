@@ -112,7 +112,7 @@ export function drawTerminalRails(quad:Quad,ground:GroundAt,vertex:()=>number) {
   for (const lift of [.09,.14,.21]) {
     const start=vertex();
     for (const path of [west,east]) for (let i=1;i<path.length;i++) {
-      const [x,z]=path[i-1], [u,v]=path[i], length=Math.hypot(u-x,v-z), steps=Math.ceil(length/5.5);
+      const [x,z]=path[i-1], [u,v]=path[i], length=Math.hypot(u-x,v-z), steps=Math.ceil(length/5.51);
       const at=(t:number,w:number)=>{
         const a=x+(u-x)*t/steps-w*(v-z)/length, b=z+(v-z)*t/steps+w*(u-x)/length;
         const height=ground(a,Math.min(-6500.01,b));
