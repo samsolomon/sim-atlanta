@@ -17,5 +17,14 @@ unlettered stop keeps its source coordinates. Bay placement provenance
 belongs in Key. The model uses the shared Xcelsior mesh and the 25 m snap.
 
 The new City-only pack is loaded on first timetable use. Run the normal
-data rebuild, bake and web rebuild together. Release CI, the Lindbergh
-stills, West capacity checks and cross-model review are pending.
+data rebuild, bake and web rebuild together. Data generation, local scene bakes, the web type check, and release CI
+passed at implementation head `bf8f382fe`. The focused tests cover past-midnight
+and inferred service, timetable cards, berth snapping, instance limits and
+return to live.
+
+[Low daylight](../log/bus-timetable-1152/low-day.webp) and
+[High daylight](../log/bus-timetable-1152/high-day.webp) show the same
+Lindbergh loop on Saturday, January 9, 2027, at 12:13 p.m. Atlanta time.
+Both rendered a scheduled bus; the High view also shows the Route 15 card.
+West frame peaks on the fully mounted row, night and Follow evidence, and
+cross-model review are pending.
