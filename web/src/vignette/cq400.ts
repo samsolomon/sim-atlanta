@@ -661,7 +661,7 @@ export function cq400Material(line: string, role: { value: number }, night: { va
             transformed = (railPart * vec4(transformed,1.)).xyz;
           }`);
       sh.vertexShader = sh.vertexShader.replace('vKind = aKind;',
-        'vKind = vService.w > 1.5 ? (position.y > 3.4 ? -4.0 : 0.0) : aKind;');
+        'vKind = vService.w > 1.5 ? (position.y > 3.4 && normal.y > 0.99 ? -4.0 : 0.0) : aKind;');
       sh.fragmentShader = sh.fragmentShader
         // Roles 2 and 3 denote unpowered parked cabs and middle cars.
         // Only the roof takes reflected mast light, as on the Low shell.
