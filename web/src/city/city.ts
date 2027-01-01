@@ -2192,6 +2192,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const all = perfOverrides.eastFarAll;
     return { orbitM: all ? 0 : orbitM, visible: all ? [...rows] : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
       built: rows.filter(id => mosaic.areas.has(id)), busy: mosaic.building,
+      // A direct link has its paper backing and the requested board. Recheck
+      // the camera at dispatch so an input during backfill cancels this priority.
+      wideOpening: __CITY_STRIP__ && !!opening && directCover && !mosaic.touched && !options.follow?.active &&
+        !!mosaic.direct && mosaic.direct !== 'r16' && mosaic.areas.has(mosaic.direct) &&
+        Math.hypot(own.x - opening.x, own.z - opening.z) < 1,
       colour: firstFrame && (!whiteModel || whiteModel.phase === 'done') };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
