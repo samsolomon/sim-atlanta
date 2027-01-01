@@ -8344,3 +8344,9 @@ across nearby platforms with the same name and shows each once. All four fit on
 one line at 384 pixels wide.
 
 [Phone width](log/station-card/phone.jpg) · [Desktop](log/station-card/desktop.jpg)
+
+### 2026-12-31 · Fetch Brookwood early, keep the rail join
+
+On two cold A16 opens, three quarters of the 44–49 second wait passed before the section under the camera could start. Its tracks and shared buildings need Brookwood Station. They can wait for that join while the browser gets the files.
+
+In a desktop check with the cache disabled, Chrome requested the eight sections’ ground and context files at 136 ms. The north band and its corner build together. Brookwood Station mounted at 3.92 s and [the camera row](log/camera-priority/brookwood.jpg) at 5.97 s. King, Auburn and the south band came later. These times check the order on desktop. The phone still has to show how much time that saves.
