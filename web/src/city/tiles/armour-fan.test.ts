@@ -37,7 +37,7 @@ it('keeps the piers off the creek and freight alignment and lands on the NR rail
   const body=new Builder();
   drawFan(body,false);
   const pier=new Color('#a89f8e').toArray();
-  const rail=new Color('#d3c9b5').toArray();
+  const rail=new Color('#c0b7a9').toArray();
   const [nx,nz]=armourWorld(northLead.at(-1)!);
   const sides=new Set<number>(), piers=new Set<number>();
   for(let i=0;i<body.pos.length;i+=3) {
@@ -52,6 +52,7 @@ it('keeps the piers off the creek and freight alignment and lands on the NR rail
     }
     if(Math.hypot(x-nx,z-nz)<1 && rail.every((v,k)=>Math.abs(body.col[i+k]-v)<1e-6)) {
       expect(y).toBeCloseTo(bed(nz)+.07,3);
+      expect(Math.abs(Math.hypot(x-nx,z-nz)-TRACK_GAUGE/2)).toBeCloseTo(.045,4);
       sides.add(Math.sign(x-nx));
     }
   }
@@ -97,6 +98,22 @@ it.each(['low','high'] as const)('keeps both rails through the %s yard doors and
         expect(hit?.point.y,[u,v,side,dx].join()).toBeCloseTo(y,2);
       }
   } finally { way.dispose(); }
+});
+
+it('seats both west stops on the 249.6 m yard pad below the main line',()=>{
+  const lines=fanLines();
+  const draw=new Builder();
+  drawFan(draw,true);
+  const gravel=new Color('#786d5e').toArray();
+  for(const [x,z] of [lines[0].pts[0],lines.at(-3)!.pts.at(-1)!]) {
+    const ends=[];
+    for(let i=0;i<draw.pos.length;i+=3) {
+      if(Math.hypot(draw.pos[i]-x,draw.pos[i+2]-z)<2 && gravel.every((v,j)=>Math.abs(v-draw.col[i+j])<1e-6))
+        ends.push(draw.pos[i+1]-landOriginY);
+    }
+    expect(ends.length).toBeGreaterThan(1);
+    for(const h of ends) expect(h).toBeCloseTo(249.84,3);
+  }
 });
 
 it('keeps overlapping floodlights above the night mask cutoff',()=>{

@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { extraStorage, washRoad, northLead, returnLeg } from './armour-west';
 import { bed } from './north-track';
 import { landOriginY } from './upload';
-import { inShopFrame, ladderLinks, storageRoads, westSpineEnd } from '../../models/landmarks/armour-yard-plan';
+import { ladderLinks, storageRoads, westSpineEnd } from '../../models/landmarks/armour-yard-plan';
 import { shopRoads } from '../../models/landmarks/armour-shop-plan';
 import { drawArmourBuffer } from '../../models/landmarks/armour-yard';
 import { Line, type Builder, type P2 } from '../../vignette/geom';
@@ -26,12 +26,14 @@ export function fanLines() {
   return roads.map(path=>new Line(path.map(armourWorld)));
 }
 
+const padHead=landOriginY+249.6+.24+.07;
+
 // The wash straddles 429222750. The roof follows the chord between
 // the two surveyed ends. The opening, eaves and tank heights are estimates.
 function wash(body:Builder,line:Line) {
   const s=line.cum[7]+54;
-  const p=line.at(s), y=armourRailhead(line,s);
-  const along=new Vector3(-p.dx,(armourRailhead(line,s-14)-armourRailhead(line,s+14))/28,-p.dz).normalize();
+  const p=line.at(s), y=padHead;
+  const along=new Vector3(-p.dx,0,-p.dz).normalize();
   const across=new Vector3(p.dz,0,-p.dx);
   const frame=new Matrix4().makeBasis(along,across.clone().cross(along),across).setPosition(p.x,y,p.z);
   for(const side of [-1,1]) {
@@ -57,13 +59,15 @@ export function drawFan(body:Builder, high:boolean, north=true) {
   wash(body,washLine);
   for(const line of [...extras,washLine]) {
     const end=line.length-.48;
-    drawArmourBuffer(body,line,end,false,armourRailhead(line,end),false);
+    drawArmourBuffer(body,line,end,false,line===washLine ? padHead : armourRailhead(line,end),false);
   }
-  drawArmourBuffer(body,west,.48,true,armourRailhead(west,.48),false);
+  drawArmourBuffer(body,west,.48,true,padHead,false);
   for(const line of paths) {
     const connection=line===lead || line===curve;
     if(connection && !north) continue;
     function top(s:number) {
+      // Both run-outs sit on the flat shop pad below the adjacent R16 lead.
+      if(line===west || line===washLine) return padHead;
       if(!connection) return armourRailhead(line,s);
       // Match NR at the northern switch and the yard grade at both south ends.
       const z=line.at(s).z;
@@ -82,25 +86,18 @@ export function drawFan(body:Builder, high:boolean, north=true) {
     for(let i=1;i<line.cum.length;i++) {
       const a=line.cum[i-1], b=line.cum[i];
       band(a,b,0,1.6,-.07,'#786d5e');
-      // Continue the raised western approach down to the pad.
-      const start=line.at(a),end=line.at(b);
       if(connection) {
         const bridge=line===lead ? i>=5 && i<=6 : i>=6 && i<=17;
-        const depth=bridge ? -1.55 : -4.2;
+        const depth=bridge ? -1.55 : -20;
         for(const side of [-1,1]) {
           const w=side*1.6,foot=side*(bridge ? 1.6 : 3);
           body.quad(edge(a,w,-.07),edge(b,w,-.07),edge(b,foot,depth),edge(a,foot,depth),bridge?'#ada696':'#948773');
           if(bridge) band(a,b,side*1.51,.09,.14,'#b9b4a6');
         }
         if(bridge) band(a,b,0,1.6,depth,'#787670');
-      } else if(Math.min(inShopFrame([start.x,start.z])[0],inShopFrame([end.x,end.z])[0]) < -116) {
-        const toe=(s:number,w:number)=>edge(s,w,landOriginY+249.45-armourRailhead(line,s));
-        body.quad(edge(a,1.6,-.07),edge(b,1.6,-.07),toe(b,2.4),toe(a,2.4),'#948773');
-        body.quad(edge(b,-1.6,-.07),edge(a,-1.6,-.07),toe(a,-2.4),toe(b,-2.4),'#948773');
-        if((line===west && i===1)||(line===washLine && i===line.cum.length-1))
-          body.quad(edge(line===west?a:b,-1.6,-.07),edge(line===west?a:b,1.6,-.07),toe(line===west?a:b,2.4),toe(line===west?a:b,-2.4),'#948773');
       }
-      for(const c of [-.7175,.7175]) band(a,b,c,.10,0,'#d3c9b5');
+      // Match the plain North Line sweep on both tiers, including the shared turnout.
+      for(const c of [-.7175,.7175]) band(a,b,c,connection ? .045 : .10,0,connection?'#c0b7a9':'#d3c9b5');
     }
     if(connection) {
       // The pier spacing is inferred. Leave the creek and freight crossing clear.
@@ -112,7 +109,7 @@ export function drawFan(body:Builder, high:boolean, north=true) {
         body.box(1.6,19,1.6,p.x,top(s)-10.95,p.z,'#a89f8e');
       }
     }
-    const interval=extras.includes(line) || connection ? 4 : 2.8;
-    if(high) for(let s=interval/2;s+.12<line.length;s+=interval) band(s-.12,s+.12,0,1.22,-.035,'#4f4438');
+    const interval=extras.includes(line) ? 4 : 2.8;
+    if(high && !connection) for(let s=interval/2;s+.12<line.length;s+=interval) band(s-.12,s+.12,0,1.22,-.035,'#4f4438');
   }
 }

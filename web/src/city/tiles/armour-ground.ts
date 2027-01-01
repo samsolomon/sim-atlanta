@@ -14,7 +14,7 @@ function floor(x0:number,z0:number,x1:number,z1:number,navd88:number):GroundYiel
 // pad. The exact sharp triangles already clear it. These two coarse
 // yields lower the interior support points of the intersecting faces.
 const yields:Record<string,GroundYield> = {
-  '0/40/31':floor(1549,-6701,1551,-6699,254.45),
+  '0/40/31':floor(1499,-6751,1601,-6599,249.7),
   '0/41/31':floor(2249,-6751,2301,-6599,249.7),
 };
 
@@ -27,6 +27,10 @@ export function yieldArmourCoarse(row: Pick<Row,'key'|'coverage'>, geometry:Buff
   for(let i=0;i<p.length;i+=3) {
     const x=x0+p[i]/unitsPerMetre,z=z0+p[i+2]/unitsPerMetre;
     if (x<=x0 || x>=x1 || z<=z0 || z>=z1 || x<west || x>east || z<north || z>south) continue;
+    // Only the five interior support points whose diagonals intersect the two
+    // surveyed run-outs. Preserve the ridge on the main-line side.
+    if(row.key==='0/40/31' && !(x===1500 && z===-6650 ||
+      x===1550 && (z===-6700 || z===-6600) || x===1600 && (z===-6650 || z===-6750))) continue;
     const height=Math.round((patch.floor(x,z)-landOriginY)*unitsPerMetre);
     p[i+1]=Math.min(height,p[i+1]);
   }
