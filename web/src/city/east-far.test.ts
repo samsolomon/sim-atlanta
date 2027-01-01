@@ -340,6 +340,46 @@ describe('Cherokee while near boards are building', () => {
     expect(atCut.length).toBeGreaterThan(0);
   });
 
+  it('waits for an untouched wide target and requests only the visible missing row during backfill', () => {
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    const state = view({visible:['east-s3'], built:[], busy:true, colour:true, orbitM:3500});
+    const far = createEastFar({ dataRoot:'/data', quality:'low', sceneZeroM:323.8, strip:bounds,
+      view:()=>state, mounted:id=>state.built.includes(id), white() {} });
+    try {
+      far.tick(0);
+      state.wideOpening = true;
+      state.orbitM = 600;
+      far.tick(250);
+      state.orbitM = 3500;
+      state.built = ['east-s3'];
+      far.tick(500);
+      state.wideOpening = false;
+      state.built = [];
+      far.tick(750);
+      expect(fetch).not.toHaveBeenCalled();
+      state.wideOpening = true;
+      far.tick(1000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('east-s3.bin.gz'),expect.anything());
+    } finally { far.dispose(); vi.unstubAllGlobals(); }
+  });
+
+  it('dispatches a visible east row behind unbuilt R16 without starting R16 during backfill', () => {
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    const state = view({ visible: ['r16', 'east-s2'], built: [], busy: true,
+      colour: true, orbitM: 3500, wideOpening: true });
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: bounds,
+      view: () => state, mounted: id => state.built.includes(id), white() {} });
+    try {
+      expect(farRows(state, new Set())).toEqual(['r16', 'east-s2']);
+      far.tick(0);
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('east-s2.bin.gz'), expect.anything());
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('r16.bin.gz'), expect.anything());
+    } finally { far.dispose(); vi.unstubAllGlobals(); }
+  });
+
   it('lets only visible unbuilt S11 through a busy mosaic after colour', () => {
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetch);

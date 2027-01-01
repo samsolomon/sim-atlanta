@@ -672,6 +672,25 @@ it('waits out the temporary strip opening peak before requesting direct R16', as
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('only gives early far colour to an untouched, covered direct target once it lands', () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  const opening = { x: 1000, z: -3600 };
+  const ready = () => mosaic.atDirectOpening(opening, opening, true, false);
+  mosaic.directChain('midtown-upper');
+  expect(ready()).toBe(false);
+  mosaic.areas.set('midtown-upper', { bounds: bounds['midtown-upper'] } as Area);
+  expect(ready()).toBe(true);
+  expect(mosaic.atDirectOpening(opening, opening, false, false)).toBe(false);
+  expect(mosaic.atDirectOpening(opening, opening, true, true)).toBe(false);
+  expect(mosaic.atDirectOpening({ ...opening, x: 1001 }, opening, true, false)).toBe(false);
+  mosaic.touched = true;
+  expect(ready()).toBe(false);
+  mosaic.touched = false;
+  mosaic.directChain('r16');
+  mosaic.areas.set('r16', { bounds: bounds.r16 } as Area);
+  expect(ready()).toBe(false);
+});
+
 it('restores the full dependency chain when leaving a direct row for S7', async () => {
   const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
   expect(mosaic.directChain('midtown-south')).toEqual(['midtown-south']);

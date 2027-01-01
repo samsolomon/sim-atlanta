@@ -267,6 +267,10 @@ export class SquareMosaic {
     return this.direct === 'r16' && this.priority?.has('r16') &&
       (this.openingStrip?.holdDirectR16() || this.bridge?.stagingCover);
   }
+  atDirectOpening(target: Point, opening: Point, covered: boolean, following: boolean) {
+    return covered && !following && !this.touched && !!this.direct && this.direct !== 'r16' &&
+      this.areas.has(this.direct) && Math.hypot(target.x - opening.x, target.z - opening.z) < 1;
+  }
   directChain(row: Board): Board[] | undefined {
     if (!midtownRows.some(id => id === row)) { this.direct = undefined; return; }
     this.direct = row;

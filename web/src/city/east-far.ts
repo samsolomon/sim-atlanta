@@ -49,7 +49,8 @@ export type FarView = {
   visible: string[];
   /** East rows built now. */
   built: string[];
-  /** New far forms wait for a busy board except the visible S11 opening. */
+  /** The direct opening target is mounted and the visitor has not moved. */
+  wideOpening?: boolean;
   busy: boolean;
   /** The first colour frame has been drawn. */
   colour?: boolean;
@@ -1088,11 +1089,15 @@ export function createEastFar(o: {
         if (id === 'r16') preparing = retrying.finally(() => { preparing = undefined; });
         return;
       }
-      const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));
+      // R16 can sort first when the camera is north of the target. Leave it queued
+      // while busy and let the next visible east row start instead.
+      const waitR16 = view.busy && view.wideOpening && view.colour && view.orbitM >= 3000;
+      const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && (preparing || waitR16)));
       if (!row || loading || preparing) return;
       // A continuous chain of near builds otherwise holds visible I-20
       // behind Brookwood. Hidden standbys still wait their turn.
-      const early = view.colour && row === 'east-s11' && !view.built.includes(row);
+      const wide = view.wideOpening && view.orbitM >= 3000 && row.startsWith('east-s') && view.visible.includes(row);
+      const early = view.colour && (row === 'east-s11' || wide) && !view.built.includes(row);
       const opening = __CITY_STRIP__ && o.bridge?.takeOpening(row);
       if (view.busy && !early && !opening) return;
       loading = row;
