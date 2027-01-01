@@ -359,7 +359,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
   buses?: () => BusState[] | null;
   timetableBuses?: (ms: number, priority: string | undefined,
-    visible: (lon: number, lat: number, prioritized: boolean) => boolean) => BusState[] | null;
+    visible: (lon: number, lat: number, prioritized: boolean) => boolean,
+    geometry?: import('../sched/bay-windows').BayGeometry) => BusState[] | null;
   busObservationNow?: () => number;
   beforeFrame?: (timestamp: number) => void;
   follow?: VehicleFollow;
@@ -3330,7 +3331,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const [x, z] = project(lon, lat);
     if (prioritized && (mosaic?.unmountedAt(x, z) || openingStrip?.contains(x, z))) return true;
     if (!buses.coversTimetablePoint(x, z)) return false;
-    if (prioritized) return true;
+    // Bay ownership needs the surrounding timetable traffic even off camera.
+    if (prioritized || buses.nearTimetableBays(x, z)) return true;
     // Include the snap allowance, nearby shadows, and differences between orbit and road height.
     timetableReach.center.set(x, targetY(x, z), z);
     return trafficView.intersectsSphere(timetableReach);
@@ -3585,7 +3587,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (__CITY_STRIP__ && bridge) buses.view = trafficView;
     }
     if (sampleBuses) {
-      timetableFixes = options.timetableBuses!(sceneTime, busPriority, visibleTimetableBus);
+      timetableFixes = options.timetableBuses!(sceneTime, busPriority, visibleTimetableBus, stripBusKit ? buses.bayGeometry : undefined);
       nextBusSample = ts + busSampleMs;
       busSamplePriority = busPriority;
     } else if (!timetableFleet) {

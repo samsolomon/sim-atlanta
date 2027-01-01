@@ -11,7 +11,7 @@ import { atmosphere, type Atmosphere, type AtmosphereOverride } from './core/atm
 import type { ShellOptions, View } from './ui/shell-api';
 import { createShellNext } from './ui/next/shell';
 import { ARMOUR_YARD, lonLatToScene, sceneToLonLat } from './core/places';
-import { sliceInput } from './core/slice';
+import { nextFrame, runBudgeted, sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
 import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
@@ -495,10 +495,15 @@ const buses = new LiveBuses();
 let busTimetable: BusTimetable | undefined;
 let busTimetableLoad: Promise<void> | undefined;
 let busTimetableRetryAt = 0;
-function loadBusTimetable() {
+function loadBusTimetable(onReady: () => void) {
   if (busTimetable || busTimetableLoad || performance.now() < busTimetableRetryAt) return;
   busTimetableLoad = Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
-    .then(([{ BusTimetable }, pack]) => { busTimetable = new BusTimetable(pack); })
+    .then(([{ BusTimetable }, pack]) => {
+      busTimetable = new BusTimetable(pack, work => {
+        void nextFrame().then(() => runBudgeted(work, { budgetMs: () => 6, nextFrame }));
+      });
+      onReady();
+    })
     .catch(() => { busTimetableRetryAt = performance.now() + 30_000; })
     .finally(() => { busTimetableLoad = undefined; });
 }
@@ -868,9 +873,11 @@ async function openCity() {
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => clock.isRealTime() && !buses.timetableFallback() ? buses.current() : null,
-      timetableBuses: (ms, priority, visible) => {
-        loadBusTimetable();
-        return busTimetable?.at(new Date(ms), priority, visible) ?? null;
+      timetableBuses: (ms, priority, visible, geometry) => {
+        loadBusTimetable(() => {
+          if (geometry) busTimetable?.prepareBays(clock.now(), geometry, abort.signal);
+        });
+        return busTimetable?.at(new Date(ms), priority, visible, geometry, abort.signal) ?? null;
       },
       busObservationNow: () => buses.observationNow(),
       follow,
