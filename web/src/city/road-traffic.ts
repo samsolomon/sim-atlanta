@@ -889,7 +889,7 @@ export class RoadTraffic {
   private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
     if (allowStreet && lane.spans) {
       const span = spanAt(lane.spans, s);
-      if (span?.drawn) return span.drawn() ? span.height!(s) : null;
+      if (span?.drawn && !span.cached?.()) return span.drawn() ? span.height!(s) : null;
     }
     const step = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
     if (allowStreet && lane.pages) lane = this.streetPage(lane,step);
@@ -1004,7 +1004,7 @@ export class RoadTraffic {
           else page.touched = false;
         }
       }
-    } else if (perfOverrides.trafficLegacy) this.stepLegacy(clockMs, darkness);
+    } else if (perfOverrides.trafficLegacy && !(allowStreet && this.opts.through)) this.stepLegacy(clockMs, darkness);
     else this.step(clockMs, darkness, perfOverrides.trafficNoCull ? undefined : view,
       perfOverrides.trafficAllSizes ? undefined : eye, pxPerMetre);
     const ms = performance.now() - started;
@@ -1113,8 +1113,8 @@ export class RoadTraffic {
         if (timing) this.heightMs += performance.now() - h0;
         if (!seated) continue;
         const { x, y, z } = centre;
-        // Past downtown's own roads, on the viaduct or in the strip.
-        const past = !!spans && !!spanAt(spans, s)?.drawn;
+        // Off the roads this layer was built with: on the viaduct, in the strip or on R16's far form.
+        const span = spans && spanAt(spans, s), past = !!span?.drawn && !span.cached?.();
         if (allowStreet && !street && this.opts.street?.hostFade) {
           const road = course.roads[Math.min(course.roads.length-1,Math.floor(line.vertexAt(s)))];
           alpha = this.opts.street.hostFade(road,x,z,half);
@@ -1181,9 +1181,9 @@ export class RoadTraffic {
           const fromStart = course.fadeStartM ? (s - half) / course.fadeStartM : 1;
           const toEnd = course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1;
           alpha = Math.min(alpha, fromStart, toEnd);
-          // The sign exempts southern strip extensions from host clipping.
-          const arterial = allowStreet && street && z >= streetBounds.maxZ;
-          const a = arterial ? -alpha : alpha;
+          // The sign exempts southern strip extensions, and highway cars on R16's far form, from host clipping.
+          const unclipped = (allowStreet && street && z >= streetBounds.maxZ) || (past && x < 1800);
+          const a = unclipped ? -alpha : alpha;
           const arr = opacity.array as Float32Array;
           if (arr[index] !== Math.fround(a)) { arr[index] = a; opacity.needsUpdate = true; }
         }

@@ -12,11 +12,11 @@ import { streetBounds } from './street';
 import paths from './freeway-paths.json';
 import { Line } from '../../vignette/geom';
 
-const on = { viaduct: true, strip: true, west: false };
+const on = { viaduct: true, strip: true, west: true, board: true };
 // As City does: made before its boards exist, and given their checks later.
-const shown: Drawn = { viaduct: () => false, strip: () => false, west: () => false, westHeight: () => null };
+const shown: Drawn = { viaduct: () => false, strip: () => false, west: () => false, westBoard: () => false, westHeight: () => null };
 const fleet = runSync(throughFleet(shown));
-Object.assign(shown, { viaduct: () => on.viaduct, strip: () => on.strip, west: () => on.west, westHeight: (x: number, z: number) => westDeckHeight(x, z) ?? -56 });
+Object.assign(shown, { viaduct: () => on.viaduct, strip: () => on.strip, west: () => on.west, westBoard: () => on.board, westHeight: (x: number, z: number) => westDeckHeight(x, z) ?? -56 });
 const hourly = { weekday: Array(24).fill(.05), weekend: Array(24).fill(.05) };
 const midnight = Date.UTC(2026, 0, 2, 5);           // Atlanta's, so the clock below is the local hour
 const everything = Object.keys(bounds) as (keyof typeof bounds)[];
@@ -26,15 +26,16 @@ function layer(boards: readonly (keyof typeof bounds)[], on = true, high = -55, 
   const [home, ...neighbors] = boards.map(board);
   return new ConnectorTraffic({ ...home, neighbors, hourly: profile, quality: 'high', ...(on ? { through: fleet } : {}) });
 }
-type Seen = Map<Slot, { x: number; y: number; z: number; alpha: number; colour: string; body: string }>;
+type Car = { x: number; y: number; z: number; alpha: number; unclipped: boolean; colour: string; body: string };
+type Seen = Map<Slot, Car>;
 const inner = (l: RoadTraffic) => l as unknown as { slots: Slot[]; lanes: { course: unknown; slots: Slot[] }[]; visible: unknown[] };
 /** Each drawn car by the slot it belongs to: placed alone, its pose is unique. */
 function drawn(l: RoadTraffic, clock: number, nearLine = false) {
   l.update(clock, 0);
-  const out: Seen = new Map(), cars: { x: number; y: number; z: number; alpha: number; colour: string; body: string }[] = [];
+  const out: Seen = new Map(), cars: Car[] = [];
   for (const mesh of l.group.children as InstancedMesh[]) for (let i = 0; i < mesh.count; i++) {
     const m = mesh.instanceMatrix.array, c = mesh.instanceColor!.array;
-    cars.push({ x: m[16*i+12], y: m[16*i+13], z: m[16*i+14], alpha: mesh.geometry.getAttribute('tripOpacity').getX(i),
+    cars.push({ x: m[16*i+12], y: m[16*i+13], z: m[16*i+14], alpha: Math.abs(mesh.geometry.getAttribute('tripOpacity').getX(i)), unclipped: mesh.geometry.getAttribute('tripOpacity').getX(i) < 0,
       colour: [...c.slice(3*i, 3*i+3)].map(v => v.toFixed(3)).join(), body: mesh.name + (mesh.userData.body ?? '') });
   }
   const t = (clock - Date.UTC(2026, 0, 1)) / 1000, close = nearLine ? cars.filter(c => c.z < -6100 && c.x > 1400) : cars;
@@ -165,7 +166,7 @@ it('keeps every through car apart from the others for good, in the rush as well'
 
 it('joins downtown’s deck, the viaduct and the strip without a step in height', () => {
   for (const c of fleet.courses) {
-    const list = fleet.on([bounds.r16]).spans.get(c)!.filter(s => s.drawn), from = Math.min(...list.map(s => s.from)), to = Math.max(...list.map(s => s.to));
+    const all = fleet.on([bounds.r16]).spans.get(c)!, list = c.fadeEndM === 0 ? all.slice(-2) : all.slice(0, 2), from = Math.min(...list.map(s => s.from)), to = Math.max(...list.map(s => s.to));
     for (let s = from; s + 2 <= to; s += 2) expect(Math.abs(c.height(s + 2) - c.height(s))).toBeLessThan(.13);
     // The west deck's own lines stand at -54.95 to -55.11 at x 1800 (i85-west.ts).
     const edge = c.fadeEndM === 0 ? from : to;
@@ -177,7 +178,7 @@ it('joins downtown’s deck, the viaduct and the strip without a step in height'
 it('dissolves only where the next stretch is not drawn', () => {
   const c = fleet.courses.find(c => c.fadeEndM === 0)!;
   const spans = (boards: (keyof typeof bounds)[]) => fleet.on(boards.map(b => bounds[b])).spans.get(c)!;
-  const viaduct = spans(['r16']).find(s => s.drawn)!;
+  const viaduct = spans(['r16']).at(-2)!;
   expect(edgeFade(spans(['r16']), viaduct.from - 1, 2.4)).toBe(1);
   on.viaduct = false;
   expect(edgeFade(spans(['r16']), viaduct.from - 11.4, 2.4)).toBeCloseTo(.5);
@@ -186,9 +187,11 @@ it('dissolves only where the next stretch is not drawn', () => {
   on.strip = false;
   expect(edgeFade(spans(['r16']), viaduct.to - 11.4, 2.4)).toBeCloseTo(.5);
   on.strip = true;
-  // With Brookwood's last row gone the car comes up on the viaduct instead.
+  // With nothing drawn in R16 the car comes up on the viaduct instead.
+  on.west = false;
   expect(edgeFade(spans(['downtown']), viaduct.from + 11.4, 2.4)).toBeCloseTo(.5);
   expect(edgeFade(spans(['downtown']), viaduct.from + 40, 2.4)).toBe(1);
+  on.west = true;
   // And it drives off the map at the far edge, where the board clips it.
   expect(edgeFade(spans(['r16']), c.line.length - 3, 2.4)).toBe(1);
   const end = c.line.pts.at(-1)!;
@@ -207,9 +210,10 @@ it('deals downtown exactly as before without the switch', () => {
   expect(hash.digest('hex')).toBe('070fbb31add5e4fe1b95ffc65e85b2d28db907178d51fcc74df5840abfcba3c3');
 });
 
-it('crosses onto R16’s far deck when that row is not loaded, with no step or fade at the line', () => {
-  on.west = true;
-  const l = layer(everything.filter(b => b !== 'r16'));
+it.each(['was never loaded', 'unloads before the layer is dealt again'])('crosses onto R16’s far deck when that row %s, with no step, fade or clipping at the line', how => {
+  const l = layer(how === 'was never loaded' ? everything.filter(b => b !== 'r16') : everything);
+  l.update(midnight, 0);
+  on.board = false;
   let passed = 0;
   const was = new Map<Slot, { along: number; y: number }>();
   try {
@@ -221,6 +225,8 @@ it('crosses onto R16’s far deck when that row is not loaded, with no step or f
         const car = seen.get(slot), before = was.get(slot);
         expect(car, `car missing ${p.along.toFixed(1)} m past the line`).toBeDefined();
         expect(car!.alpha).toBe(1);
+        // The layer's own clipping planes stop at the boards it was built with.
+        expect(car!.unclipped).toBe(car!.x < 1800);
         if (before) {
           expect(Math.abs(car!.y - before.y)).toBeLessThan(.3);          // 18 m of road at most 1.7 %
           if ((before.along < 0) !== (p.along < 0)) passed++;
@@ -235,7 +241,7 @@ it('crosses onto R16’s far deck when that row is not loaded, with no step or f
       // On the drawn deck the whole way to its landing.
       for (let d = 1; d < 250; d += 5) { const p = c.line.at(meet + sign * d); expect(westDeckHeight(p.x, p.z), `${p.x} ${p.z}`).not.toBeNull(); }
     }
-  } finally { on.west = false; l.dispose(); }
+  } finally { on.board = true; l.dispose(); }
 });
 
 it('leaves downtown the strip’s share of the cars until the strip has loaded', () => {

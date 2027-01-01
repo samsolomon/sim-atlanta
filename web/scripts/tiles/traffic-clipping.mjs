@@ -78,11 +78,11 @@ try{
     pools.setNight(1);
     const count=(x,z,dx,dz)=>{
       const line=new Line([[x-dx*500,z-dz*500],[x+dx*500,z+dz*500]]);
-      const lane={...course,line,height:()=>4};
+      const lane={...course,line};
       const slots=slotsFor([lane],1,1,1,'high');
       const {variantCounts:variants}=dressSlots(slots,{fleet:'connector',quality:'high'},new Set());
       const through={fleet:{courses:[lane],slots,variants,bounds:{minX:-1000,minZ:-11320,maxX:3520,maxZ:1500}},cars:1,
-        spans:new Map([[lane,[{from:0,to:line.length,drawn:()=>true,open:true}]]])};
+        spans:new Map([[lane,[{from:0,to:line.length,drawn:()=>true,height:()=>4,open:true}]]])};
       const cars=new RoadTraffic({...opts,through},[],0,1,'through');
       cars.lights=pools;
       pools.setEye(new T.Vector3(x,20,z));
