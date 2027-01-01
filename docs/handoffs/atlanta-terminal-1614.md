@@ -50,3 +50,15 @@ Planning allowances on either tier, additive only where indicated. The 48 source
 1. Survey the missing west chord, banks and crossing clearances. Pin the evidence and generate a continuous profile using the row rail and track-join kit. Test exact endpoints, tangents, gauge, height, and absence of overlapping surfaces through row swaps.
 2. Bake both paint levels and the far chart together, re-pin the marked strip and rebuild a candidate. Check delivered bytes, boot and detail tickets, West and East transitions, and unchanged traffic and freight cards. Refuse the change if the ledger evicts existing detail.
 3. Compare both tiers in day, night, rain and snow from the two ends and under the leads. Audit ground contact and support clearance. Keep movement separate until a complete route passes in both directions.
+
+## R93 implementation plan · 1 January 2027
+
+**Architect review.** The marked trial leaves 723 High boot vertices. Keep the western span and the High strips in the resident prefix, guard the boot margin in a test, and refresh their heights on terrain swaps. Charge the indexed buffers and paths at admission. Defer a mesh split and moving stock.
+
+**Product design review.** Keep the approved Low paint and High end ties. Use lighter muddy water to separate the creek from tree shadows, round the South Fork through I-85, and use the same curve for tree exclusion. Check winter, summer, rain and snow. Keep freight cards and traffic unchanged.
+
+## R93 sources and scope
+
+The static line uses the Overture feature above. The water centre lines are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. The projected ways are Peachtree 484063132, North Fork 719041228, South Fork 484063135 and Clear Creek 1257642777. Clip to x 490–3110 and z −7210 to −6500, orient towards each confluence and fade at the survey limits. On the South Fork around I-85, round the turns between x 2510 and 2850 with quadratic bends cut back at most 14 m or 40% of the adjacent segment. The paint and tree exclusion use the same points.
+
+The [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) comparison near x 1770 and 2450 suggests roughly 12 m between shadows. Water widths are inferred at 10 m for Peachtree, 6 m for each fork and 5 m for Clear Creek. Only Clear Creek passes under the modelled Terminal span. Ground lighting and snow apply to both charts. The creeks fade out at the study boundaries. No train service, vehicle movement, timetable or card changes.

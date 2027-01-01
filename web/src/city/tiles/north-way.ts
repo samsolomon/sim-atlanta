@@ -1,3 +1,4 @@
+import { drawTerminalRails, drawTerminalSpan, terminalTriangles } from './atlanta-terminal';
 import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
@@ -26,7 +27,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
   const railAllowance = armour?.pilot ? (armour.tier==='high' ? 1782 : 314) : 0;
-  const limit = wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
+  const limit = (ledger ? terminalTriangles[ledger.tier] : 0) + wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
   const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
@@ -213,6 +214,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
+  // Stay in the resident prefix even when R16 owns the southern suffix.
+  if (ledger) drawTerminalSpan(quad);
+  const layers = ledger && high ? drawTerminalRails(quad,high.ground,()=>vertices) : [];
   // Only weld static freight. Moving sleepers, yard trains and lamps
   // must never share a vertex with it. Match the packed attributes exactly.
   const freightStart = vertices;
@@ -504,9 +508,23 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     }
     submit();
   }
+  let terminalRevision = -1;
+  function updateTerminal(generation:number, ground:GroundAt) {
+    if (!layers.length || terminalRevision===generation) return;
+    terminalRevision=generation;
+    const p=g.getAttribute('position') as BufferAttribute;
+    for (const {start,end,lift} of layers) {
+      for (let i=start;i<end;i++) {
+        const h=ground(p.getX(i),Math.min(-6500.01,p.getZ(i)));
+        if (h!==null) p.setY(i,h+lift);
+      }
+      markRange(p,start*3,(end-start)*3);
+    }
+    p.needsUpdate=true;
+  }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, stations, ribbon, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, stations, ribbon, night, updateTerminal, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){if(on) releaseApproach(); r16=on; submit();},

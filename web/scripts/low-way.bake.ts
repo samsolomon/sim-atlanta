@@ -1,3 +1,4 @@
+import { terminalTriangles } from '../src/city/tiles/atlanta-terminal';
 import { stationFarAllowance } from '../src/city/tiles/station-mount';
 import { farApproachTriangles } from '../src/city/tiles/north-detail';
 import { expect, it } from 'vitest';
@@ -9,7 +10,7 @@ import { cost, Selection } from '../src/city/tiles/selection';
 
 it('keeps the entire joined Low rail index inside the shared ticket in either R16 order', () => {
   const options = {tier:'low'} as const;
-  const allowance = cost(0,wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost(options).triangles);
+  const allowance = cost(0,terminalTriangles.low + wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost(options).triangles);
   const ledger = new Selection('low');
   const way = northWay(options,'low',undefined,ledger);
   try {
