@@ -272,7 +272,11 @@ it('fits High traffic and both signal batches during the return',()=>{
   const budget=streetCost('high',false);
   try {
     const batches=layer.group.children as InstancedMesh[];
-    expect(batches.length).toBeLessThanOrEqual(budget.draws);
+    // The street ticket at R16 is these batches and no more. A change that adds one says so here and in streetCost.
+    expect(batches.map(m=>m.name+(m.userData.body?':'+m.userData.body:'')).sort()).toEqual([
+      'Distant boxTruck','Distant compactSuv','Distant sedan','Signal heads','Signal masts',
+      'box:boxTruck','sedan:sedan','semi','suv:compactSuv']);
+    expect(budget.draws).toBe(batches.length);
     const posts=batches.find(m=>m.name==='Signal masts')!;
     expect(posts.count).toBeGreaterThan(100);
     expect(batches.find(m=>m.name==='Signal heads')?.count).toBe(posts.count);

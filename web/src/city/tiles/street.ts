@@ -3,12 +3,13 @@ import type { TrafficCourse } from '../road-traffic';
 import type { VRoad } from '../../vignette/world';
 import { cost, type Selection, type Tier } from './selection';
 
-// Hold both moving fleets and a cold replacement through R16.
+// Hold the strip's street fleet and a cold replacement through R16: on High, the nine batches ground-traffic.test.ts
+// names. Highway cars past x 1820 ride in downtown's Connector batches and are not in this ticket (#1617).
 // Upgrade before sharp terrain competes for the remaining tree budget.
 export function streetCost(tier: Tier, near: boolean) {
   return tier === 'low'
     ? cost(308_505, near ? 6_400 : 0, 6)
-    : cost(3 * 1024 ** 2, 72_000, near ? 40 : 10);
+    : cost(3 * 1024 ** 2, 72_000, near ? 40 : 9);
 }
 
 export function reserveStreet(ledger: Selection, near: boolean) {
