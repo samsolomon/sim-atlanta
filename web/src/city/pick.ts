@@ -16,9 +16,9 @@ type YardPicking = {
 /** Work only on a tap. Project the visible length of each drawn car into CSS pixels.
  * Comparing screen distances gives the same touch radius on both quality tiers. */
 export function pickVehicle(x: number, y: number, width: number, height: number,
-  camera: THREE.PerspectiveCamera, trains: THREE.Group, buses: CityBuses['positions'],
+  camera: THREE.PerspectiveCamera, trains: THREE.Group, buses: readonly Pick<CityBuses['positions'][number], 'id' | 'x' | 'y' | 'z' | 'a'>[],
   edges: THREE.Plane[], scenery: THREE.Object3D[], freight?: THREE.Group, intercity?: THREE.Group, corridorFreight?: THREE.Group,
-  streetcars?: THREE.Group, yard?: YardPicking): VehicleSelection | null {
+  streetcars?: THREE.Group, yard?: YardPicking, busEdges = edges): VehicleSelection | null {
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(
     new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -66,7 +66,7 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
     for (const height of [1.7, 3]) {
       a.set(bus.x - dx, bus.y + height, bus.z - dz);
       b.set(bus.x + dx, bus.y + height, bus.z + dz);
-      consider({ kind: 'bus', id: bus.id }, edges);
+      consider({ kind: 'bus', id: bus.id }, busEdges);
     }
   }
   hits.sort((one,two) => one.distance - two.distance ||
