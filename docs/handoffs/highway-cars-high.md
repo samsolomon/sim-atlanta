@@ -98,6 +98,39 @@ This head has main at `98652dcd8`, with the Armour tidy-up and the Atlanta Termi
 - `busy-0700.jpg` shows three cars together at the split and at the merge, 12 frames over 3.7 s each, with 07:00 weekday
   traffic in afternoon light. It was taken on `b5795de2d`, the same car code.
 
+## Winter 18:00 row for the High release check
+
+From R97 on. It is the tightest High West clock found so far. On main at `c30e202ff` it goes **over the stop of 220**, with
+the highway cars off and on: 239 and 241 off, 238 and 238 on. On the older main at `98652dcd8` it read 216. The ledger
+peak is 217 in every run.
+
+The rise came with #1596: three runs each gave 240, 240, 240 on `f90746c00` and 216, 218, 216 on its parent. Midtown rows
+now arrive after R16, and each arrival redraws the shadows while R16 and the strip are on screen. It lasts 2 to 4 frames
+a run, none slower than 22 ms on the Studio. After that both builds draw about 125, with a shadow redraw of 210 to 219
+about every 10 s. Low at the same hour reads 144 and 136.
+
+1. Window 1440 x 900, scale 1. Open
+   `/?view=city&clean&perf=silent&stripTrace=1&east=1&weather=clear&speed=30&q=high&t=2027-01-12T23:00:00.000Z&cam=1000,-6900,0,53,540`
+   (23:00 UTC is 18:00 in Atlanta).
+2. When the strip's detail is up, wait 1.5 s, then move to x 1300, z -6150, bearing 75, tilt 53, 540 m:
+   `stripTest.cityView.lookAt(1300,-6150,{bearing:75,tilt:53,distanceM:540})`.
+3. Wait until R16 is mounted and the move has ended, then 16 s more. Take the highest real draw count of any frame, and the
+   highest ledger total, from the move to the end. Real draws are WebGL draw calls between two animation frames, shadows
+   and post passes included.
+4. Check that a North Line train was drawn and that `stripTest.mosaic.areas.has('r16')`.
+
+`stripTest` exists only in camera-test builds.
+
+## Draws the ledger does not know
+
+**The shadow pass.** A frame that redraws shadows asks for 90 to 102 shadow draws in this row. The ledger covers cars,
+shadows and post passes with one unnamed lump of 32, and post alone is 23. It has no entry for Midtown rows that arrive
+late.
+
+At settle the ledger holds 212: strip base 29, shared 69, street 10, R16's near tiles 104. It comes close to the real 216
+only because it charges the tiles for more than the view draws. So it stays flat when shadows rise. Count real draws for
+High West until the shadow pass has its own entry. #1643 covers the Connector layer's part of the lump. No ceiling changes.
+
 ## Limits
 
 - Cars past the line are sparse: about 17 over 4 km of two highways at the peak.
