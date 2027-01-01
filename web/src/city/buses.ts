@@ -49,6 +49,7 @@ export type BusRun = TransportRun & {
   berths?: boolean;
   singleLane?: boolean;
   liveOnly?: boolean;
+  timetableOnly?: boolean;
   /** Covered interval, in metres along the run. */
   covered?: readonly [start: number, end: number];
 };
@@ -216,7 +217,8 @@ export class CityBuses {
       if (bay && !run.berths) continue;
       const a = run.pts[i], c = run.pts[i + 1];
       const d = segDist(x, z, a, c);
-      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && timetable)) continue;
+      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && timetable) ||
+          (run.timetableOnly && !timetable)) continue;
       const len = line.cum[i + 1] - line.cum[i];
       const dx = c[0]-a[0], dz = c[1]-a[1];
       const t = Math.min(1, Math.max(0, ((x-a[0])*dx + (z-a[1])*dz) / (len*len)));
@@ -463,7 +465,10 @@ export class CityBuses {
       this.obj.rotation.set(pitch, p.a, 0, 'YXZ');
       this.obj.updateMatrix();
       this.mesh.setMatrixAt(i++, this.obj.matrix);
-      if (this.lights?.active && this.lights.inRange(p.x, y, p.z)) this.light(p.x, p.z, p.a, run);
+      // A ground-height pool must stop before reaching a covered approach.
+      const beforePortal = run.covered && p.s < run.covered[0] &&
+        p.s + BUS_LENGTH / 2 + POOL.bus.length >= run.covered[0];
+      if (!beforePortal && this.lights?.active && this.lights.inRange(p.x, y, p.z)) this.light(p.x, p.z, p.a, run);
     }
     this.mesh.count = i;
     this.mesh.instanceMatrix.needsUpdate = true;

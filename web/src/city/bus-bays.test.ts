@@ -61,6 +61,7 @@ it.skipIf(!r92)('keeps Route 23 on the signed Lenox access through the covered s
     expect(forward?.run.name).toBe('Lenox station bus access');
     const reversed = { ...report, bearing: { ...report.bearing!, value: report.bearing!.value + 180 } };
     expect(buses.snap(reversed)?.run).not.toBe(forward?.run);
+    expect(buses.snap({ ...report, timetable: undefined })?.run).not.toBe(forward?.run);
   } finally {
     buses.dispose();
   }

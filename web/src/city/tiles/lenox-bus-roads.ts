@@ -19,7 +19,7 @@ const eastConnection: BusRun['pts'] = [
  * Keep the mapped tunnel on the same directed run, without drawing on the plaza above. */
 export const lenoxBusRoad: BusRun = {
   kind: 'ground', cls: 'service', name: 'Lenox station bus access', direction: 1,
-  transitOnly: true, singleLane: true, covered: [187.51, 256.78],
+  transitOnly: true, singleLane: true, timetableOnly: true, covered: [187.51, 256.78],
   pts: [
     ...westConnection,
     // 08daf240-f80d-4fce-8426-34a670f0d880, forward only.
@@ -34,7 +34,7 @@ export const lenoxBusRoad: BusRun = {
 /** The separate surface lane used by buses entering from the east. */
 export const lenoxInboundBusRoad: BusRun = {
   kind: 'ground', cls: 'service', name: 'Lenox station inbound bus access', direction: 1,
-  transitOnly: true, singleLane: true,
+  transitOnly: true, singleLane: true, timetableOnly: true,
   // c0a1bee0-4442-4e36-b6b9-3eede3797e34 is forward only.
   pts: [...eastConnection.slice().reverse(), ...westConnection.slice().reverse()],
 };
