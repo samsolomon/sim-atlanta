@@ -8,7 +8,7 @@ import type { Tier } from './selection';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
 import { lindberghBusRoads, lindberghRoadHeight } from './lindbergh-bus-roads';
-import { lenoxBusRoad } from './lenox-bus-roads';
+import { lenoxBusRoad, lenoxInboundBusRoad } from './lenox-bus-roads';
 
 export const corridors = ['Peachtree Road','Piedmont Road','Roswell Road','West Paces Ferry Road',
   'Lenox Road','Sidney Marcus Boulevard'] as const;
@@ -401,7 +401,7 @@ export const busStreetBounds = {
 export function stripBusRoads(): import('../buses').BusRun[] {
   const runs: import('../buses').BusRun[] = [
     ...lindberghBusRoads,
-    lenoxBusRoad,
+    lenoxBusRoad, lenoxInboundBusRoad,
     // The strip paints these at-grade Overture ways, but the HPMS traffic archive omits them.
     // East Paces Ferry Road NE, b8144f1b-5b10-43a9-8a12-ff99a8e8ac9d.
     { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', pts: [
@@ -414,6 +414,10 @@ export function stripBusRoads(): import('../buses').BusRun[] {
       // eb07e132-2cb9-4272-a233-7181112e4836, toward the station access exit.
       [3063.4, -10198.95], [3099.51, -10219.01], [3134.37, -10238.4], [3160.07, -10254.74],
       [3177.12, -10267.02], [3185.59, -10273.09],
+      // 107af614-cfa7-4ea8-9689-c4684652d7b7, east of the station access.
+      [3190.69, -10276.45], [3206.03, -10286.75], [3238.46, -10307.86],
+      [3248.82, -10314.52], [3256.47, -10319.45], [3296.16, -10344.98],
+      [3334.64, -10369.74], [3341.62, -10374.23], [3373.76, -10394.92],
     ] },
     // Peachtree Road NE, southwestbound one-way link 50625efd-d987-4394-878a-9f2f35737bfb.
     { kind: 'ground', cls: 'trunk', name: 'Peachtree Road Northeast', direction: 1,

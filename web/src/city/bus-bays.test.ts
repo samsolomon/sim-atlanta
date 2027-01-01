@@ -66,6 +66,24 @@ it.skipIf(!r92)('keeps Route 23 on the signed Lenox access through the covered s
   }
 });
 
+it.skipIf(!r92)('keeps Route 17 on the separate inbound Lenox lane', () => {
+  const timetable = new BusTimetable(pack!);
+  const buses = makeBuses();
+  const start = Date.parse('2027-01-08T05:21:29-05:00');
+  const id = 'marta:bus:trip:707-17700-20270108';
+  try {
+    for (let second = 12; second <= 30; second++) {
+      const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+      const snap = buses.snap(report);
+      expect(snap?.run.name, `second ${second}`).toBe('Lenox station inbound bus access');
+      buses.update([report], second * 1000);
+      expect(buses.positions[0]?.id).toBe(id);
+    }
+  } finally {
+    buses.dispose();
+  }
+});
+
 function serviceMidnight(ymd: string) {
   const morning = new Date(`${ymd}T05:00:00Z`);
   const [day] = serviceDays(morning, 'America/New_York');
