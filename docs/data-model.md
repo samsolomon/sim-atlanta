@@ -315,8 +315,8 @@ own freshness rules.
 ## City timetable buses
 
 City reads `data/ga/bus-timetable.json`, built from the MARTA GTFS edition.
-With a shifted clock, or once the bus endpoint has failed for over three
-minutes and fresh reports have expired, City draws timetable buses. A
+With a shifted clock, or once bus polls have failed over a span of more than
+three minutes and fresh reports have expired, City draws timetable buses. A
 successful response restores the live fleet at the real clock. Timetable
 positions, destinations, times and GTFS stops are scheduled and the bus card
 labels them Timetable. Past service coverage, repeated trips carry Inferred.
@@ -324,7 +324,10 @@ labels them Timetable. Past service coverage, repeated trips carry Inferred.
 Lindbergh Center's lettered bays come from the published stop IDs and
 coordinates. City aligns buses to the drawn loop, and the Key describes
 that estimate. If consecutive trips in a published block use the same
-lettered bay, City shows a wait there for a gap of up to 20 minutes. Bus artwork is illustrative.
+lettered bay, City infers a wait there for a gap of up to 20 minutes. The
+card labels that position Inferred and preserves the published trip attributes.
+A published stop call takes precedence over an inferred wait at the same bay.
+Bus artwork is illustrative.
 
 ### Station platforms and boarding edges
 

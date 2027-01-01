@@ -1695,6 +1695,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
   const controls = new OrbitControls(camera, renderer.domElement);
+  let timetableBusTriangles = 0;
   // Both tiers run through traffic. Only camera builds can disable it.
   if (__CITY_STRIP__ && bridge && trafficOptions &&
       !(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '0')) {
@@ -1705,7 +1706,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       height: (x:number,z:number) => bridge.streetHeight.at(x,z,'ground'),
     };
     bridge.streets.midtown = groundPlan(quality, { target: () => controls.target, ...floor }, join);
-    if (quality === 'low') bridge.streets.midtown.triangleLimit = () => Math.max(0, bridge.runtime.selection.reservedTriangles('street') - buses.drawnTriangles());
+    if (quality === 'low') bridge.streets.midtown.triangleLimit = () => {
+      const selection = bridge.runtime.selection;
+      const cars = selection.reservedTriangles('street');
+      return Math.min(cars, Math.max(0, selection.lowStreetTriangles() - timetableBusTriangles));
+    };
     else bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
@@ -3512,9 +3517,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       buses.view = trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     }
     buses.eye = camera.position;
-    if (__CITY_STRIP__ && bridge && low && busFixes?.length) buses.triangleLimit = bridge.runtime.selection.lowStreetTriangles();
+    const timetableFleet = !!busFixes?.[0]?.timetable;
+    buses.triangleLimit = __CITY_STRIP__ && bridge && low && timetableFleet
+      ? bridge.runtime.selection.lowStreetTriangles() : Infinity;
     buses.update(busFixes, undefined, options.busObservationNow?.(),
       busPick?.kind === 'bus' ? busPick.id : undefined);
+    timetableBusTriangles = timetableFleet ? buses.drawnTriangles() : 0;
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
     // Ghosts draw only while ink runs (decided below, last frame's answer here): beyond ink's fade

@@ -109,6 +109,8 @@ pub struct PatternOut {
     pub dist: Vec<f64>,
     pub arr: Vec<u32>,
     pub dep: Vec<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layover_from: Option<u32>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -370,15 +372,19 @@ pub fn load_for_shapes(
             Some(x) => x,
             None => continue,
         };
+        let start = arr[0];
+        let mut layover_from = None;
         if let Some(until) = layover_until.get(tid.as_str()) {
             let last = dep.last_mut().unwrap();
-            *last = (*last).max(*until);
+            if *until > *last {
+                layover_from = Some(*last - start);
+                *last = *until;
+            }
         }
-        let start = arr[0];
         let arr: Vec<u32> = arr.iter().map(|a| a - start).collect();
         let dep: Vec<u32> = dep.iter().map(|d| d - start).collect();
 
-        let pkey = format!("{}|{}|{}|{:?}|{:?}", t.route, t.shape, stop_ids.join(","), arr, dep);
+        let pkey = format!("{}|{}|{}|{:?}|{:?}|{:?}", t.route, t.shape, stop_ids.join(","), arr, dep, layover_from);
         let pi = *pattern_idx.entry(pkey).or_insert_with(|| {
             let r = &routes[&t.route];
             patterns.push(PatternOut {
@@ -390,6 +396,7 @@ pub fn load_for_shapes(
                 dist: dist.clone(),
                 arr: arr.clone(),
                 dep: dep.clone(),
+                layover_from,
             });
             patterns.len() - 1
         });

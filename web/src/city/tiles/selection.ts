@@ -53,7 +53,7 @@ export class Selection {
   }
 
   lowStreetTriangles() {
-    return this.charged('street') ? this.reservedTriangles('street') : this.streetRoom();
+    return this.streetRoom();
   }
 
   private balanceStreet() {

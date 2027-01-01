@@ -11,8 +11,8 @@ live-feed gaps are the second PR.
 
 The north loop and its bus-only connector use the strip's existing drawn
 surfaces. GTFS lettered bays A, C, D, E and F use those runs. A bus holds
-during a published dwell or while a published block waits up to 20 minutes
-between consecutive trips at the same bay. A differently mapped or
+during a published dwell or an inferred wait of up to 20 minutes
+between consecutive trips of a published block at the same bay. A differently mapped or
 unlettered stop keeps its source coordinates. Bay placement provenance
 belongs in Key. The model uses the shared Xcelsior mesh and the 25 m snap.
 
@@ -39,8 +39,48 @@ still apply. A timetable trip disappears off supported street geometry.
 When rail remains live during a bus outage, the corner's scene word follows
 rail and individual bus cards say Timetable or Inferred.
 
-The first West R16 reload reached 80 Low and 98 High programs with the
-timetable selected, and 77 Low and 98 High with live selected. Both return
-samples drew zero buses, so they establish neither the 83-program reference
-with an active bus nor the budget delta. Follow capture, a bus-active West
-comparison and the second review are pending.
+An earlier development replay used road pin `c6285d53` with local data.
+Its settled West return at `1000,-6400` mounted R16 in all four runs.
+The values below are the frame-cost and selection-ledger counts, with
+renderer program counts. The live replay used one local GPS fixture. The
+Saturday timetable was active, but had no drawable bus at this pose.
+
+| Tier and fleet | Bus instances | Frame triangles | Ledger triangles | Ledger draws | Programs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Low timetable | 0 | 1,372,597 | 1,445,293 | 202 | 83 |
+| Low live | 1 | 1,372,909 | 1,445,605 | 203 | 83 |
+| High timetable | 0 | 2,115,329 | 2,188,025 | 212 | 98 |
+| High live | 1 | 2,115,329 | 2,188,025 | 212 | 98 |
+
+The Low and High program ceilings were unchanged in this replay. The
+two fleets share the same mesh and material. A weekday run also had no
+drawable timetable bus in the West frame. The final West capacity comparison uses the R88 release data and road overlay.
+
+A release-data camera build replay kept one Route 5 trip in Follow near
+Morosgo Drive for 45 frames and 20 m over 11 seconds. Final evidence will
+be refreshed after the second review corrections.
+
+## Live guard replay
+
+The archived public endpoint sample contains 121 polls and 67 distinct
+snapshots. This branch's road index with the R88 release scene inputs and
+flat test heights showed 5.72 strip buses per poll. The 25 m guard hid 4
+of 19 buses at least once after the last valid pose hold, down from 16
+on the previous index. It hid a median of one and at most two per poll.
+Lenox accounted for 70 fixes from three buses outside eligible road
+range. Lindbergh accounted for three fixes from one bus, two rejected
+for bearing on the one-way loop and one for distance. All six fixes
+within the first 100 m north of the seam snapped. Accepted strip snaps
+had a median distance of 5.17 m, a 95th percentile of 15.18 m and a
+maximum of 24.09 m. This replay tests the guard independently of terrain
+loads and camera culling.
+
+## Second review
+
+The branch preserves the live fleet's existing limit. On Low, only the
+timetable fleet uses the available strip triangle room and yields cars only
+when the two fleets of road vehicles would exceed that room. The shared
+bus material is unchanged. Block-derived waits now mark position Inferred,
+and a published call wins over an inferred wait at the same bay. An outage
+requires a current run of failed polls. A suspended tab cannot turn a single
+failure into a three-minute outage.

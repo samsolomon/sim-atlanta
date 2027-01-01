@@ -33,3 +33,12 @@ it('uses published after-midnight service and the terminal dwell, with bay prove
   expect(inferred.position.tier).toBe('inferred');
   expect(busCard(inferred, 0)).toContain('ended Dec 31');
 });
+
+it('marks a block-derived layover inferred without relabeling the published route', () => {
+  const nominated = structuredClone(pack);
+  nominated.timetable.timetables[0].patterns[0].layoverFrom = 140;
+  const [bus] = new BusTimetable(nominated).at(new Date('2027-01-01T01:02:30-05:00'));
+  expect(bus.position.tier).toBe('inferred');
+  expect(bus.routeId?.tier).toBe('scheduled');
+  expect(busCard(bus, 0)).toContain('Estimated layover between trips in the published block');
+});

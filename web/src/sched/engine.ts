@@ -321,6 +321,7 @@ export class Schedule {
             headsign: p.headsign,
             nextStop: p.stops[nextStop],
             scheduledStop: atStop === undefined ? undefined : p.stops[atStop],
+            ...(p.layoverFrom != null && elapsed > p.layoverFrom ? { inferredLayover: true } : {}),
             label: short || undefined,
             ...(projected ? { projectedFrom: t.projection } : {}),
           });

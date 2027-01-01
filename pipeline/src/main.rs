@@ -118,7 +118,7 @@ fn build_bus_timetable(feed: &Path, out: &Path) -> Result<()> {
         });
         let dep = if p.arr == p.dep { None } else { Some(p.dep) };
         json!({"id": p.id, "routeId": p.route_id, "pathId": p.path_id, "headsign": p.headsign,
-               "calls": id, "arr": p.arr, "dep": dep})
+               "calls": id, "arr": p.arr, "dep": dep, "layoverFrom": p.layover_from})
     }).collect::<Vec<_>>();
     write_json(out, "bus-timetable.json", &json!({
         "routes": {"routes": bus.routes, "stops": bus.stops, "paths": bus.paths},

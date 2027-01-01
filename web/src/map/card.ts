@@ -160,11 +160,12 @@ export function busCard(bus: BusState, now: number, model?: string) {
     const table = bus.timetable;
     const tier = bus.position.tier;
     const label = tier === 'inferred' ? 'Inferred' : 'Timetable';
+    const timing = table.inferredLayover ? 'Estimated layover between trips in the published block' : 'From the published timetable';
     const destination = table.destination ? fact('Destination', esc(table.destination.value), table.destination.tier) : '';
     const next = table.nextStop ? fact('Next stop', esc(table.nextStop.value), table.nextStop.tier) : '';
     return `<h2><span class="dot" style="background:${MODE_COLOR.bus}"></span>MARTA bus${name ? ' · Route ' + esc(name) : ''}</h2>
       <p class="sub">${chip(tier, label)}</p><dl>
-      ${fact('Position', table.projectedFrom ? esc(projectionText(table.projectedFrom)) : 'From the published timetable')}
+      ${fact('Position', table.projectedFrom ? esc(projectionText(table.projectedFrom)) : timing)}
       ${destination}${next}
       ${model ? fact('City model', esc(model), 'illustrative') : ''}</dl>${model ? seeModel('xn40') : ''}`;
   }

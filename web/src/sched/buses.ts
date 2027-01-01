@@ -30,7 +30,9 @@ export class BusTimetable {
   at(date: Date): BusState[] {
     const buses: BusState[] = [];
     const occupiedBays = new Set<string>();
-    for (const trip of this.schedule.trainsAt(date)) {
+    const trips = this.schedule.trainsAt(date);
+    trips.sort((a, b) => Number(!!a.inferredLayover) - Number(!!b.inferredLayover));
+    for (const trip of trips) {
       const { tier, source, asOf } = trip.s;
       const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);
       const next = trip.nextStop ? this.schedule.stops.get(trip.nextStop) : undefined;
@@ -43,10 +45,11 @@ export class BusTimetable {
       buses.push({
         id: trip.id.replace('marta-bus:trip:', 'marta:bus:trip:'),
         at: null,
-        position: { value: { lon: stopPosition?.lon ?? trip.lon, lat: stopPosition?.lat ?? trip.lat }, tier, source, asOf },
+        position: { value: { lon: stopPosition?.lon ?? trip.lon, lat: stopPosition?.lat ?? trip.lat }, tier: trip.inferredLayover ? 'inferred' : tier, source, asOf },
         routeId: { value: trip.routeId.replace('marta-bus:route:', 'marta:route:'), tier, source, asOf },
         bearing: { value: trip.heading, tier, source, asOf },
         timetable: {
+          inferredLayover: trip.inferredLayover,
           destination: trip.headsign ? { value: trip.headsign, tier, source, asOf } : undefined,
           nextStop: stopName ? { value: stopName, tier, source, asOf } : undefined,
           bay: stopPosition ? { value: stopPosition.id, tier, source, asOf } : undefined,
