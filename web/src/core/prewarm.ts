@@ -43,7 +43,7 @@ export interface Prewarmer {
   /** Objects still waiting for their first draw, found by the last scan. */
   readonly pending: number;
   /** Draw at most one missing colour program into the scratch target. */
-  paperStep(): boolean;
+  paperStep(transient?: THREE.Object3D): boolean;
   finishPaper(): void;
   /** Scan the scene for never-drawn objects (after an area mounts or freight arrives). */
   scan(): void;
@@ -192,12 +192,12 @@ export function createPrewarmer(
   // camera and clipping planes. Ignore hidden objects and grouped draws,
   // which can link multiple programs at once.
   let paper: Drawable[] | undefined;
-  function openingDraws() {
+  function openingDraws(transient?: THREE.Object3D) {
     const frustum = new THREE.Frustum().setFromProjectionMatrix(
       new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const choices = new Map<string, { object: Drawable; score: number }>();
     scene.traverseVisible(o => {
-      if (!isDrawable(o) || !o.layers.test(camera.layers) || Array.isArray(o.material) ||
+      if (!isDrawable(o) || o.parent === transient || !o.layers.test(camera.layers) || Array.isArray(o.material) ||
           !wanted(o.material) || o.userData.placeholder || !o.geometry.drawRange.count ||
           (o.frustumCulled && !frustum.intersectsObject(o))) return;
       const m = o.material as THREE.MeshLambertMaterial;
@@ -225,8 +225,8 @@ export function createPrewarmer(
 
   return {
     get pending() { return queue.length + uploads.length + aheads.length + (depthReady() ? depthQueue.length : 0); },
-    paperStep() {
-      paper ??= openingDraws();
+    paperStep(transient) {
+      paper ??= openingDraws(transient);
       while (paper.length) {
         const o = paper.shift()!;
         if (!o.parent || !o.visible || Array.isArray(o.material) || !wanted(o.material)) continue;

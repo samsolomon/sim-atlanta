@@ -3974,7 +3974,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           (colourDeadline && performance.now() >= colourDeadline)) {
         paperDone = true;
       } else if (!prewarmer.pending) {
-        if (!prewarmer.paperStep()) paperDone = true;
+        // Joining the first rows replaces the Connector fleet and disposes
+        // its materials, releasing any program warmed just for those cars.
+        if (!prewarmer.paperStep(traffic?.group)) paperDone = true;
         else if (whitePhase === 'colour') warmBeforeColour = true;
       }
       if (paperDone) prewarmer.finishPaper();
