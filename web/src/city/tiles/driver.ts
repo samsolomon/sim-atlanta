@@ -80,6 +80,7 @@ export class Driver {
   private last = -Infinity;
   private deadline?: number;
   private leaving = new Set<string>();
+  private lastYielded?: string;
   private refused = new Map<string, string>();
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
@@ -137,7 +138,13 @@ export class Driver {
   private refusedNeighbor(id: string, wanted: string[]) {
     if (!this.host.low || !this.refused.size || this.crossing.pending() || this.crossing.following?.() ||
         !wanted.includes(id) || this.host.standsOn!(id)) return;
-    return wanted.find(row => this.refused.has(row) && this.host.standsOn!(row));
+    const row = wanted.find(row => this.refused.has(row) && this.host.standsOn!(row));
+    // Only a reversal needs a margin. A first short fling still gets detail.
+    if (row && row === this.lastYielded && this.host.mounted().has(id)) {
+      const {x,z} = this.host.target!();
+      if (eastRowUnder(this.rows,x,z,id,40) === id) return;
+    }
+    return row;
   }
   private keep(id: string): boolean {
     if (this.returning()) {
@@ -189,6 +196,8 @@ export class Driver {
   }
   cancel(id: string) { this.yielding.delete(id); this.leaving.delete(id); this.highEast?.cancel(id); }
   leave(id: string) {
+    if (this.host.low && this.host.eastRows?.includes(id))
+      this.lastYielded = this.refusedNeighbor(id,this.wanted(this.host.target!())) ? id : undefined;
     this.cancel(id);
     this.ledger.release('near/'+id);
     if (id === 'r16') this.crossing.resumeDetail();

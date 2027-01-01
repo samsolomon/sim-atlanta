@@ -73,6 +73,29 @@ it('lets the refused manual row retry after its unneeded partner has far coverag
   expect(build).toHaveBeenCalledOnce();
 });
 
+it('holds detail on ten short reversals after a swap, then yields 41 m across',async()=>{
+  const {driver,host,crossing,target,mounted} = eastSeam(474051);
+  crossing.ready = () => true;
+  target.z = -3297;
+  const build = async()=>true;
+  await expect(driver.section('east-s5',build,'dropped')).rejects.toBe('dropped');
+  driver.tick(0);
+  mounted.clear();
+  driver.leave('east-s4');
+  await driver.section('east-s5',build,'dropped');
+  mounted.set('east-s5',{group:new Group()});
+  target.z = -3303;
+  await expect(driver.section('east-s4',build,'dropped')).rejects.toBe('dropped');
+  for (let i=1;i<=10;i++) {
+    target.z = i%2 ? -3303 : -3297;
+    driver.tick(250*i);
+  }
+  expect(host.unmount).toHaveBeenCalledTimes(1);
+  target.z = -3341;
+  driver.tick(3000);
+  expect(host.unmount).toHaveBeenLastCalledWith('east-s5',true);
+});
+
 it('keeps both east rows when the second peak fits on Low',async()=>{
   const {driver,host,crossing,mounted} = eastSeam(350000);
   crossing.ready = () => true;
