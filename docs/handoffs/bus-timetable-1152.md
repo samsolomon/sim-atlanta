@@ -91,3 +91,9 @@ now retains the trip ID on a scheduled-to-inferred transition. On a
 graphics rebuild it keeps the last timetable report until the new City
 scene supplies a drawable pose. The corner distinguishes the expired
 bus timetable from published service while live trains are available.
+
+The final review corrections keep a selected or followed timetable bus at
+its last accepted pose for up to three minutes across a failed snap inside
+the built map. The bus retains its card and Follow ID, and resumes from
+the next accepted pose. A trip from an expired timetable carries only
+the Inferred chip during an outage.

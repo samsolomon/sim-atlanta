@@ -160,7 +160,7 @@ export function busCard(bus: BusState, now: number, model?: string, outage = fal
     const table = bus.timetable;
     const tier = bus.position.tier;
     const label = tier === 'inferred' ? 'Inferred' : 'Timetable';
-    const badge = outage && tier === 'inferred' ? chip('scheduled', 'Timetable') + ' ' + chip(tier, label) : chip(tier, label);
+    const badge = outage && table.inferredLayover && !table.projectedFrom ? chip('scheduled', 'Timetable') + ' ' + chip(tier, label) : chip(tier, label);
     const timing = table.inferredLayover ? 'Estimated layover between trips in the published block' : 'From the published timetable';
     const destination = table.destination ? fact('Destination', esc(table.destination.value), table.destination.tier) : '';
     const next = table.nextStop ? fact('Next stop', esc(table.nextStop.value), table.nextStop.tier) : '';

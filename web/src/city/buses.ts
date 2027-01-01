@@ -211,6 +211,12 @@ export class CityBuses {
         if (pose) {
           seen.add(b.id);
           this.shown.set(b.id, { id: b.id, report: b, at: 0, from: pose, to: pose, t0: now });
+        } else if (b.id === priority) {
+          const prev = this.shown.get(b.id);
+          const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
+          // Keep the accepted report and pose while this trip crosses a gap on the built map.
+          if (prev?.report.timetable && now - prev.t0 <= BUS_MAX_AGE_MS &&
+              this.roads.has(this.owners.get(prev.to.run)!) && this.covered(x, z, 4)) seen.add(b.id);
         }
         continue;
       }

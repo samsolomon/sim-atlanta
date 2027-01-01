@@ -9,6 +9,8 @@ import { makeProjector } from '../core/scene-data';
 import type { TerrainCity } from '../terrain/transport-data';
 import { BUS_STREETS, CityBuses, busRuns } from './buses';
 import { POOL } from './headlight-pools';
+import { VehicleFollow } from './vehicle-follow';
+import { busCard } from '../map/card';
 import { stripBusRoads } from './tiles/ground-traffic';
 
 // A 5 × 5 grid, 100 m apart, flat at 300 m except a 10 m dip under the bridge's midpoint.
@@ -66,6 +68,37 @@ describe('CityBuses', () => {
     expect(b.snap({ ...sample, at: null, timetable: {} })).toBeNull();
     expect(b.snap({ ...fix('turn', 40, 3, t, 90), at: null, timetable: {} })).not.toBeNull();
     b.dispose();
+  });
+
+  it('keeps a followed timetable trip and its selected card across a snap gap for up to three minutes', () => {
+    const runs: TransportRun[] = [
+      { kind: 'ground', cls: 'primary', pts: [[-170, 0], [-70, 0]] },
+      { kind: 'ground', cls: 'primary', pts: [[70, 0], [170, 0]] },
+    ];
+    const layer = new CityBuses({ runs, groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds });
+    const id = 'marta:bus:trip:gap';
+    const follow = new VehicleFollow();
+    follow.start({ kind: 'bus', id, tier: 'scheduled' });
+    const update = (x: number, now: number) => {
+      const sample = fix(id, x, 0, t, 90);
+      layer.update([{ ...sample, at: null, timetable: {}, position: { ...sample.position, tier: 'scheduled' } }],
+        now, undefined, follow.vehicle?.id);
+      const drawn = layer.positions.find(bus => bus.id === id);
+      follow.frame(drawn ? { id, x: drawn.x, z: drawn.z, cars: [drawn], hidden: null, tier: drawn.report.position.tier } : null,
+        bounds, now, false);
+      return { drawn, card: drawn ? busCard(drawn.report, now) : null };
+    };
+
+    const accepted = update(-110, 0);
+    expect(accepted.card).toContain('>Timetable<');
+    expect(update(0, 30_000)).toEqual(accepted);
+    expect(update(0, 180_000)).toEqual(accepted);
+    expect(follow.active).toBe(true);
+    expect(update(110, 180_001).drawn?.x).toBeCloseTo(110);
+    expect(follow.lineage).toEqual([id]);
+    expect(update(0, 360_002).card).toBeNull();
+    expect(follow.phase).toBe('lost');
+    layer.dispose();
   });
 
   it('places Lindbergh dwell fixes on the painted north loop', () => {

@@ -31,7 +31,10 @@ it('uses published after-midnight service and the terminal dwell, with bay prove
   expect(table.at(new Date('2027-01-01T01:03:01-05:00'))).toEqual([]);
   const [inferred] = table.at(new Date('2027-01-02T01:02:30-05:00'));
   expect(inferred.position.tier).toBe('inferred');
-  expect(busCard(inferred, 0)).toContain('ended Dec 31');
+  const outageCard = busCard(inferred, 0, undefined, true);
+  expect(outageCard).toContain('ended Dec 31');
+  expect(outageCard).toContain('>Inferred<');
+  expect(outageCard).not.toContain('>Timetable<');
 });
 
 it('marks a block-derived layover inferred without relabeling the published route', () => {
@@ -42,6 +45,11 @@ it('marks a block-derived layover inferred without relabeling the published rout
   expect(bus.routeId?.tier).toBe('scheduled');
   expect(busCard(bus, 0)).toContain('Estimated layover between trips in the published block');
   expect(busCard(bus, 0, undefined, true)).toMatch(/>Timetable<.*>Inferred</s);
+  const [expiredLayover] = new BusTimetable(nominated).at(new Date('2027-01-02T01:02:30-05:00'));
+  expect(expiredLayover.timetable?.inferredLayover).toBe(true);
+  const expiredCard = busCard(expiredLayover, 0, undefined, true);
+  expect(expiredCard).toContain('>Inferred<');
+  expect(expiredCard).not.toContain('>Timetable<');
 });
 
 it('retains the selected or followed trip when two published calls share a bay', () => {
