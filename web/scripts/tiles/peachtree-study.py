@@ -220,10 +220,83 @@ def layers(rows):
     yellow = sh.union_all([p for p in sh.get_parts(yellow) if p.area >= .65])
     flat = [g.difference(opening) for g in (road, walk, marks, yellow)]
     shapes = flat + [pavement, sh.union_all(rims), sh.union_all(stripes)]
+    lids = sh.union_all([substring(line,a,b).buffer(6, cap_style='flat')
+                         for line,lo,a,b,hi in bores])
+    shapes += [square.intersection(road), lids.difference(road.union(walk)).difference(opening)]
+    shapes[0] = shapes[0].difference(square)
     return [sh.set_precision(g, .02) for g in shapes], cleanup, bores, opening
 
 
-def packet(shapes, cleanup, bores, opening, left, top):
+def headwalls(vertices, indices, depths, left, top, bores, radius):
+    # Local axes point out of the bore and across the lane. All heights
+    # follow the same sharp grid as the cut, including the lighting recess.
+    for line, _, a, b, _ in bores:
+        for m, direction in ((a, -1), (b, 1)):
+            p = line.interpolate(m)
+            q = line.interpolate(m+direction)
+            dx, dz = q.x-p.x, q.y-p.y
+
+            def point(s, t, h, layer):
+                u = round((p.x+dx*s-dz*t-left)*50)
+                v = round((p.y+dz*s+dx*t-top)*50)
+                cm = round(100*h)
+                i = vertices.setdefault((u, v, layer, cm), len(vertices))
+                depths[i] = -cm
+                return i
+
+            def box(s, end, l, r, bottom, roof, layer):
+                ids = [point(x, z, y, layer) for y in (bottom, roof)
+                       for x, z in ((s,l), (end,l), (end,r), (s,r))]
+                for i in range(4):
+                    j = (i+1)%4
+                    indices.extend(ids[k] for k in (i, i+4, j+4, i, j+4, j))
+                indices.extend(ids[k] for k in (4,7,6,4,6,5,0,1,2,0,2,3))
+
+            w = radius+.45
+            box(-1.1, .8, -w, w, -.78, .72, 11)
+            box(-1.2, .92, -w-.1, w+.1, .72, .93, 14)
+            box(-.3, -.12, -w, w, 1.69, 1.84, 13)
+            for j in range(5):
+                t = (j-2)*w/2
+                box(-.32, -.1, t-.09, t+.09, .93, 1.7, 13)
+            for sign in (-1, 1):
+                t = sign*radius
+                box(-1, 1.1, t-.42, t+.42, -5.12, .72, 11)
+                box(-5, .7, t*.62-.45, t*.62+.45, -1.14, -1.04, 15)
+                box(-9, -.9, t-.15, t+.15, -5, -.6, 12)
+            box(-10, .68, -radius, radius, -1.03, -.97, 12)
+            if radius < 5:
+                continue
+            # Illustrative planters and faceted crowns, clear of the drive.
+            for s, t in ((-4, -2.8), (-9, 2.8)):
+                box(s-2, s+2, t-1.6, t+1.6, .07, .35, 16)
+                box(s-.22, s+.22, t-.22, t+.22, .35, 3, 17)
+                for j in range(6):
+                    layer = 16 if j%3 == 0 else 18
+                    def rim(k):
+                        angle = math.pi*k/3
+                        return point(s+2.35*math.cos(angle), t+2.35*math.sin(angle), 3.8, layer)
+                    indices.extend([rim(j+1), rim(j), point(s+.25,t,6.2,layer),
+                                    rim(j), rim(j+1), point(s,t,2,layer)])
+
+
+def bus_packet():
+    line = sh.LineString([(2965.41,-10111.85), (3026.54,-10150.37),
+                          (3085.12,-10187.26), (3153.37,-10230.25)])
+    a, b = [line.project(sh.Point(p)) for p in list(line.coords)[1:3]]
+    lo, hi = a-25, b+33
+    runs = [substring(line, lo, a), substring(line, b, hi)]
+    def strip(r):
+        return sh.union_all([run.buffer(r, cap_style='flat') for run in runs])
+    opening = sh.set_precision(strip(2.5), .02)
+    lane = substring(line, lo, hi).buffer(2.5, cap_style='flat')
+    empty = sh.Polygon()
+    shapes = [empty]*4+[lane, strip(2.85).difference(opening), empty]
+    return packet([sh.set_precision(g,.02) for g in shapes], empty,
+                  [(line,lo,a,b,hi)], opening, 3000, -10500, 500, 2.5)
+
+
+def packet(shapes, cleanup, bores, opening, left, top, width=800, radius=5.5):
     cuts, fill, depths = [], [], {}
     # Do not project the top of a buried retaining wall through the
     # surface street. Allow two quantisation steps at the portal joints.
@@ -244,7 +317,7 @@ def packet(shapes, cleanup, bores, opening, left, top):
         x, z = point
         return vertices.setdefault((round((x-left)*50), round((z-top)*50), layer), len(vertices))
 
-    for x in range(left, left+800, 50):
+    for x in range(left, left+width, 50):
         for z in range(top, top+800, 50):
             box = sh.box(x, z, x+50, z+50)
             if not any(g.intersects(box) for g in shapes):
@@ -254,7 +327,7 @@ def packet(shapes, cleanup, bores, opening, left, top):
                 for b in range(z, z+50, 5):
                     cells.extend([[(a,b), (a,b+5), (a+5,b+5)], [(a,b), (a+5,b+5), (a+5,b)]])
             grid = sh.polygons(cells)
-            for layer, shape in zip((0, 1, 2, 4, 5, 6, 8), shapes):
+            for layer, shape in zip((0, 1, 2, 4, 5, 6, 8, 9, 10), shapes):
                 # Discard point and line contacts at the edge of the box.
                 part = shape.intersection(box).buffer(0)
                 if part.is_empty:
@@ -269,7 +342,7 @@ def packet(shapes, cleanup, bores, opening, left, top):
                     if not opening.intersects(cell) or opening.touches(cell):
                         continue
                     u, v = cells[k][0]
-                    number = 2*((v-top)//5*160+(u-left)//5)+k%2
+                    number = 2*((v-top)//5*(width//5)+(u-left)//5)+k%2
                     cuts.append(number)
                     pieces = sh.constrained_delaunay_triangles(cell.difference(opening, grid_size=.02))
                     for face in sh.orient_polygons(sh.get_parts(pieces), exterior_cw=True):
@@ -297,9 +370,11 @@ def packet(shapes, cleanup, bores, opening, left, top):
             line, lo, a, b, hi = min(bores, key=lambda r: r[0].distance(point))
             m = line.project(point)
             depths[index] = round(500*max(0, min(1, (m-lo)/(a-lo), (hi-m)/(hi-b))))
-    raw = b''.join(struct.pack('<HHB', *p) for p in vertices)
+    if cuts:
+        headwalls(vertices, indices, depths, left, top, bores, radius)
+    raw = b''.join(struct.pack('<HHB', *p[:3]) for p in vertices)
     raw += struct.pack(f'<{len(indices)}H', *indices)
-    clip = sh.box(left, top, left+800, top+800)
+    clip = sh.box(left, top, left+width, top+800)
     rings = []
     for polygon in sh.get_parts(cleanup.intersection(clip).buffer(0)):
         for ring in (polygon.exterior, *polygon.interiors):
@@ -314,4 +389,5 @@ if __name__ == '__main__':
         sh.prepare(shape)
     packs = {f'0/{i}/{j}': packet(shapes, cleanup, bores, opening, 1400+800*(i-40), -11300+800*(j-26))
              for i in (40, 41) for j in (26, 27)}
+    packs['0/42/27'] = bus_packet()
     Path(sys.argv[2]).write_text(json.dumps(packs))

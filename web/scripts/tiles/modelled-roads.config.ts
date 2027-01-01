@@ -16,6 +16,22 @@ export default defineConfig(env=>{
         if (code.split(anchor).length!==2) throw Error('Check road study anchor '+anchor);
         code=code.replace(anchor,text);
       }
+      if (id.endsWith('/city/tiles/ground-traffic.ts')) {
+        // Camera experiment only. Keep a single car and clock through
+        // each bore. One missing buried interval is a straight chord.
+        edit('for (const part of archive.roads) {\n      if (part.grade', `for (let part of archive.roads) {
+      if (new URLSearchParams(location.search).get('modelledRoads')==='1' &&
+          /^(1b5c0e64|d1d7e82d)-/.test(part.id)) {
+        if (!part.id.endsWith(':0')) continue;
+        const key=part.id.slice(0,-1);
+        const middle=archive.roads.find(p=>p.id===key+'1');
+        const exit=archive.roads.find(p=>p.id===key+'2');
+        if (!exit) throw Error('Missing tunnel exit');
+        part={...part,points:[...part.points,...(middle?.points.slice(1,-1)??[]),...exit.points]};
+      }
+      if (part.grade`);
+        return code;
+      }
       if (id.endsWith('/city/tiles/street-height.ts')) {
         edit('return this.generation;', 'return this.generation+rampRevision;');
         const anchor='const last = this.last;';

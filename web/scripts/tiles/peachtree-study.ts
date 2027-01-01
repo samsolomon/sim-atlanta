@@ -8,8 +8,9 @@ type Pack = { ramps:Ramp[]; cuts:number[]; fill:number[][]; depths:Record<number
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
-const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,PAL.asphalt,'#aca696','#706c69','#d7d5c9'];
-const heights=[.03,.16,.048,0,.048,.03,.21,.03,.048];
+const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,PAL.asphalt,'#aca696','#706c69','#d7d5c9',
+  '#af6c55','#bcb2a0','#ada999','#302c31','#45404a','#e2d8bf','#ffe4a8','#58703d','#71513c','#829749'];
+const heights=[.03,.16,.048,0,.048,.03,.21,.03,.048,.03,.07,0,0,0,0,0,0,0,0];
 
 function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   const {left,top,count,triangles,data}=pack;
@@ -29,14 +30,24 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
     const depth=(pack.depths[i]??0)/100;
     positions.set([x,y+heights[layer]-depth,z],3*i);
     normals[3*i+1]=127;
-    colour.set(surfaces[layer]).multiplyScalar(1-.55*(depth/5)**3);
-    if (pixels) {
+    colour.set(surfaces[layer]).multiplyScalar(layer>=9 ? 1 : 1-.55*(depth/5)**3);
+    if (pixels && layer<11) {
       const k=Math.round(u*(size-1)/800)+size*Math.round(v*(size-1)/800);
       const a=pixels[k*4+3]/255;
       const glow=a<.49 ? 0 : night*(2*(1-a))**2.2;
       colour.r*=1+41*glow;
       colour.g*=1+15.6*glow;
       colour.b*=1+2.5*glow;
+    }
+    if (night && (layer===5 || layer===7 || layer===11 || layer===14 || layer===15)) {
+      let intensity=layer===15 ? 22 : 0;
+      for (const ramp of pack.ramps) {
+        const [a,b]=ramp.at(-1)!;
+        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/72)*(layer===5 ? 11 : 3));
+      }
+      colour.r*=1+night*intensity;
+      colour.g*=1+night*intensity*.56;
+      colour.b*=1+night*intensity*.19;
     }
     colours.setXYZ(i,colour.r,colour.g,colour.b);
   }
@@ -70,12 +81,12 @@ export function approachDrop(ramps:Ramp[],x:number,z:number) {
   return drop;
 }
 
-// Only the sharp Phipps leaf has openings. Never modify shared grid
+// Only the sharp tunnel leaves have openings. Never modify shared grid
 // indices or the original land buffers borrowed by the rail sampler.
 export function openApproaches(source:BufferGeometry, pack:Pick<Pack,'cuts'|'fill'>) {
-  const g=new BufferGeometry(), base=161*161;
+  const g=new BufferGeometry(), base=source.attributes.position.count, cells=base/161-1;
   const index=source.index!.array;
-  if (source.attributes.position.count!==base || index.length!==160*160*6)
+  if ((cells!==160 && cells!==100) || index.length!==cells*160*6)
     throw Error('Unexpected Phipps terrain');
   const skip=new Set(pack.cuts);
   const out=new Uint16Array(index.length+3*(pack.fill.length-skip.size));
@@ -92,7 +103,7 @@ export function openApproaches(source:BufferGeometry, pack:Pick<Pack,'cuts'|'fil
     for (const [face,...points] of pack.fill) {
       const cell=Math.floor(face/2);
       for (let i=0;i<6;i+=2) {
-        const x=points[i]/250-cell%160, z=points[i+1]/250-Math.floor(cell/160);
+        const x=points[i]/250-cell%cells, z=points[i+1]/250-Math.floor(cell/cells);
         const [a,b,c]=face%2 ? [1-x,z,x-z] : [1-z,z-x,x];
         for (let d=0;d<itemSize;d++) {
           const at=(n:number)=>array[index[face*3+n]*itemSize+d];
@@ -185,7 +196,7 @@ export class PeachtreeStudy {
       const id='near/peachtree/'+key;
       const mask=maskSheet(pack,map,sheet);
       const extra=pack.fill.length-pack.cuts.length;
-      const land=pack.cuts.length ? 2*(13*(161*161+3*pack.fill.length)+6*(160*160*2+extra)) : 0;
+      const land=pack.cuts.length ? 2*(13*(tile.geometry.attributes.position.count+3*pack.fill.length)+6*(tile.geometry.index!.count/3+extra)) : 0;
       const bytes=mask.bytes+land+2*(21*pack.count+6*pack.triangles);
       const resident=cost(bytes,pack.triangles+extra,1);
       const scratch=2*(5*pack.count+6*pack.triangles)+(night ? sheet.width**2*4 : 0);
@@ -197,7 +208,11 @@ export class PeachtreeStudy {
         const restore=mask.apply();
         if (cut) {
           tile.geometry=cut;
-          activeRamps.set(area,pack.ramps);
+          if (pack.ramps.length===4) {
+            // The camera study joins both approach pairs under the lid.
+            const links=([0,2]).map(i=>[pack.ramps[i].at(-1)!,pack.ramps[i+1].at(-1)!]);
+            activeRamps.set(area,[...pack.ramps,...links]);
+          }
           rampRevision++;
         }
         mesh.name=id;
