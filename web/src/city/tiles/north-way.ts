@@ -7,6 +7,7 @@ import { ringPoint, trackRing, type GroundAt } from './buckhead-bores';
 import { drawBuckheadNsLine, drawBuckheadNsFar, drawBuckheadNsLowDetail, nsRoute } from './buckhead-ns-line';
 import { drawLindbergh, type Gain } from './lindbergh';
 import { drawCrossings } from './north-crossings';
+import { drawLindberghBusTread } from './lindbergh-bus-roads';
 import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3, type Matrix4 } from 'three';
 import { NorthBatches, wayTriangles } from './north-batches';
 import { sweepRails } from '../rail-sweep';
@@ -202,6 +203,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   drawCrossings(quad);
   drawLindbergh(quad);
+  drawLindberghBusTread(quad);
   if (armour?.pilot) drawArmourTrack({quad},armour.tier==='high',true);
   const stockStart = vertices;
   const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];

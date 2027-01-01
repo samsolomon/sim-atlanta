@@ -1,0 +1,78 @@
+import { expect, it } from 'vitest';
+import { BusTimetable, type BusTimetablePack } from './buses';
+import { busCard } from '../map/card';
+
+const pack: BusTimetablePack = {
+  routes: {
+    routes: [{ id: 'marta-bus:route:23', shortName: '23', longName: 'Peachtree', mode: 'bus',
+      operator: 'MARTA', color: '#888888', vehicleType: 'marta:vt:bus', source: 'marta-gtfs' }],
+    stops: [{ id: 'marta-bus:stop:500281', name: 'Lindbergh Center Station - Bay F', lon: -84.36947, lat: 33.82351 }],
+    paths: [{ id: 'a', routeId: 'marta-bus:route:23', coords: [-84.37, 33.82, -84.369, 33.824], cum: [0, 456] }],
+  },
+  calls: [{ stops: ['start', 'marta-bus:stop:500281'], dist: [0, 456] }],
+  timetable: {
+    sourceAsOf: { 'marta-bus-gtfs': '2026-12-01' },
+    timetables: [{ feed: 'marta-bus', timezone: 'America/New_York',
+      patterns: [{ id: 'p', pathId: 'a', routeId: 'marta-bus:route:23', headsign: 'Lindbergh Center',
+        calls: 0, arr: [0, 120], dep: [0, 180] }],
+      services: [{ id: 'daily', days: 127, start: 20261201, end: 20261231, added: [], removed: [] }],
+      trips: [[0, 0, 25 * 3600, '']] }],
+  },
+};
+
+it('uses published after-midnight service and the terminal dwell, with bay provenance kept off the card', () => {
+  const table = new BusTimetable(pack);
+  const [bus] = table.at(new Date('2027-01-01T01:02:30-05:00'));
+  expect(bus.position.tier).toBe('scheduled');
+  expect(bus.position.value).toEqual({ lon: -84.36947, lat: 33.82351 });
+  expect(bus.timetable?.bay?.value).toBe('marta-bus:stop:500281');
+  expect(busCard(bus, 0)).toContain('>Timetable<');
+  expect(busCard(bus, 0)).not.toMatch(/Bay F|>Live</);
+  expect(table.at(new Date('2027-01-01T01:03:01-05:00'))).toEqual([]);
+  const [inferred] = table.at(new Date('2027-01-02T01:02:30-05:00'));
+  expect(inferred.position.tier).toBe('inferred');
+  const outageCard = busCard(inferred, 0, undefined, true);
+  expect(outageCard).toContain('ended Dec 31');
+  expect(outageCard).toContain('>Inferred<');
+  expect(outageCard).not.toContain('>Timetable<');
+});
+
+it('marks a block-derived layover inferred without relabeling the published route', () => {
+  const nominated = structuredClone(pack);
+  nominated.timetable.timetables[0].patterns[0].layoverFrom = 140;
+  const [bus] = new BusTimetable(nominated).at(new Date('2027-01-01T01:02:30-05:00'));
+  expect(bus.position.tier).toBe('inferred');
+  expect(bus.routeId?.tier).toBe('scheduled');
+  expect(busCard(bus, 0)).toContain('Estimated layover between trips in the published block');
+  expect(busCard(bus, 0, undefined, true)).toMatch(/>Timetable<.*>Inferred</s);
+  const [expiredLayover] = new BusTimetable(nominated).at(new Date('2027-01-02T01:02:30-05:00'));
+  expect(expiredLayover.timetable?.inferredLayover).toBe(true);
+  const expiredCard = busCard(expiredLayover, 0, undefined, true);
+  expect(expiredCard).toContain('>Inferred<');
+  expect(expiredCard).not.toContain('>Timetable<');
+});
+
+it('retains the selected or followed trip when two published calls share a bay', () => {
+  const overlap = structuredClone(pack);
+  overlap.timetable.timetables[0].trips.push([0, 0, 25 * 3600 + 10, '']);
+  const table = new BusTimetable(overlap);
+  const at = new Date('2027-01-01T01:02:30-05:00');
+  const first = 'marta:bus:trip:0-90000-20261231';
+  const second = 'marta:bus:trip:0-90010-20261231';
+  expect(table.at(at).map(bus => bus.id)).toEqual([first]);
+  expect(table.at(at, second).map(bus => bus.id)).toEqual([second]);
+});
+
+it('filters before building bus reports using the drawn bay and the priority trip', () => {
+  const table = new BusTimetable(pack);
+  const date = new Date('2027-01-01T01:02:30-05:00');
+  const id = 'marta:bus:trip:0-90000-20261231';
+  const seen: Array<[number, number, boolean]> = [];
+  const visible = (lon: number, lat: number, priority: boolean) => {
+    seen.push([lon, lat, priority]);
+    return priority;
+  };
+  expect(table.at(date, undefined, visible)).toEqual([]);
+  expect(table.at(date, id, visible).map(bus => bus.id)).toEqual([id]);
+  expect(seen).toEqual([[-84.36947, 33.82351, false], [-84.36947, 33.82351, true]]);
+});

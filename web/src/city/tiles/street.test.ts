@@ -10,7 +10,7 @@ import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
 import { RoadTraffic, type slotsFor } from '../road-traffic';
 import { Bridge } from './bridge';
 import type { StripRuntime } from './runtime';
-import { Selection } from './selection';
+import { cost, Selection } from './selection';
 import { reserveStreet, streetBounds, streetCost, streetCourse, streetFade, streetPlan, useDistantBody, type StreetPlan } from './street';
 
 const hourly = { weekday: Array(24).fill(.08), weekend: Array(24).fill(.08) };
@@ -309,4 +309,18 @@ it('gives a Low near form priority without lending bytes or draws',()=>{
   expect(ledger.reservedTriangles('street')).toBe(5600);
   ledger.release('station:lenox');
   expect(ledger.total()).toEqual(ticket);
+});
+
+
+it('preserves the Low car ticket unless cars and buses together exceed street room', () => {
+  const ledger = new Selection('low');
+  reserveStreet(ledger, true);
+  const busTriangles = 3 * 5850;
+  expect(ledger.lowStreetCarTriangles(busTriangles)).toBe(6400);
+
+  ledger.charge('fixture', cost(0, 1_475_000));
+  expect(ledger.lowStreetTriangles()).toBe(20_000);
+  expect(ledger.lowStreetCarTriangles(busTriangles)).toBe(2450);
+  expect(ledger.lowStreetCarTriangles(busTriangles) + busTriangles).toBe(20_000);
+  expect(ledger.lowStreetCarTriangles(4 * 5850)).toBe(0);
 });

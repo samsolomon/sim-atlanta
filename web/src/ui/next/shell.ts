@@ -935,7 +935,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
     setText(timeText, timeFmt.format(now));
     const dotClass = `a2-dot a2-dot-${conf.tier}`;
     if (tierDot.className !== dotClass) tierDot.className = dotClass;
-    setText(tierText, confidenceWords(conf).join(' · '));
+    setText(tierText, confidenceWords(conf, s.busTimetable).join(' · '));
     tier.classList.toggle('a2-tier-quiet', !tierText.textContent);
     setText(tierDate, dateFmt.format(now));
     if (tierDate.hidden !== !conf.shifted) tierDate.hidden = !conf.shifted;

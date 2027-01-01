@@ -10,6 +10,12 @@ export class LiveBuses {
   firstPollComplete = false;
   private pending = false;
   private serverOffset = 0;
+  private failedSince?: number;
+  private lastFailedAt = -Infinity;
+
+  timetableFallback(now = performance.now()) {
+    return this.failedSince !== undefined && now - this.failedSince > BUS_MAX_AGE_MS && now - this.lastFailedAt < 2 * POLL_MS && this.current().length === 0;
+  }
 
   observationNow() {
     return performance.now() + this.serverOffset;
@@ -36,8 +42,12 @@ export class LiveBuses {
         };
       });
       this.unavailable = false;
+      this.failedSince = undefined;
     } catch {
       this.unavailable = true;
+      const failedAt = performance.now();
+      if (this.failedSince === undefined || failedAt - this.lastFailedAt >= 2 * POLL_MS) this.failedSince = failedAt;
+      this.lastFailedAt = failedAt;
       // Keep showing the previous observations until their individual fixes expire.
     } finally {
       this.firstPollComplete = true;

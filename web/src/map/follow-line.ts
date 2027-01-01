@@ -20,7 +20,7 @@ export function followStatusHTML(
   if (v?.kind === 'freight' || v?.kind === 'yard') position = chip('illustrative');
   else if (v?.kind === 'bus') {
     const bus = find.bus(v.id);
-    if (bus) position = chip(bus.position.tier);
+    if (bus) position = bus.position.tier === 'scheduled' ? chip('scheduled', 'Timetable') : chip(bus.position.tier);
   } else if (v) {
     const train = find.train(v.id);
     if (train) position = positionChip(train);

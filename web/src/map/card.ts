@@ -1,4 +1,4 @@
-import type { TimetableFile, LiveBus, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainState, VehicleType } from '../model/types';
+import type { TimetableFile, BusState, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainState, VehicleType } from '../model/types';
 import { MODE_COLOR, routeColor } from './layers';
 import { RESERVE_DELAY_MS } from '../live/motion';
 import { projectionText } from '../ui/status';
@@ -154,7 +154,22 @@ function seeModel(id: string) {
   return `<a class="a2-allstops" data-see-model="${esc(id)}" href="?view=models&amp;model=${encodeURIComponent(id)}">See the model <span aria-hidden="true">›</span></a>`;
 }
 
-export function busCard(bus: LiveBus, now: number, model?: string) {
+export function busCard(bus: BusState, now: number, model?: string, outage = false) {
+  if (bus.timetable) {
+    const name = bus.routeId?.value.slice('marta:route:'.length);
+    const table = bus.timetable;
+    const tier = bus.position.tier;
+    const label = tier === 'inferred' ? 'Inferred' : 'Timetable';
+    const badge = outage && table.inferredLayover && !table.projectedFrom ? chip('scheduled', 'Timetable') + ' ' + chip(tier, label) : chip(tier, label);
+    const timing = table.inferredLayover ? 'Estimated layover between trips in the published block' : 'From the published timetable';
+    const destination = table.destination ? fact('Destination', esc(table.destination.value), table.destination.tier) : '';
+    const next = table.nextStop ? fact('Next stop', esc(table.nextStop.value), table.nextStop.tier) : '';
+    return `<h2><span class="dot" style="background:${MODE_COLOR.bus}"></span>MARTA bus${name ? ' · Route ' + esc(name) : ''}</h2>
+      <p class="sub">${badge}</p><dl>
+      ${fact('Position', table.projectedFrom ? esc(projectionText(table.projectedFrom)) : timing)}
+      ${destination}${next}
+      ${model ? fact('City model', esc(model), 'illustrative') : ''}</dl>${model ? seeModel('xn40') : ''}`;
+  }
   const name = bus.routeId?.value.slice('marta:route:'.length);
   return `<h2><span class="dot" style="background:${MODE_COLOR.bus}"></span>MARTA bus ${esc(bus.id.slice('marta:bus:'.length))}</h2>
     <p class="sub">${name ? 'Route ' + esc(name) + tierChip(bus.routeId?.tier) : 'Route unavailable'}</p>

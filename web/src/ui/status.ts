@@ -15,6 +15,7 @@ export interface LiveState {
   trains: number;
   cityFreight: boolean;
   cityTraffic: boolean;
+  busTimetable?: 'scheduled' | 'inferred';
   buses: number | null; // null: bus feed unavailable or not shown
   /** An expired timetable repeated for this moment (MARTA past its last published date), or null
    * while every published timetable covers it. */
@@ -46,9 +47,9 @@ export function railStatus(liveActive: boolean, error: string | null): LiveState
 }
 
 /** The Final subject card names rail and weather confidence separately. */
-export function confidenceWords(c: Confidence): string[] {
+export function confidenceWords(c: Confidence, busTimetable?: LiveState['busTimetable']): string[] {
   if (c.tier === 'loading') return [];
-  const rail = c.tier === 'live' ? 'Live' : c.tier === 'inferred' ? 'Inferred' : 'Timetable';
+  const rail = c.tier === 'live' ? busTimetable ? `Live trains · ${busTimetable === 'inferred' ? 'inferred' : 'timetable'} buses` : 'Live' : c.tier === 'inferred' ? 'Inferred' : 'Timetable';
   // Modelled conditions are named in Key and About, not on the card: only the sky that is NOT
   // the present's says so here.
   return c.skyModelled ? [rail] : [rail, 'illustrative sky'];
