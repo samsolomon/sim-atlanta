@@ -51,22 +51,32 @@ cars drawn over an hour, with Atlanta's own hourly traffic:
 - Browser check as the I-20 row `east-s11` unloads: three cars were past the clip edge, two of them in view. With the
   first version's edge they stayed on the row's stand-in road; now they are cut (`row-unload.jpg`).
 - 96 programs with the switch on and off. Draws rise by 0 to 2 in five poses. The most triangles added is 4,476.
-- Studio time, on minus off (limit 0.5 ms), every run at 60 frames a second:
-  - At the line, two pairs a speed: car update +0.03 ms at speed 1 and +0.04 ms at speed 30. Frame work is within
-    0.04 ms, which is noise.
-  - Downtown at 1,500 m (3.8 million triangles, the heavier view), speed 30, five pairs: car update +0.05 ms, frame
-    work +0.14 ms. The first pair alone read +0.51 ms; the four repeats average +0.05 ms.
-  - Downtown, speed 1, three runs each: car update +0.03 ms, frame work within noise.
-  - These runs were on 7238bdd30. Later changes touch the deal and one shader value, not the work of a frame.
-- When a board loads, cars are dealt again. In Node that is two steps of about 10 and 8 ms, in separate frames,
-  against one of 2 ms with the switch off. Neither has been timed in a browser.
+- `freeway_paths.py --check` passes: `freeway-paths.json` is what the script writes.
+- Studio time on this code, on minus off (limit 0.5 ms), every run at 60 frames a second:
+
+| Pose | Runs on / off | Car update, speed 1 | speed 30 | Frame work, speed 1 | speed 30 |
+|---|---|---|---|---|---|
+| Downtown, 1,500 m | 4 / 4 | +0.02 | +0.02 | +0.06 | +0.01 |
+| The line, 540 m | 2 / 2 | +0.03 | +0.04 | +0.09 | +0.31 |
+| The line, 150 m | 2 / 2 | +0.04 | +0.05 | +0.08 | +0.32 |
+| The split, 540 m | 2 / 2 | +0.05 | +0.06 | +0.05 | +0.16 |
+| West of the line, 540 m | 2 / 2 | +0.04 | +0.07 | +0.04 | **+0.63** |
+| Both, 900 m | 2 / 2 | +0.05 | +0.05 | +0.09 | -0.05 |
+
+- The west view's +0.63 ms is over the limit. Its two pairs read +0.10 and +1.17 ms, so it and the line at 540 m were
+  run again at speed 30, with a longer settle: four runs on and three off (the time limit cut the last one). They read
+  -0.01 and +0.04 ms. Over all runs the two views average +0.21 and +0.13 ms. The line at 150 m was not repeated.
+- When a board loads or unloads, cars are dealt again. In a browser, as `east-s11` loads and unloads (six of each,
+  on and off), the longest task near the deal averages 14 to 16 ms on (worst 21) against 8 to 9 ms off (worst 10).
+  The longest frame gap near it is the same, 21 to 23 ms. The longest gap in the whole event is other work: 34 ms on
+  and 35 ms off loading, 49 and 47 ms unloading. One unload with the switch on reached 62 ms; the worst off is 49 ms.
+- 80 frames with R16 and East S1 both in their far forms at the line, day and night: the car is there, solid and
+  unchanged in each (`far-forms.jpg`). East S1's full board was held back for this, since it normally loads that close.
+- If East S1 fails to load altogether, the road ends at the line and cars fade out there. None drives over the gap.
 - Codex reviewed it three times. The third was for the new deal. It found that a crossing car could change from
   an electric body to an ordinary one when a board loaded, and that the clipping probe crashed. Both are fixed.
 
 ## Limits
-
-- No picture shows R16 and East S1 both in their far forms with the line on screen: East S1 loads as the
-  camera gets that close. A test covers that case.
 
 - Cars past the line are sparse: about 17 over 4 km of two highways at the peak.
 - Crossing cars are never the electric or work-truck bodies. Those show only while the layer has a draw to spare.
