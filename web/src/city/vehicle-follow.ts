@@ -14,7 +14,7 @@ type Bounds = SceneManifest['bounds'];
 /** Why a followed vehicle has no drawn car: a mapped tunnel, a roof or deck over the track,
  * or nothing known (a row without a modelled track, or a vehicle clipped at its own edge). */
 export type Hidden = 'underground' | 'covered' | null;
-export type FollowPhase = 'loading' | 'idle' | 'drawn' | 'underground' | 'covered' | 'unseen' | 'outside' | 'lost';
+export type FollowPhase = 'loading' | 'idle' | 'drawn' | 'underground' | 'covered' | 'unseen' | 'outside' | 'off-road' | 'lost';
 
 /** The followed identity belongs to the data source. City reuses meshes for different trips. */
 export type Followed = { kind: FollowKind; id: string; tier: Tier; pathId?: string };
@@ -68,7 +68,7 @@ export class VehicleFollow {
   }
 
   stop(phase: FollowPhase = 'idle') {
-    const ended = phase === 'lost' || phase === 'outside';
+    const ended = phase === 'lost' || phase === 'outside' || phase === 'off-road';
     this.ended = ended ? this.followed : undefined;
     this.endedLineage = ended ? this.lineage : [];
     this.lineage = [];
