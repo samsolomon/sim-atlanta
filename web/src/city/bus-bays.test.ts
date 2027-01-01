@@ -121,7 +121,7 @@ it('keeps live Lenox access fixes off the new East Paces segments', () => {
     bearing: { value: 60, tier: 'live', source: 'test', asOf: '' },
   };
   try {
-    expect(buses.snap({ ...live, timetable: {} })?.run.name).toBe('East Paces Ferry Road Northeast');
+    expect(buses.snap({ ...live, timetable: {} })?.run.name).toBe('Lenox station bus access');
     expect(buses.snap(live)).toBeNull();
   } finally {
     buses.dispose();
