@@ -22,8 +22,8 @@ const flows = (runs: Run[]) => arterialTrafficRoutes([{id:'test',runs}],bounds);
 describe('arterial vehicle courses', () => {
   it('traverses a mapped node once, follows the right side and preserves each original surface owner', () => {
     const [f,r] = arterialTrafficRoutes([corridor],bounds);
-    expect(f.line.pts).toEqual([[-500,2],[.06,2],[250,2],[500,2]]);
-    expect(r.line.pts).toEqual([[500,-2],[250,-2],[.06,-2],[-500,-2]]);
+    expect(f.travelPts).toEqual([[-500,2.75],[.06,2.75],[250,2.75],[500,2.75]]);
+    expect(r.travelPts).toEqual([[500,-2.75],[250,-2.75],[.06,-2.75],[-500,-2.75]]);
     expect(f.roads).toEqual([left,right,right]);
     expect(f.roads[1]).toBe(right);
     expect(r.roads.at(-1)).toBe(left);
@@ -34,10 +34,20 @@ describe('arterial vehicle courses', () => {
   it('uses already-directional volumes and the permitted point order even on a reverse-only street', () => {
     const [route] = flows([run(left,'a','b',{allow:'reverse',aadt:{forward:0,reverse:9500}})]);
     expect(route.dailyFlow).toBe(9500);
-    expect(route.line.pts).toEqual([[0,0],[-500,0]]);
+    expect(route.travelPts).toEqual([[0,-2.75],[-500,-2.75]]);
     expect(flows([run(left,'a','b',{aadt:{forward:NaN,reverse:0}})])).toEqual([]);
     expect(flows([run(left,'a','b',{lanes:{}})])).toHaveLength(2);
     expect(flows([run(left,'a','b',{lanes:{forward:1,reverse:0}})])).toHaveLength(2);
+  });
+
+  it('uses the right half of a one-way tread and respects striped through lanes', () => {
+    const forward = (r: VRoad) => flows([run(r,'a','b',{allow:'forward'})])[0];
+    expect(forward(left).travelPts).toEqual([[-500,2.75],[0,2.75]]);
+    const spring = {...road([[240.37,-2965.46],[259.51,-2551.04]]),name:'Spring Street Northwest'};
+    const [x,z] = forward(spring).travelPts![0];
+    // The outer lane is right-turn only. Stay one lane inside it.
+    expect(Math.hypot(x-240.37,z+2965.46)).toBeCloseTo(1.55);
+    expect(x).toBeLessThan(240.37);
   });
 
   it('keeps disjoint endpoints, ambiguous forks, distinct corridors and perpendicular turns apart', () => {

@@ -8,7 +8,7 @@
  * no feed, City shows no buses at all rather than guessing.
  */
 import * as THREE from 'three';
-import { roadWidth, type TerrainCity, type TransportRun } from '../terrain/transport-data';
+import { roadWidth, travelLaneOffset, type TerrainCity, type TransportRun } from '../terrain/transport-data';
 import type { VData } from '../vignette/world';
 import type { LiveBus } from '../model/types';
 import { BUS_MAX_AGE_MS } from '../live/buses';
@@ -362,7 +362,9 @@ export class CityBuses {
 }
 
 function lanePose(run: TransportRun, line: Line, s: number, a: number, x: number, z: number): Snap {
-  const lane = Math.min(2.5, roadWidth(run) / 4);
+  const tangent = line.at(s);
+  const reverse = Math.sin(a)*tangent.dx + Math.cos(a)*tangent.dz < 0;
+  const lane = travelLaneOffset(run, reverse);
   return { x: x - Math.cos(a)*lane, z: z + Math.sin(a)*lane, a, run, line, s };
 }
 

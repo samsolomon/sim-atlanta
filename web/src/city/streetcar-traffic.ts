@@ -13,16 +13,16 @@ type Point = {x:number;z:number;dx:number;dz:number;y:number};
 type Tram = {rear:Point;front:Point};
 
 /** A same-direction lane projection, never a crossing road or the next lane. */
-export function streetcarProjection(line: Line, point: Point, height: (s:number)=>number|null) {
+export function streetcarProjection(line: Line, point: Point, height: (s:number)=>number|null, pts = line.pts) {
   let best: {s:number;distance:number}|undefined;
-  for(let i=1;i<line.pts.length;i++) {
-    const a=line.pts[i-1],b=line.pts[i],dx=b[0]-a[0],dz=b[1]-a[1];
+  for(let i=1;i<pts.length;i++) {
+    const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1];
     const length=Math.hypot(dx,dz);
     if(!length || (dx*point.dx+dz*point.dz)/length<.85)continue;
     const f=Math.max(0,Math.min(1,((point.x-a[0])*dx+(point.z-a[1])*dz)/(length*length)));
     const distance=Math.hypot(point.x-a[0]-f*dx,point.z-a[1]-f*dz);
     if(distance>=2.4 || best && distance>=best.distance)continue;
-    const s=line.cum[i-1]+f*length,y=height(s);
+    const s=line.cum[i-1]+f*(line.cum[i]-line.cum[i-1]),y=height(s);
     if(y===null || !Number.isFinite(y) || Math.abs(y-point.y)>=2.5)continue;
     best={s,distance};
   }
@@ -69,23 +69,25 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
   };
   return (course:TrafficCourse):MovingBlocks|undefined=>{
     if(course.closed)return;
+    const pts=course.travelPts ?? course.line.pts;
     const height=(s:number)=>{
       // A projection may land exactly on the final vertex, which has no outgoing segment.
-      const p=course.line.at(s),road=course.roads[Math.min(course.roads.length-1,Math.floor(course.line.vertexAt(s)))];
-      return road ? roadHeight(p.x,p.z,road) : null;
+      const v=course.line.vertexAt(s),i=Math.min(pts.length-2,Math.floor(v)),f=v-i;
+      const [x,z]=pts[i], [u,w]=pts[i+1],road=course.roads[i];
+      return road ? roadHeight(x+f*(u-x),z+f*(w-z),road) : null;
     };
     // Bind only courses with a same-level parallel overlap. Sample the rail at
     // 5 m spacing once, not every road and rail segment on every frame.
     // A projection lands within 2.4 m of a segment, so only samples within 2.4 m of the course's
     // bounds can project onto it (the same answer, without projecting the rest).
     let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
-    for(const [x,z] of course.line.pts){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}
+    for(const [x,z] of pts){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}
     minX-=2.4;maxX+=2.4;minZ-=2.4;maxZ+=2.4;
     let shared=false;
     for(const samples of railSamples()) {
       for(const p of samples) {
         if(!p || p.x<minX || p.x>maxX || p.z<minZ || p.z>maxZ)continue;
-        if(streetcarProjection(course.line,p,height)!==undefined){shared=true;break;}
+        if(streetcarProjection(course.line,p,height,pts)!==undefined){shared=true;break;}
       }
       if(shared)break;
     }
@@ -100,8 +102,8 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
     return seconds=>{
       const blocks:MovingBlock[]=[];
       for(const pose of posesAt(seconds)) {
-        const rear=streetcarProjection(course.line,pose.rear,height);
-        const front=streetcarProjection(course.line,pose.front,height);
+        const rear=streetcarProjection(course.line,pose.rear,height,pts);
+        const front=streetcarProjection(course.line,pose.front,height,pts);
         if(rear===undefined || front===undefined || front<=rear || front-rear>S70_LENGTH*1.5)continue;
         blocks.push({rear,front});
       }
