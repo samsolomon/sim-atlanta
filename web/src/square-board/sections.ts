@@ -4,6 +4,7 @@ import { createRegalSign } from '../city/regal-sign';
 import { civicLights, civicStation } from '../city/civic-station';
 import { atlanticDeck } from '../terrain/atlantic-deck';
 declare const __ATLANTIC_DECK__: boolean;
+declare const __CITY_STRIP__: boolean;
 // Rollup preserves calls inside the mount's try block through chunk
 // generation. Select the builder outside it so the off build drops it.
 const buildAtlantic = __ATLANTIC_DECK__ ? atlanticDeck : undefined;
@@ -296,7 +297,7 @@ export async function gridAt(path: string, watch: ReadWatch, northBand = false, 
 
 // Measure synchronous decode only, excluding the download and the build queue.
 function decoded<T>(id: string, part: string, read: () => T): T {
-  const events = globalThis.window?.stripTrace;
+  const events = __CITY_STRIP__ && globalThis.window?.stripTrace;
   if (!events) return read();
   const start = performance.now();
   const result = read();
@@ -311,7 +312,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[]; railFallback?: TransportRun[] } };
   const [grid, packet]: [GroundGrid, Packed] = await Promise.all([
     gridAt(path, watch, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), readFile(watch, path + '/context.json', async r => {
-      if (!globalThis.window?.stripTrace) return r.json();
+      if (!__CITY_STRIP__ || !globalThis.window?.stripTrace) return r.json();
       const text = await r.text();
       return decoded(id, 'context', () => JSON.parse(text));
     }),
