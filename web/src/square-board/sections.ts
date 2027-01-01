@@ -4,6 +4,7 @@ import { createRegalSign } from '../city/regal-sign';
 import { civicLights, civicStation } from '../city/civic-station';
 import { atlanticDeck } from '../terrain/atlantic-deck';
 declare const __ATLANTIC_DECK__: boolean;
+declare const __CITY_STRIP__: boolean;
 // Rollup preserves calls inside the mount's try block through chunk
 // generation. Select the builder outside it so the off build drops it.
 const buildAtlantic = __ATLANTIC_DECK__ ? atlanticDeck : undefined;
@@ -294,13 +295,27 @@ export async function gridAt(path: string, watch: ReadWatch, northBand = false, 
   return new GroundGrid(manifest, terrain);
 }
 
+// Measure synchronous decode only, excluding the download and the build queue.
+function decoded<T>(id: string, part: string, read: () => T): T {
+  const events = __CITY_STRIP__ && globalThis.window?.stripTrace;
+  if (!events) return read();
+  const start = performance.now();
+  const result = read();
+  events.push([performance.now(), 'row-decode', id, part, performance.now() - start]);
+  return result;
+}
+
 async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: TerrainQuality, signal: AbortSignal, watch: ReadWatch, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
   turn?: () => Promise<unknown>, work?: { ms: number }) {
   const path = dataRoot + '/scene/square-board/' + id;
   type Context = Omit<TerrainCity, 'terrainTransport'> & NeighborhoodCanopy & { name: string };
   type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[]; railFallback?: TransportRun[] } };
   const [grid, packet]: [GroundGrid, Packed] = await Promise.all([
-    gridAt(path, watch, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), readFile(watch, path + '/context.json', r => r.json()),
+    gridAt(path, watch, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), readFile(watch, path + '/context.json', async r => {
+      if (!__CITY_STRIP__ || !globalThis.window?.stripTrace) return r.json();
+      const text = await r.text();
+      return decoded(id, 'context', () => JSON.parse(text));
+    }),
   ]);
   const { terrainTransport, ...rest } = packet;
   const rail = terrainTransport && splitRowRail(id, terrainTransport.rail);
@@ -347,7 +362,10 @@ async function readBake(path: string, id: string, quality: TerrainQuality, grid:
   try { r = await fetch(`${path}/${bakeFile(quality)}`, { signal }); } catch (e) { if (signal.aborted) throw e; return miss('bake not fetched'); }
   if (!r.ok) return miss(`bake ${r.status}`);
   let baked: BakedGround | null = null;
-  try { baked = decodeBake(await bakeBytes(r)); } catch (e) { if (signal.aborted) throw e; }
+  try {
+    const bytes = await bakeBytes(r);
+    baked = decoded(id, 'ground', () => decodeBake(bytes));
+  } catch (e) { if (signal.aborted) throw e; }
   if (!baked) return miss('bake unreadable');
   if (baked.id !== id || baked.quality !== quality || baked.gridSha256 !== grid.manifest.sha256) return miss('bake for another grid');
   if (baked.code !== groundBakeCode) {

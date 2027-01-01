@@ -56,7 +56,7 @@ function corners(line: Line, steps: number, first = 0) {
 /** `line.at` without allocating: writes x, z into `out`. */
 function pointAt(course: TrafficCourse, s: number, out: { x: number; z: number }) {
   const { line } = course;
-  const vertex = line.vertexAt(s), pts = allowStreet && course.travelPts || line.pts;
+  const vertex = line.vertexAt(s), pts = course.travelPts ?? line.pts;
   const i = Math.min(Math.floor(vertex), pts.length - 2), f = vertex - i;
   const a = pts[i], b = pts[i + 1];
   out.x = a[0] + (b[0] - a[0]) * f;
@@ -809,7 +809,7 @@ export class RoadTraffic {
       if (!slots) return [];
       const queue = this.movingQueues.get(course);
       const bounds = new THREE.Box3();
-      for (const [x, z] of (allowStreet && course.travelPts || course.line.pts)) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
+      for (const [x, z] of (course.travelPts ?? course.line.pts)) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
       bounds.min.set(bounds.min.x - CULL_MARGIN, CULL_Y[0], bounds.min.z - CULL_MARGIN);
       bounds.max.set(bounds.max.x + CULL_MARGIN, CULL_Y[1], bounds.max.z + CULL_MARGIN);
       const lazy = allowStreet && this.streetLanes?.has(course);
@@ -912,7 +912,7 @@ export class RoadTraffic {
       const index = allowStreet && lane.first !== undefined ? i : corner;
       let h = lane.vertexHeights[index];
       if (h !== h) {
-        const [vx, vz] = (allowStreet && lane.course.travelPts || lane.course.line.pts)[corner];
+        const [vx, vz] = (lane.course.travelPts ?? lane.course.line.pts)[corner];
         const y = this.sample(vx, vz, roads[Math.min(roads.length - 1, corner)],lane);
         h = lane.vertexHeights[index] = y === null || !Number.isFinite(y) ? NO_ROAD : y;
       }
@@ -1307,7 +1307,7 @@ export class RoadTraffic {
       if (!slot.lane.closed && (s < half || s > line.length - half)) continue;
       const axle = (at: number) => {
         if (slot.lane.closed) at = THREE.MathUtils.euclideanModulo(at,line.length);
-        const p = line.at(at);
+        const p = pointAt(slot.lane, at, this.point);
         if (p.x <= box.minX || p.x >= box.maxX || p.z <= box.minZ || p.z >= box.maxZ) return null;
         const run = roads[Math.min(roads.length - 1, Math.floor(line.vertexAt(at)))];
         const y = this.sample(p.x, p.z, run);

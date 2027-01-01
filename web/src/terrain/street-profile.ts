@@ -57,11 +57,11 @@ export function streetProfile(road?: SegmentRoad) {
   if (!road.pts?.length || road.bridge || road.tunnel || (road.kind && road.kind !== 'ground')) return;
   return profiles.get(road.name + '/' + road.pts[0] + '/' + road.pts.at(-1));
 }
-/** Choose the through-eligible slot nearest the axis for the existing representative trip. */
-export function throughLane(profile: StreetProfile, direction: Direction) {
+/** Choose a through-eligible slot nearest the requested offset on the original way. */
+export function throughLane(profile: StreetProfile, direction: Direction, target = 0) {
   return profile.lanes.filter(lane => lane.direction === direction &&
     (!lane.movements.length || lane.movements.includes('through')))
-    .sort((a,b) => Math.abs(a.offset) - Math.abs(b.offset))[0];
+    .sort((a,b) => Math.abs(a.offset-target) - Math.abs(b.offset-target))[0];
 }
 
 export function parallelPath(pts: P2[], offset: number): P2[] {

@@ -5,7 +5,7 @@
 import { expect, it, vi } from 'vitest';
 import { CITY_EAST_AREAS, inCityArea } from '../core/carry';
 import { bounds, eastRows, neighbors, type Area, type Board, type Section } from '../square-board/sections';
-import { SquareMosaic } from './square-mosaic';
+import { cameraChain, SquareMosaic } from './square-mosaic';
 import { eastRowsOn } from './stream/mode';
 
 const asked: Section[] = [];
@@ -226,4 +226,121 @@ it('requests the north corner under a fast pan straight into S8, without an expl
   await mosaic.idle();
   expect(asked).toEqual(['north', 'east-s8']);
   expect(mosaic.pendingTarget).toBeUndefined();
+});
+
+it('holds South until Brookwood detail is in and keeps the Station join before R16', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  asked.length = 0;
+  mosaic.requestFullBoard(false);
+  mosaic.remember(1300, -6000);
+  mosaic.priority = new Set(cameraChain(1300, -6000));
+  mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},()=>{});
+  await vi.waitFor(() => expect(mosaic.areas.has('r16')).toBe(true));
+  expect(asked).toEqual(['north','midtown-south','midtown-central','midtown-upper','brookwood-south','brookwood-station','r16']);
+  mosaic.priority = undefined;
+  mosaic.rerun();
+  await vi.waitFor(() => expect(asked.at(-1)).toBe('south'));
+});
+
+it('does not start North for King, then retargets to Summerhill while the board fills', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  asked.length = 0;
+  mosaic.requestFullBoard(false);
+  const visit = (x:number,z:number) => {
+    mosaic.priority = new Set(cameraChain(x,z));
+    mosaic.remember(x,z);
+    mosaic.approach(x,z,'low',new AbortController().signal,()=>{},()=>{});
+  };
+  visit(1400,450);
+  await new Promise(r=>setTimeout(r,0));
+  expect(asked).toEqual([]);
+  visit(0,1250);
+  await vi.waitFor(() => expect(asked).toEqual(['south','summerhill-north']));
+});
+
+it('selects the real parents for corner, east and Downtown cameras', () => {
+  expect(cameraChain(0,0)).toEqual([]);
+  expect(cameraChain(1200,0)).toEqual(['king','auburn']);
+  expect(cameraChain(2250,0)).toEqual(['king','auburn','east-s9']);
+  expect(cameraChain(2250,450)).toEqual(['king','east-s10']);
+  expect(cameraChain(2250,-1800)).toEqual(['north-band','north-corner','midtown-south','east-s7']);
+  expect(cameraChain(2250,-6000).slice(-2)).toEqual(['brookwood-station','east-s1']);
+  expect(cameraChain(2250,1200)).toEqual(['south-band','south-corner','east-s11']);
+});
+
+it('keeps the missing parent on Retry without admitting an unrelated row', async () => {
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  asked.length = 0;
+  mosaic.requestFullBoard(false);
+  mosaic.remember(1300,-6000);
+  mosaic.priority = new Set(cameraChain(1300,-6000));
+  const failure = vi.fn();
+  let fail = true;
+  mosaic.beforeMount = async built => {
+    if (fail && built.has('midtown-central')) throw Error('missing parent');
+  };
+  mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},failure);
+  await vi.waitFor(() => expect(failure).toHaveBeenCalledWith('midtown-central'));
+  expect(asked).not.toContain('brookwood-station');
+  fail = false;
+  mosaic.retryFailed();
+  await vi.waitFor(() => expect(mosaic.areas.has('r16')).toBe(true));
+  expect(asked.filter(id=>id==='midtown-central')).toHaveLength(2);
+  expect(asked).not.toContain('south');
+});
+
+it('retargets south during a delayed northern mount without moving back', async () => {
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  asked.length = 0;
+  mosaic.requestFullBoard(false);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve=>{release=resolve;});
+  mosaic.beforeMount = async built => { if (built.has('north-band')) await hold; };
+  const moved: number[] = [];
+  const go = (z:number) => {
+    mosaic.priority = new Set(cameraChain(0,z));
+    mosaic.remember(0,z);
+    mosaic.approach(0,z,'low',new AbortController().signal,(_,p)=>{if (p) moved.push(p.z);},()=>{});
+  };
+  go(-6000);
+  await vi.waitFor(() => expect(asked).toEqual(['north']));
+  go(1250);
+  release();
+  await vi.waitFor(() => expect(moved).toEqual([1250]));
+  expect(asked).toEqual(['north','south','summerhill-north']);
+});
+
+it.each(['refused','deferred'])('releases the background when cold S2 is %s', async mode => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    asked.length = 0;
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    const blocked = vi.fn(() => asked.includes('south'));
+    mosaic.bridge = {driver:{
+      async section(id:string,start:()=>Promise<unknown>,dropped:unknown) {
+        if (id === 'east-s2') { blocked(); throw dropped; }
+        return start();
+      },
+      validate() {},
+    }} as unknown as NonNullable<SquareMosaic['bridge']>;
+    if (mode === 'deferred') mosaic.eastGate = id => {
+      if (id !== 'east-s2') return true;
+      blocked();
+      return false;
+    };
+    mosaic.requestFullBoard(false);
+    mosaic.remember(2450,-5300);
+    mosaic.priority = new Set(cameraChain(2450,-5300));
+    const resumed = vi.fn(() => queueMicrotask(() => mosaic.rerun()));
+    mosaic.onPriorityReleased = resumed;
+    const failure = vi.fn();
+    mosaic.approach(2450,-5300,'low',new AbortController().signal,()=>{},failure);
+    await vi.waitFor(() => expect(mosaic.areas.has('south-band')).toBe(true));
+    expect(blocked.mock.results[0]?.value).toBe(false);
+    expect(resumed).toHaveBeenCalledOnce();
+    expect(mosaic.priority).toBeUndefined();
+    expect(mosaic.areas.has('brookwood-station')).toBe(true);
+    expect(mosaic.areas.has('east-s2')).toBe(false);
+    expect(failure).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
 });

@@ -10,14 +10,14 @@ import { SkyLayer } from './map/sky-layer';
 import { atmosphere, type Atmosphere, type AtmosphereOverride } from './core/atmosphere';
 import type { ShellOptions, View } from './ui/shell-api';
 import { createShellNext } from './ui/next/shell';
-import { lonLatToScene, sceneToLonLat } from './core/places';
+import { ARMOUR_YARD, lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
 import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
-import type { LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
+import type { Stop, LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
 import type { Turnback, TurnbackReader } from './sched/turnback';
 import { LINDBERGH } from './sched/lindbergh-terminal';
@@ -44,9 +44,19 @@ const params = new URLSearchParams(location.search);
 const landing = initialView(location.search, location.hash);
 // A City landing starts City's code and first data now, alongside the timetable and the shell,
 // instead of after them (phone load time; core/prefetch.ts).
+const landingCamera = landing === 'city' ? parseCityCamera(params.get('cam') ?? eastShareCamera(location.pathname)) : null;
+let landingPreload: AbortController | undefined;
 if (landing === 'city') {
   void import('./city/city');
-  prefetchCity(`${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/data`);
+  const root = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/data`;
+  prefetchCity(root);
+  if (landingCamera && !params.has('board') && !params.has('site') &&
+      !(landingCamera.x >= -1000 && landingCamera.x <= 1000 && landingCamera.z >= -1300 && landingCamera.z <= 700)) {
+    const {signal} = landingPreload = new AbortController();
+    void import('./city/square-mosaic').then(m => {
+      m.preloadChain(root, m.cameraChain(landingCamera.x, landingCamera.z), signal);
+    }).catch(() => {}); // The regular loader reports any failure.
+  }
 }
 let map: maplibregl.Map | null = null;
 const mapCentre: [number, number] = [-84.39, 33.76];
@@ -214,6 +224,16 @@ function showCard(html: string, canFollow = false, cardKey = html) {
   }
 }
 let shownKey = '';
+const STATION_CARD_PREFIX = 'station:';
+const ARMOUR_FACILITY_CARD = 'armour-facility';
+const stationCardOpen = () => shownKey.startsWith(STATION_CARD_PREFIX);
+function showStation(stop: Stop) {
+  const hit = { ...stop, name: stationLabel(stop) };
+  showCard(stationCard(hit, rf.stops, rf.routes, tf), false, STATION_CARD_PREFIX + stop.id);
+}
+function showArmourFacility() {
+  showCard(`<h2>${ARMOUR_YARD.name}</h2><p class="sub">${ARMOUR_YARD.detail}</p>`, false, ARMOUR_FACILITY_CARD);
+}
 /** A2c: move the camera so a new selection sits in the middle of the open area beside the detail
  * panel (above it on phones). Follow, when it runs, drives the camera itself. */
 function focusSelection() {
@@ -776,7 +796,7 @@ async function openCity() {
       pendingFollow = { kind: carried.kind, id: carried.id, turnback };
     }
     updateFollowPanel();
-  } else if (!__CITY_STRIP__ || !keepPose || !selectedYard) hideCard();
+  } else if (!keepPose || !(stationCardOpen() || shownKey === ARMOUR_FACILITY_CARD || (__CITY_STRIP__ && selectedYard))) hideCard();
   const carriedAt = pendingFollow ? selectedAt() : null;
   const load = ++cityLoad;
   cityAbort?.abort();
@@ -802,8 +822,13 @@ async function openCity() {
     cityQuality = chosenQuality() ?? pickQuality();
     applyGlassMode();
     watchAutoGraphics(cityQuality, load);
+    const openingCamera = keepPose ?? (opening ? landingCamera : null) ?? undefined;
+    const preload = openingCamera === landingCamera ? landingPreload : undefined;
+    if (!preload) landingPreload?.abort();
+    landingPreload = undefined;
     const d = await createCity(document.getElementById('view3d-canvas')!, rf, chosenQuality(), {
       signal: abort.signal,
+      openingCamera, preload,
       beforeFrame: shell.advanceMovement,
       areaNote: (text, retry) => {
         if (__CITY_STRIP__ && (abort.signal.aborted || load !== cityLoad)) return;
@@ -1004,13 +1029,14 @@ async function applyGraphics() {
   const t = diorama.pendingTarget() ?? diorama.target(), c = diorama.camera();
   keepPose = { x: t.x, z: t.z, bearing: c.bearing, tilt: c.tilt, distanceM: diorama.distance() };
   // A follow carries through the rebuild (Auto can step down to Low seconds after a follow starts);
-  // openCity resumes it. Other selections close.
+  // openCity resumes it. Station and facility cards also stay open at the same pose.
   const followed = follow?.vehicle ?? pendingFollow ?? undefined;
   if (__CITY_STRIP__ && selectedYard) {
     yardFollowPending ||= followed?.kind === 'yard';
     follow?.stop();
-  } else if (!followed || followed.kind === 'freight' || followed.kind === 'yard') hideCard();
-  else if (followed.kind === 'train') {
+  } else if (!followed || followed.kind === 'freight' || followed.kind === 'yard') {
+    if (!stationCardOpen() && shownKey !== ARMOUR_FACILITY_CARD) hideCard();
+  } else if (followed.kind === 'train') {
     selectedTrain = followed.id;
     selectedBus = selectedFreight = null;
     const plan = selectedTurnback();
@@ -1108,8 +1134,8 @@ function closeCity(keepMapView = false, writeUrl = true) {
   cancelMapExit();
   document.body.classList.remove('city-over-map');
   keepPose = null;
-  // A train or bus carries back to the Map (its card stays, the map centres on it); a City freight
-  // train is not drawn there, so its card closes.
+  // A train or bus carries back to the Map and recentres it. The Armour Yard facility card
+  // also applies on the Map, including when City search sends an out-of-area result there.
   // A tier handoff since the last card refresh followed a new trip id: adopt it before the follow ends.
   const followed = follow?.vehicle;
   if (followed?.kind === 'train' && selectedTrain && selectedTrain !== followed.id && follow!.lineage.includes(selectedTrain)) {
@@ -1128,7 +1154,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
     follow?.stop();
     pendingFollow = null;
     yardFollowPending = false;
-  } else hideCard();
+  } else if (shownKey !== ARMOUR_FACILITY_CARD) hideCard();
   cityLoad++;
   cityAbort?.abort();
   cityAbort = null;
@@ -1329,11 +1355,11 @@ const shellOptions: ShellOptions = {
   search: {
     stations() {
       // MARTA rail and streetcar stops, and Amtrak's within the metro (its feed runs to New York).
-      const out: { name: string; lon: number; lat: number }[] = [];
+      const out: { id: string; name: string; lon: number; lat: number }[] = [];
       for (const s of schedule.stops.values()) {
         const amtrak = s.id.startsWith('amtrak:');
         if (amtrak && Math.hypot((s.lon - CITY_ORIGIN.lon) * 92.6, (s.lat - CITY_ORIGIN.lat) * 111.2) > 45) continue;
-        out.push({ name: stationLabel(s), lon: s.lon, lat: s.lat });
+        out.push({ id: s.id, name: stationLabel(s), lon: s.lon, lat: s.lat });
       }
       return out;
     },
@@ -1359,17 +1385,20 @@ const shellOptions: ShellOptions = {
         return;
       }
       const [x, z] = lonLatToScene(CITY_ORIGIN, hit.lon, hit.lat);
+      const station = hit.group === 'Stations' && hit.id ? schedule.stops.get(hit.id) : undefined;
+      const armour = hit.group === 'Landmarks' && hit.name === ARMOUR_YARD.name;
       // In City: move City's camera, keeping its angle. A place City can't show opens on the Map.
       if (!mapExitActive && !view3d.hidden && !inModels()) {
         pendingFollow = null; // a Follow in 3D still waiting would take the camera back
         yardFollowPending = false;
         updateFollowPanel();
         const inCity = diorama ? diorama.onBoard(x, z, true) : inCityArea(x, z);
-        if (hit.group === 'Stations' && inCity) {
-          restoreSelection = false; // A station pick supersedes a shared vehicle still waiting for City.
+        if (inCity && (station || armour)) {
+          restoreSelection = false;
           hideCard();
-          showCard(stationCard(hit, rf.stops, rf.routes, tf), false, 'station');
-        } else if (shownKey === 'station') hideCard();
+          if (station) showStation(station);
+          else showArmourFacility();
+        } else if (stationCardOpen() || shownKey === ARMOUR_FACILITY_CARD) hideCard();
         if (diorama && inCity) {
           // The search takes the camera: a follow would pull it straight back to the vehicle.
           if (follow?.active) {
@@ -1393,6 +1422,7 @@ const shellOptions: ShellOptions = {
       // it, or before an already queued focusSelection reads it after the Map flattens.
       hideCard();
       if (!mapExitActive && !view3d.hidden) shell.setView('map');
+      if (armour) showArmourFacility();
       void shellOptions.goToPlace?.(hit.lon, hit.lat);
     },
   },
@@ -1473,7 +1503,8 @@ const shellOptions: ShellOptions = {
       : selectedBus ? { kind: 'bus', id: selectedBus } : selectedFreight ? { kind: 'freight', id: selectedFreight } : undefined;
     if (diorama) {
       const t = diorama.target(), c = diorama.camera();
-      return { view: 'city' as const, selection, cam: formatCityCamera({ x: t.x, z: t.z, bearing: c.bearing, tilt: c.tilt, distanceM: diorama.distance() }) };
+      const station = stationCardOpen() ? { kind: 'station', id: shownKey.slice(STATION_CARD_PREFIX.length) } : undefined;
+      return { view: 'city' as const, selection: selection ?? station, cam: formatCityCamera({ x: t.x, z: t.z, bearing: c.bearing, tilt: c.tilt, distanceM: diorama.distance() }) };
     }
     if (!map) return null;
     const c = map.getCenter();
@@ -1512,7 +1543,8 @@ updateAtmosphere();
 updateClock(clock.now());
 shell.tick(clock.now());
 setInterval(updateAtmosphere, 60_000);
-let restoreSelection = params.has('train') || params.has('bus') || params.has('freight');
+const sharedStation = landing === 'city' ? schedule.stops.get(params.get('station') ?? '') : undefined;
+let restoreSelection = params.has('train') || params.has('bus') || params.has('freight') || !!sharedStation;
 setInterval(() => {
   const now = clock.now();
   updateClock(now);
@@ -1530,6 +1562,9 @@ setInterval(() => {
       const norcross = selectedFreight === 'illustrative:freight:norcross';
       showCard(cityFreightCard(norcross ? { line: 'NS Norcross District', railroad: 'ns' } : undefined), !!follow);
       freightCardKey = ''; // Refresh with this passage's consist when it is on the board.
+    } else if (diorama && sharedStation) {
+      const [x, z] = lonLatToScene(CITY_ORIGIN, sharedStation.lon, sharedStation.lat);
+      if (diorama.onBoard(x, z, true)) showStation(sharedStation);
     }
   }
   followFromLink();

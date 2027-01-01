@@ -192,7 +192,7 @@ describe.skipIf(!staged)('road traffic’s cached height profile on a hard surfa
   };
   const roadHeight = (x: number, z: number, road: { bridge?: boolean; tunnel?: boolean }) =>
     road.tunnel || (z > 100 && z < 103) ? null : terrain(x, z) + (road.bridge ? 7 : 0) + (x > 200 && x < 230 ? 5 : 0);
-  type Inner = { lanes: { course: { line: { length: number; vertexAt(s: number): number; pts: number[][] }; roads: { bridge?: boolean; tunnel?: boolean }[] } }[];
+  type Inner = { lanes: { course: { travelPts?: number[][]; line: { length: number; vertexAt(s: number): number; pts: number[][] }; roads: { bridge?: boolean; tunnel?: boolean }[] } }[];
     heightAt(lane: unknown, s: number, x: number, z: number): number | null };
   it('stays within 2 cm of exact sampling every 0.5 m of every lane, corners and steps included', () => {
     for (const layer of [
@@ -204,10 +204,10 @@ describe.skipIf(!staged)('road traffic’s cached height profile on a hard surfa
       const connector = layer instanceof ConnectorTraffic;
       let worst = 0, mismatched = 0, samples = 0;
       for (const lane of inner.lanes) {
-        const { line, roads } = lane.course;
+        const { line, roads, travelPts: pts = line.pts } = lane.course;
         for (let s = 0; s <= line.length; s += .5) {
-          const vertex = line.vertexAt(s), i = Math.min(Math.floor(vertex), line.pts.length - 2), f = vertex - i;
-          const x = line.pts[i][0] + (line.pts[i + 1][0] - line.pts[i][0]) * f, z = line.pts[i][1] + (line.pts[i + 1][1] - line.pts[i][1]) * f;
+          const vertex = line.vertexAt(s), i = Math.min(Math.floor(vertex), pts.length - 2), f = vertex - i;
+          const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
           const road = roads[Math.min(roads.length - 1, Math.floor(vertex))];
           const exact = connector ? capitolTunnelFloorAt(x, z) ?? roadHeight(x, z, road) : roadHeight(x, z, road);
           const got = inner.heightAt(lane, s, x, z);

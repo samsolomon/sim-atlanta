@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LANDMARKS, search, VIEWS } from './search';
 import { parseCityCamera } from './camera';
 import { inCityArea } from './carry';
-import { lonLatToScene } from './places';
+import { ARMOUR_YARD, cardPlaceAt, lonLatToScene } from './places';
 import { PALETTES, paletteIsDark } from '../map/basestyle';
 
 const stations = [
@@ -42,8 +42,13 @@ describe('staged Views and landmarks', () => {
       if (v.at) expect(v.at).toMatch(/^\d{2}:\d{2}$/);
     }
   });
-  it('every landmark is inside City’s area', () => {
-    for (const l of LANDMARKS) expect(inCityArea(...lonLatToScene({ lon: -84.3916, lat: 33.7539 }, l.lon, l.lat)), l.name).toBe(true);
+  it('every original landmark is inside the downtown and Midtown board', () => {
+    for (const l of LANDMARKS.filter(l => l !== ARMOUR_YARD)) expect(inCityArea(...lonLatToScene({ lon: -84.3916, lat: 33.7539 }, l.lon, l.lat)), l.name).toBe(true);
+  });
+  it('finds Armour Yard as a maintenance facility and names its City location', () => {
+    expect(run('armour yard')).toMatchObject([{ group: 'Landmarks', name: 'Armour Yard', detail: 'MARTA rail maintenance facility' }]);
+    expect(cardPlaceAt(ARMOUR_YARD.lon, ARMOUR_YARD.lat)).toBe('Armour Yard');
+    expect(cardPlaceAt(-84.36954, 33.8155)).not.toBe('Armour Yard');
   });
 });
 

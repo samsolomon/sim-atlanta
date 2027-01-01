@@ -20,6 +20,16 @@ it('projects scheduled rear and front positions onto the same lane',()=>{
   expect(blocks[0].rear).toBeCloseTo(47.945,2);
   expect(blocks[0].front).toBeCloseTo(72.055,2);
 });
+it('queues on the travelled lane and reports distances in signal chainage',()=>{
+  const bind=streetcarTraffic(rf,origin,()=>[state()],()=>0,(_,z)=>Math.abs(z)<.01 ? 0 : null);
+  const c=course([[0,3],[150,3]]);
+  c.travelPts=[[0,0],[300,0]];
+  const blocks=bind(c)!(0);
+  expect(blocks[0].rear).toBeCloseTo(47.945/2,2);
+  expect(blocks[0].front).toBeCloseTo(72.055/2,2);
+  expect(bind({...course([[0,0],[300,0]]),travelPts:[[0,3],[300,3]]})).toBeUndefined();
+});
+
 it('excludes adjacent lanes, opposing traffic, crossings and an overhead road',()=>{
   const bind=streetcarTraffic(rf,origin,()=>[state()],()=>0,()=>0);
   for(const pts of [[[0,3.3],[300,3.3]],[[300,0],[0,0]],[[60,-100],[60,100]]] as [number,number][][])
@@ -59,7 +69,7 @@ it('uses the final carrying segment when a tram projects exactly onto the course
 });
 
 it('updates arterial queues throughout a full day including 21:00 and backward clock seeks',()=>{
-  const c=course([[0,0],[60,0]]),road=c.roads[0];
+  const c=course([[0,-2.75],[60,-2.75]]),road=c.roads[0];
   const city={bounds:{minX:-10,maxX:70,minZ:-10,maxZ:10},roads:[road],rail:[],buildings:[]};
   const height=cityRoadHeight(city,()=>0);
   const make=()=>new ArterialTraffic({city,quality:'low',roadHeight:height,
@@ -84,7 +94,8 @@ it('updates arterial queues throughout a full day including 21:00 and backward c
 });
 
 it('lights the stopped lead car behind a scheduled streetcar and clears its lamps as it moves',()=>{
-  const road=course([[0,0],[300,0]]).roads[0];
+  // The eastbound secondary lane carries the rail at z=0.
+  const road=course([[0,-2.75],[300,-2.75]]).roads[0];
   const city={bounds:{minX:-10,maxX:310,minZ:-10,maxZ:10},roads:[road],rail:[],buildings:[]};
   const height=cityRoadHeight(city,()=>0);
   const departure=Date.parse('2026-11-20T21:00:00-05:00');

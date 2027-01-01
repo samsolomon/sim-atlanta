@@ -59,6 +59,50 @@ function inside(b: Rect, x: number, z: number, pad = 0) {
   return x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad;
 }
 
+/** Cold links and searches use the same dependencies as approach(). Band and
+ * corner build together. S1 and S11 stand one board back from their parent. */
+export function cameraChain(x: number, z: number): Board[] {
+  const id = boardIds.find(id => inside(bounds[id], x, z));
+  if (!id || id === 'downtown') return [];
+  const path: Board[] = [];
+  let row: Board = id;
+  while (row !== 'downtown') {
+    if (row === 'king' || row === 'auburn') return row === 'king' ? ['king', ...path] : ['king', 'auburn', ...path];
+    for (const side of ['north', 'south'] as const) {
+      if (row === `${side}-band` || row === `${side}-corner`) return [`${side}-band`, `${side}-corner`, ...path];
+    }
+    path.unshift(row);
+    row = isEastRow(row) ? eastStem(row) : neighbors[row][0];
+  }
+  return path;
+}
+
+function eastStem(id: Board) {
+  return standsFree(id) ? neighbors[neighbors[id][0]][0] : neighbors[id][neighbors[id].length - 1];
+}
+
+/** Let the browser start the existing fetches. No decoded payload, extra
+ * cache or ticket in City. ReadWatch still owns each read and its timeout. */
+export function preloadChain(root: string, chain: readonly Board[], signal: AbortSignal) {
+  if (signal.aborted || !chain.length) return;
+  const links = chain.flatMap(id => {
+    const path = id === 'king' ? 'king-memorial' : id === 'auburn' ? 'sweet-auburn' : 'square-board/' + id;
+    // The far form can consume R16 context before the detailed row asks.
+    const files = id === 'r16' ? ['ground.json', 'ground.i16'] : ['ground.json', 'ground.i16', 'context.json'];
+    return files.map(name => {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'fetch';
+      link.crossOrigin = 'anonymous';
+      link.fetchPriority = 'low';
+      link.href = root + '/scene/' + path + '/' + name;
+      document.head.append(link);
+      return link;
+    });
+  });
+  signal.addEventListener('abort', () => links.forEach(link => link.remove()), { once: true });
+}
+
 export function nearSection(direction: Direction, x: number, z: number) {
   return inside(bounds[`${direction}-band`], x, z, 100) ||
     inside(bounds[`${direction}-corner`], x, z, 100);
@@ -188,6 +232,20 @@ export class SquareMosaic {
   /** The north edge a full-board view frames: R16 counts only when asked for or already mounted. */
   framedNorthEdge(includeNorth = false) {
     return !this.midtown || includeNorth || this.areas.has('r16') ? this.northEdge : bounds['brookwood-station'].minZ;
+  }
+  /** Only delay background work. The camera, Retry and Follow stay live. */
+  priority?: ReadonlySet<Board>;
+  /** A deferred or refused dependency will not send a failure notice. */
+  onPriorityReleased?: () => void;
+  finishPriority() {
+    if (!this.priority) return;
+    this.priority = undefined;
+    this.onPriorityReleased?.();
+  }
+  dependsOn(section: string) {
+    if (!this.priority) return false;
+    if (section === 'strip') return this.priority.size === 0;
+    return this.priority.has(section === 'north' || section === 'south' ? `${section}-band` : section as Board);
   }
   private fullBoard = false;
   private fullNorth = false;
@@ -401,12 +459,22 @@ export class SquareMosaic {
       if (this.areas.has(this.stem(id)) && (now || this.headingFor(id))) {
         // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
         askedEast = true;
-        if (this.eastGate && !this.eastGate(id, target)) { this.deferredEast.add(id); continue; }
+        if (this.eastGate && !this.eastGate(id, target)) {
+          this.deferredEast.add(id);
+          if (this.dependsOn(id)) this.finishPriority();
+          continue;
+        }
         this.deferredEast.delete(id);
         requested.push(id); if (!now) speculative.add(id);
       }
     }
     if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); this.eastWanted = false; }
+    if (this.priority && !this.seeking) {
+      for (let i = requested.length - 1; i >= 0; i--) {
+        const d = requested[i];
+        if (!this.dependsOn(d)) requested.splice(i, 1);
+      }
+    }
     // A prefetch that just failed waits before it is tried again.
     for (const s of speculative) if (performance.now() - (this.prefetchFailedAt.get(s) ?? -Infinity) < prefetchRetryMs) {
       speculative.delete(s);
@@ -421,7 +489,10 @@ export class SquareMosaic {
       if (__CITY_STRIP__ && this.bridge && direction === 'r16' &&
           !(this.wanted && inside(bounds.r16,this.wanted.x,this.wanted.z)) &&
           (this.bridge.yielding || (inside(bounds['east-s1'],target.x,target.z) &&
-            !inside(bounds.r16,target.x,target.z)))) continue;
+            !inside(bounds.r16,target.x,target.z)))) {
+        if (this.dependsOn(direction)) this.finishPriority();
+        continue;
+      }
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
@@ -471,6 +542,7 @@ export class SquareMosaic {
         if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() ||
           this.awaitingEast() || this.unmountedAt(t.x, t.z)) this.latest?.();
       }).catch(error => {
+        if (error === dropped && !signal.aborted && this.dependsOn(direction)) this.finishPriority();
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
         // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.
         if (error !== dropped && !signal.aborted && prefetched && this.speculative.has(direction)) {
@@ -496,7 +568,7 @@ export class SquareMosaic {
   private stem(id: Board) {
     // The last board an east row joins is the furthest along the load chain: S7 waits for Midtown south,
     // which comes after the north band, so a building across x 1800 finds its other half to match.
-    return standsFree(id) ? neighbors[neighbors[id][0]][0] : neighbors[id][neighbors[id].length - 1];
+    return eastStem(id);
   }
   private headingAnywhere() { return [...this.heading.keys()].some(id => this.headingFor(id)); }
 
