@@ -593,6 +593,10 @@ export class SquareMosaic {
       // Capture synchronously at request time, but route a capture error through the same cleanup.
       const start = async () => {
         const west = direction === 'east-s1' ? this.ensureWest?.() : undefined;
+        // Keep standalone joins and the failed gap reachable for Retry. A gap
+        // waiting for Retry must not change the pacing of unrelated builds.
+        const pacing = __CITY_STRIP__ && this.direct && !this.seeking &&
+          !this.failed.has('north') && !midtownRows.some(id => this.failed.has(id));
         return addSection(direction, this.areas, quality, signal, {
           northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
           ...this.beginRow?.(direction), ready: west || (__CITY_STRIP__ && this.bridge) ? async built => {
@@ -600,7 +604,11 @@ export class SquareMosaic {
             await Promise.all([this.beforeMount?.(built), west]);
             if (__CITY_STRIP__) this.bridge?.driver?.validate(built,dropped);
           } : built => this.beforeMount?.(built),
-          ...(__CITY_STRIP__ && this.direct ? { standalone: true, openingIdle: this.direct !== 'r16' && !this.seeking ? () => !this.touched && !this.seeking : undefined, backfill: !this.priority && !this.seeking } : {}),
+          ...(__CITY_STRIP__ && this.direct ? {
+            standalone: true,
+            openingIdle: pacing && this.direct !== 'r16' ? () => !this.touched && !this.seeking : undefined,
+            backfill: !!pacing && !this.priority,
+          } : {}),
           southRows: this.south, eastRows: this.east, turn,
         });
       };

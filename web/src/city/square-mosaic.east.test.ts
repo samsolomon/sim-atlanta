@@ -13,13 +13,15 @@ import { cameraChain, SquareMosaic } from './square-mosaic';
 import { eastRowsOn } from './stream/mode';
 
 const asked: Section[] = [];
+const pacing = new Map<Section, { backfill?: boolean; openingIdle?: () => boolean }>();
 vi.mock('../square-board/sections', async importOriginal => {
   const actual = await importOriginal<typeof import('../square-board/sections')>();
   return {
     ...actual,
-    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { turn?: () => Promise<unknown>; ready?: (built: Map<Board,Area>) => unknown }) => {
+    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { backfill?: boolean; openingIdle?: () => boolean; turn?: () => Promise<unknown>; ready?: (built: Map<Board,Area>) => unknown }) => {
       await options?.turn?.();
       asked.push(section);
+      pacing.set(section, { backfill: options?.backfill, openingIdle: options?.openingIdle });
       const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
       const built = new Map<Board,Area>(ids.map(id => {
         const area = { bounds: actual.bounds[id], dispose() { } } as unknown as Area;
@@ -555,6 +557,30 @@ it('paints North before the queued South build after touching a direct opening',
     paint!(0);
     await mosaic.idle();
     expect(asked).toContain('south');
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('restores normal South pacing while a failed direct Midtown row waits for Retry', async () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  try {
+    pacing.clear();
+    mosaic.requestFullBoard(false);
+    mosaic.remember(328, -3920);
+    mosaic.priority = new Set(mosaic.directChain('midtown-upper'));
+    mosaic.beforeMount = async built => {
+      if (built.has('midtown-upper')) throw Error('503');
+    };
+    mosaic.approach(328, -3920, 'low', new AbortController().signal, () => {}, () => mosaic.finishPriority());
+    await mosaic.idle();
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(mosaic.hasFailed('midtown-upper')).toBe(true);
+    expect(pacing.get('south')).toEqual({ backfill: false, openingIdle: undefined });
+    mosaic.beforeMount = undefined;
+    mosaic.retryFailed();
+    await mosaic.idle();
+    expect(mosaic.areas.has('midtown-upper')).toBe(true);
   } finally { vi.unstubAllGlobals(); }
 });
 
