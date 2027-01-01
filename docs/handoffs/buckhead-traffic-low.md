@@ -96,3 +96,15 @@ Clear, 1920 × 1080 on 29 December 2026. Piedmont `2308,-6800,210,46,190` and Mi
 | 20:06:20 | [Off](../log/buckhead-traffic-low/piedmont-off-night.jpg) | [Night](../log/buckhead-traffic-low/piedmont-night.jpg) | [Night](../log/buckhead-traffic-low/midtown-night.jpg) |
 
 Both close pairs settled at 835,454 → 841,854 triangles, 114 → 120 draws and 82 programs. Renderer calls went from 41 to 42. The SUV is harder to see at night between pools of light. Matched returns and joint traces above preceded lane recentering. The correction uses the same tickets and batches. The directed density check repeated unchanged. TypeScript passed, 532 tests passed with 12 skipped, and the strip-off scan found zero leaks in 46 outputs. The camera build used refreshed bakes. The local strip-off build warned that its downtown caches need refreshing. The strip owner runs the joint A16 check separately. Final review and phone clearance are pending.
+
+## Review follow-up on 31 December
+
+[High Piedmont day](../log/buckhead-traffic-low/piedmont-high-day.jpg) at `2308,-6800,210,46,190`, 1920 × 1080, clear. With the traffic clock held at 12:17:37 Atlanta time on 29 December, the sedan and SUV both sit to the right of their stripe.
+
+The Low rush fixture held 3,300 bytes before the focus move. The test now requires a drop from the actual pre-move reading. Disabling page deletion failed the comparison at 3,300 against 3,300.
+
+The 51 recorded pedestrian and street views peaked at 1,002,501 triangles on approach to the Village. The closest spring host return held S2 while charging 337,793 triangles for S1 at x 2000, z −6900. It fit at 1,494,710 including cars. No recorded child refusal was attributable to the street ticket. These samples cannot rule out a tighter pending request.
+
+The ledger now admits child jobs and near forms against the fixed bytes and draws, then assigns the Low cars the triangles left after the 5,000 margin. It recalculates on publication, release and actual drain. With a 1,499,000-triangle request, both tests failed on the former code. The new code lends all 6,400 triangles, holds the loan while a cancelled reader drains and returns the full allowance after release. High is unchanged.
+
+After integrating #1566, the spring R16 and S1/S2 returns matched the four spring rows above. TypeScript passed, 504 tests passed with four skipped, and the strip-off build found zero leaks in 47 outputs. No A16 claim for this revision.
