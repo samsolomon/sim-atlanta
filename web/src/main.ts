@@ -814,6 +814,7 @@ async function openCity() {
       trains: supplement => source.update(undefined, supplement),
       terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks!() : schedule.turnbacks(terminal) : undefined,
       trainById: id => source.find(id),
+      scheduledAmtrakAt: ms => schedule.trainsAt(new Date(ms), 'amtrak'),
       scheduledStreetcarsAt: ms => source.scheduledStreetcarsAt(new Date(ms)),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),

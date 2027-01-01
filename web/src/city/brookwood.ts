@@ -1,3 +1,5 @@
+import { clipLenox, crossesLenox } from './lenox-cover';
+declare const __CITY_STRIP__: boolean;
 import { carInterval } from './route-interval';
 import northSurvey from './fixtures/norcross-north-study.json';
 import * as THREE from 'three';
@@ -19,7 +21,8 @@ import { drapeTriangle, type TriangleSource } from '../terrain/drape';
 import survey from './fixtures/brookwood.json';
 import { corridor, corridorGrade, corridorGrids } from './brookwood-corridor';
 import { runSync, type Build } from '../core/slice';
-import { createNorcrossFreight } from './brookwood-freight';
+import type { MountedRowTrack } from '../square-board/row-rail';
+import { createNorcrossFreight, THROUGH_SLOT_MS } from './brookwood-freight';
 
 const project = makeProjector({ lon: -84.3916, lat: 33.7539 });
 const main = new Line(survey.main1 as P2[]);
@@ -117,11 +120,11 @@ export function* brookwoodGridSteps(manifest: GroundManifest, bytes: ArrayBuffer
 // survey's origin: negative values run west of x −575, values past the survey's end run
 // northeast. Signed extension past the board edges lets a consist leave one car at a time.
 const continuation = northSurvey.rail.find(r => r.id === 'osm:way:144485854')!;
-const route = new Line([...corridor.main1.pts, ...continuation.pts.slice(1) as P2[]]);
-const westLength = route.cum[corridor.main1.west.length - 1];
-export const stationEnd = route.cum[corridor.main1.pts.length - 1] - westLength;
-export const corridorChainage = { min: -westLength, max: route.length - westLength };
-function chainage(x: number, z: number) {
+const mainRoute = new Line([...corridor.main1.pts, ...continuation.pts.slice(1) as P2[]]);
+const westLength = mainRoute.cum[corridor.main1.west.length - 1];
+export const stationEnd = mainRoute.cum[corridor.main1.pts.length - 1] - westLength;
+export const corridorChainage = { min: -westLength, max: mainRoute.length - westLength };
+function chainage(x: number, z: number, route = mainRoute) {
   let distance = Infinity,
     along = 0;
   for (let i = 0; i + 1 < route.pts.length; i++) {
@@ -139,7 +142,7 @@ function chainage(x: number, z: number) {
   return { along: along - westLength, distance };
 }
 /** Truck position at a Main 1 chainage. Beyond the board edges the baseline stays rigid. */
-export function brookwoodTruckAt(s: number) {
+export function brookwoodTruckAt(s: number, route = mainRoute) {
   const u = s + westLength, clamped = THREE.MathUtils.clamp(u, 0, route.length);
   const p = route.at(clamped), beyond = u - clamped;
   return { x: p.x + beyond * p.dx, z: p.z + beyond * p.dz };
@@ -153,13 +156,14 @@ export const berthCentre = platformEnd - consistLength / 2;
 /** A consist is berthed while its centre is within a few metres of the berth. On either
  * continuation, or still easing in, the card makes no berth claim. */
 export const isBerthed = (centre: number) => Math.abs(centre - berthCentre) < 3;
-export function crescentPlacement(t: TrainState) {
+export function crescentPlacement(t: TrainState, route = mainRoute) {
   if (t.routeId !== 'amtrak:route:Crescent' || t.s.tier === 'live') return;
   const [x, z] = project(t.lon, t.lat);
-  if (x < -1300 || x > 1700 || z < -6750 || z > -3950) return;
-  const { along, distance } = chainage(x, z);
+  if (x < -1300 || z > -3950) return;
+  if (route === mainRoute ? x > 1700 || z < -6750 : x > 3800 || z < -10700) return;
+  const { along, distance } = chainage(x, z, route);
   // Past a board edge the timetable shape bends away from the extended tangent.
-  const offBoard = along < corridorChainage.min || along > corridorChainage.max;
+  const offBoard = along < corridorChainage.min || along > route.length - westLength;
   if (distance > (offBoard ? 120 : 35)) return;
   const p = route.at(THREE.MathUtils.clamp(along + westLength, 0, route.length)),
     heading = (t.heading * Math.PI) / 180;
@@ -579,12 +583,24 @@ function peachtreeLandings(floor: number, ground: (x: number,z: number) => numbe
   return builder.geometry();
 }
 
+type ThroughService = {
+  tracks: MountedRowTrack[];
+  amtrakAt?: (ms: number) => readonly TrainState[];
+};
+
+function extend(line: Line, track: Line) {
+  const [x,z] = line.pts.at(-1)!;
+  const [u,v] = track.pts[0];
+  if (x !== u || z !== v) throw Error('Disconnected Norcross main');
+  return new Line([...line.pts, ...track.pts.slice(1)]);
+}
+
 /** Attach to the City mosaic at its existing vertical datum. */
-export function createBrookwood(sceneZero: number, instanceFreight = true, northFreight?: Line) {
-  return runSync(createBrookwoodSteps(sceneZero, instanceFreight, northFreight));
+export function createBrookwood(sceneZero: number, instanceFreight = true, northFreight?: Line, through?: ThroughService) {
+  return runSync(createBrookwoodSteps(sceneZero, instanceFreight, northFreight, through));
 }
 /** createBrookwood as a build that yields between the track, the station and the trains. */
-export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true, northFreight?: Line) {
+export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true, northFreight?: Line, through?: ThroughService) {
   const b = new Builder(),
     lamps = new Builder();
   const bed = (x: number) => elevation(x) - sceneZero;
@@ -632,6 +648,13 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
   group.add(structure, lights, litSlab, cars, ...facades);
   const night = { value: 0 };
   const stockMaterial = passengerMaterial(night);
+  if (__CITY_STRIP__) {
+    const lightStock = stockMaterial.onBeforeCompile;
+    stockMaterial.onBeforeCompile = (shader, renderer) => {
+      lightStock.call(stockMaterial, shader, renderer);
+      clipLenox(shader);
+    };
+  }
   const shapes = new Map<string, THREE.BufferGeometry>();
   const consist = layout(formation).map(({ unit, offset, length }, i) => {
     let geometry = shapes.get(unit);
@@ -663,22 +686,54 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
   // Only the stock extends beyond the station. Keep the building clip fixed.
   stockMaterial.clippingPlanes = [passengerEdge, westEdge, ...neverClip(2)];
   const passengerRuns = [{ start: corridorChainage.min, end: stationEnd, startEdge: westEdge, endEdge: passengerEdge }];
-  let passengerHeight: ((s: number) => number) | undefined;
-  const railY = (s: number, x: number) => passengerHeight && s > stationEnd
-    ? passengerHeight(s - stationEnd) : bed(x) + .32;
-  const main2 = corridor.main2.pts;
-  const seam = new Line(main2).length;
-  const last = main2[main2.length - 1];
-  if (northFreight && (last[0] !== northFreight.pts[0][0] || last[1] !== northFreight.pts[0][1]))
-    throw Error('North freight main does not join Brookwood Main 2');
-  // Use the same clock and full route before and after R16 loads. In particular,
-  // a southwestbound head must not jump when the northern row mounts.
-  const route = northFreight ? [...main2, ...northFreight.pts.slice(1)] : main2;
+  const passengerRoute = through ? extend(mainRoute, through.tracks[0].line) : mainRoute;
+  const main2 = new Line(corridor.main2.pts);
+  const r16 = northFreight ? extend(main2, northFreight) : main2;
+  const freightRoute = through ? extend(r16, through.tracks[1].line) : r16;
   const freightEdge = northEdge.clone();
-  let northernHeight: ((s: number) => number) | undefined;
-  const freight = createNorcrossFreight(route, (x, s) =>
-    s > seam && northernHeight ? northernHeight(s - seam) : bed(x) + 0.32,
-    [freightEdge, westEdge, ...neverClip(2)], instanceFreight, northFreight ? 3 : 0);
+  let detailed: ((s: number) => number)[] | undefined;
+  let backing: ((x: number, z: number) => number | null) | undefined;
+  let published = false, freightEnd = main2.length;
+  // Keep permanent route metres, including the southwestbound head, across
+  // every detail swap. Only the connected interval and its end plane move.
+  function coverage() {
+    const connected = !!(detailed || backing);
+    const full = connected && published && through;
+    passengerRuns[0].end = full ? passengerRoute.length - westLength : connected ? corridorChainage.max : stationEnd;
+    freightEnd = full ? freightRoute.length : connected ? r16.length : main2.length;
+    for (const edge of [passengerEdge,freightEdge]) {
+      if (full) { edge.normal.set(-1,0,0); edge.constant = 3500; }
+      else { edge.copy(northEdge); if (connected) edge.constant = 6500; }
+    }
+  }
+  function height(side: number, s: number, x: number) {
+    const line = side ? r16 : mainRoute;
+    const start = side ? main2.length : stationEnd + westLength;
+    if (s <= start) return bed(x) + .32;
+    if (s > line.length && through) return through.tracks[side].railheadAt(s - line.length);
+    if (detailed) return detailed[side](s - start);
+    if (backing && through) {
+      // East far paints the two ground mains directly on its coarse facets.
+      // Meet the modelled heads at both ends of the painted row.
+      const p = line.at(s);
+      const y = backing(p.x,p.z) ?? bed(x);
+      const t = Math.min(1, (s-start)/12, (line.length-s)/12);
+      return THREE.MathUtils.lerp(s-start < 12 ? bed(x)+.32 : through.tracks[side].railheadAt(0), y, t);
+    }
+    return bed(x) + .32;
+  }
+  const railY = (s: number, x: number) => height(0, s + westLength, x);
+  const amtrak = through?.amtrakAt;
+  const reserved = amtrak && ((start: number, end: number) => {
+    // A full crossing takes several minutes. Include a minute either side
+    // for the portion of a passage straddling the reservation boundary.
+    for (let ms = start - 60000; ms <= end + 60000; ms += 60000)
+      if (amtrak(ms).some(t => crescentPlacement(t, passengerRoute))) return true;
+    return false;
+  });
+  const freight = createNorcrossFreight(freightRoute.pts, (x,s) => height(1,s,x),
+    [freightEdge, westEdge, ...neverClip(2)], instanceFreight, northFreight ? 3 : 0,
+    through ? THROUGH_SLOT_MS : undefined, reserved);
   group.add(freight.group);
   let crescentOnCorridor = false;
   let poolSink: PoolSink | null = null;
@@ -690,16 +745,16 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
     let count = 0;
     crescentOnCorridor = false;
     for (const train of states) {
-      const run = crescentPlacement(train);
+      const run = crescentPlacement(train, passengerRoute);
       if (!run) continue;
       crescentOnCorridor = true;
       for (const [index, { geometry, offset, length, trucks }] of consist.entries()) {
         const s = run.center + run.dir * offset;
-        // Cars straddling a board edge are cut by the west and north clip planes.
+        // Cars straddling a board edge are cut by the two outer clip planes.
         const interval = carInterval(passengerRuns, s, length);
         if (!interval) continue;
         const nose = s + run.dir * trucks / 2, tail = s - run.dir * trucks / 2;
-        const fore = brookwoodTruckAt(nose), aft = brookwoodTruckAt(tail);
+        const fore = brookwoodTruckAt(nose, passengerRoute), aft = brookwoodTruckAt(tail, passengerRoute);
         const yFront = railY(nose, fore.x), yRear = railY(tail, aft.x);
         let car = cars.children[count++] as THREE.Mesh | undefined;
         if (!car) {
@@ -720,8 +775,8 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
         // The lead's headlamps on the track ahead, within the drawn corridor.
         const s0 = s + run.dir * length / 2, s1 = s0 + run.dir * POOL.rail.length;
         if (index === 0 && poolSink?.active && Math.min(s0, s1) >= corridorChainage.min && Math.max(s0, s1) <= interval.end) {
-          const a = brookwoodTruckAt(s0), b = brookwoodTruckAt(s1), ay = railY(s0, a.x) - .05;
-          if (poolSink.inRange(a.x, ay, a.z)) poolSink.add(a.x, ay, a.z, b.x, railY(s1, b.x) - .05, b.z, POOL.rail.width, POOL.rail.power);
+          const a = brookwoodTruckAt(s0, passengerRoute), b = brookwoodTruckAt(s1, passengerRoute), ay = railY(s0, a.x) - .05;
+          if (!(__CITY_STRIP__ && crossesLenox(a,b)) && poolSink.inRange(a.x, ay, a.z)) poolSink.add(a.x, ay, a.z, b.x, railY(s1, b.x) - .05, b.z, POOL.rail.width, POOL.rail.power);
         }
       }
     }
@@ -744,31 +799,29 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
     /** Headlight pools at night on High (city/headlight-pools.ts) for the Crescent and the Norcross freight. */
     setLights(sink: PoolSink | null) { poolSink = sink; freight.lights = sink; },
     /** Advance the illustrative Main 2 freight after `update` has placed any Crescent. */
-    updateFreight: (clockMs: number) => freight.update(clockMs, crescentOnCorridor, northernHeight ? undefined : seam),
+    updateFreight: (clockMs: number) => freight.update(clockMs, crescentOnCorridor, freightEnd),
     freight: freight.group,
     freightPoses: freight.poses,
+    freightCab: freight.cab,
     get freightCars() { return freight.visibleCars; },
     bounds: brookwoodBounds,
     setNorthEdge(z: number) {
       northEdge.constant = -z;
-      if (!passengerHeight) passengerEdge.constant = -z;
-      if (!northernHeight) freightEdge.constant = -z;
+      coverage();
     },
     mountNorthRail(height: (s: number) => number, passenger: (s: number) => number) {
-      passengerHeight = passenger;
-      passengerEdge.constant = 6500;
-      passengerRuns[0].end = corridorChainage.max;
-      if (!northFreight) return;
-      northernHeight = height;
-      freightEdge.constant = -northFreight.pts[northFreight.pts.length - 1][1];
+      detailed = [passenger, height];
+      coverage();
     },
-    /** Undo mountNorthRail (streaming: R16 unmounted): freight stops at the row edge again. */
     unmountNorthRail() {
-      passengerHeight = undefined;
-      passengerEdge.constant = northEdge.constant;
-      passengerRuns[0].end = stationEnd;
-      northernHeight = undefined;
-      freightEdge.constant = northEdge.constant;
+      detailed = undefined;
+      coverage();
+    },
+    setStripRail(ready: boolean, ground?: typeof backing) {
+      if (!through || (published === ready && backing === ground)) return;
+      published = ready;
+      backing = ground;
+      coverage();
     },
 
     dispose() {

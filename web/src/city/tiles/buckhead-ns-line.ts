@@ -1,3 +1,5 @@
+import { lenoxAcross, westWalk, eastWalk } from '../lenox-cover';
+import type { MountedRowTrack } from '../../square-board/row-rail';
 import { Line, type Builder, type P2 } from '../../vignette/geom';
 import { orientedBox } from '../midtown-marta-guideway';
 import { datum } from './station-kit';
@@ -101,6 +103,22 @@ function frame(points: ProfilePoint[]) {
   return { line, sample };
 }
 
+function runningPoints(route: typeof nsRoute[number]) {
+  return simplify(route.points, spanEdges, .16, .075);
+}
+
+/** The trucks use the chords actually submitted for running rails. Low
+ * raises each end of a chord to at least the resident ballast ribbon. */
+export function nsRunningTracks(low: boolean): MountedRowTrack[] {
+  const far = low && nsFarSections();
+  return nsRoute.map(route => {
+    const points = runningPoints(route);
+    const { line, sample } = frame(far ? points.map(([x,z,h]): ProfilePoint =>
+      [x,z,Math.max(h, sampleAt(far,z)[2])]) : points);
+    return { line, railheadAt: s => sample(s).y + railLift };
+  });
+}
+
 type Ring = (offset: number, rise?: number) => number[];
 function section(p: ReturnType<ReturnType<typeof frame>['sample']>, clipEast: boolean, tangent?: readonly [number, number]): Ring {
   const [dx, dz] = tangent ?? [p.dx, p.dz];
@@ -112,10 +130,6 @@ function section(p: ReturnType<ReturnType<typeof frame>['sample']>, clipEast: bo
 // The painted deck owns the space between Lenox Road's two mapped walks.
 // Its local bearing follows the 22 m centre chord over both tracks. Cut
 // every layer at the same two planes, including the streamed sleeper draw.
-function lenoxAcross(p: number[]) {
-  return .933*(p[0]-3088) - .36*(p[2]+10128);
-}
-
 // Scenic cover over the clipped tracks, fitted to the two banks of the
 // 6160d73b control. Neither the height nor the opening is surveyed clearance.
 function lenoxFaces(draw: Draw, hood: boolean) {
@@ -125,7 +139,7 @@ function lenoxFaces(draw: Draw, hood: boolean) {
       -10128+(-.36*across+.933*v)/normal];
   };
   const top=hood ? 284.05 : 281.35;
-  for (const edge of [-13.5,12]) {
+  for (const edge of [westWalk,eastWalk]) {
     const toe=edge+.48*Math.sign(edge);
     const a=point(edge,-5.4,top), b=point(edge,5.4,top);
     draw.quad(point(toe,-5.4,278.8),point(toe,5.4,278.8),b,a,hood ? '#363945' : '#575854');
@@ -168,11 +182,11 @@ function belowLenox(draw: Draw): Draw {
     if (a[2] > -10000 && c[2] > -10000 || a[2] < -10250 && c[2] < -10250)
       return draw.quad(a,b,c,d,colour);
     const points=[a,b,c,d];
-    const across=points.map(lenoxAcross);
-    if (Math.min(...across)>=12 || Math.max(...across)<=-13.5) return draw.quad(a,b,c,d,colour);
+    const across=points.map(p => lenoxAcross(p[0],p[2]));
+    if (Math.min(...across)>=eastWalk || Math.max(...across)<=westWalk) return draw.quad(a,b,c,d,colour);
     for (const sign of [-1,1]) {
       // The western walk runs farther from the centre chord.
-      const edge=sign<0 ? 13.5 : 12;
+      const edge=sign<0 ? -westWalk : eastWalk;
       const outside: number[][]=[];
       for (let i=0;i<4;i++) {
         const j=(i+1)%4, p=points[i], q=points[j];
@@ -254,7 +268,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   body = belowLenox(body);
   const sleepers: ((sink: Draw, centre: P2) => void)[] = [];
   for (const [side, route] of nsRoute.entries()) {
-    const points = simplify(route.points, spanEdges, .16, .075);
+    const points = runningPoints(route);
     const { line, sample } = frame(points);
     const at = (s: number) => section(sample(s), s === line.length, s === 0 ? southTangent[side] : undefined);
     const w = nsBallastWidth / 2;
@@ -363,7 +377,7 @@ export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325, heigh
     return p;
   };
   for (const route of nsRoute) {
-    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .075));
+    const { line, sample } = frame(runningPoints(route));
     const at = (s: number, i: number) => section(datumAt(sample(s),i), s === line.length);
     const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
     for (let i = 1; i < line.cum.length; i++) {

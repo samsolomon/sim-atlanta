@@ -1,3 +1,5 @@
+import { clipLenox } from './lenox-cover';
+declare const __CITY_STRIP__: boolean;
 import * as THREE from 'three';
 import { cellRandom } from '../vignette/geom';
 import { neverClip } from '../core/clip-planes';
@@ -38,6 +40,7 @@ const palette = { value: CONTAINER_PALETTE.map((hex) => new THREE.Color(hex)) };
 export const freightNight = { value: 0 };
 
 function patchFreight(shader: THREE.WebGLProgramParametersWithUniforms) {
+  if (__CITY_STRIP__) clipLenox(shader);
   shader.uniforms.containerPalette = palette;
   shader.uniforms.autorackPaint = { value: autorackColours };
   shader.uniforms.freightNight = freightNight;
