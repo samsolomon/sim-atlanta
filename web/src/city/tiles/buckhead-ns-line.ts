@@ -391,10 +391,15 @@ function drawLowRails(body: Draw, eye?: P2, radius = 325, heights?: Float64Array
     for (let i = 1; i < line.cum.length; i++) {
       const s = line.cum[i - 1], t = line.cum[i];
       slot += 2;
-      if (eye ? points[i][1] >= exit || !close(sample((s + t) / 2)) : points[i][1] < exit) continue;
+      const resident = points[i][1] >= exit;
+      if (resident === !!eye) continue;
+      if (eye && !close(sample((s + t) / 2))) continue;
+      // Without ties, subpixel rails read as dashed lane lines on Low.
+      // Broaden the paint around each rail centre, preserving the gauge.
+      const width = resident ? .20 : railWidth;
       const a = at(s,slot-2), b = at(t,slot-1);
       for (const o of [-nsRailGauge / 2, nsRailGauge / 2])
-        band(body, a, b, o - railWidth / 2, o + railWidth / 2, railLift, steel);
+        band(body, a, b, o - width / 2, o + width / 2, railLift, steel);
     }
     if (!eye) continue;
     const ties = frame(route.points);

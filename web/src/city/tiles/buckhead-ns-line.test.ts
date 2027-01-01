@@ -133,7 +133,7 @@ it('keeps both Low rail pairs through the first bridge without doubling them on 
     const body = new Builder();
     const edges: number[][] = [];
     body.quad = (a,b,c,d,colour) => {
-      if (colour === '#b0ae9f') edges.push([a[0],a[2],d[0],d[2]]);
+      if (colour === '#b0ae9f') edges.push([(a[0]+b[0])/2,(a[2]+b[2])/2,(d[0]+c[0])/2,(d[2]+c[2])/2]);
     };
     draw(body);
     return edges;
@@ -143,7 +143,7 @@ it('keeps both Low rail pairs through the first bridge without doubling them on 
   expect(resident).toHaveLength(30);
   expect(resident.filter(([,z]) => z > -6501)).toHaveLength(4);
   for (const [, ,x,z] of resident) {
-    expect([...resident,...local].filter(([u,v])=>u===x && v===z)).toHaveLength(1);
+    expect([...resident,...local].filter(([u,v])=>Math.hypot(u-x,v-z)<1e-6)).toHaveLength(1);
   }
   expect(local.every(([,z]) => z < -6604)).toBe(true);
 });
