@@ -154,3 +154,21 @@ it.each(['low','high'] as const)('prices both northern bridges and their leads s
   expect(bytes).toBeGreaterThan(0);
   expect(triangles).toBeGreaterThan(0);
 });
+
+it.each(['low','high'] as const)('lights every yard set at night including the moving pair on %s',tier=>{
+  const way=northWay({tier});
+  try {
+    const {index,attributes:{color}}=way.mesh.geometry;
+    const day=Array.from({length:color.count},(_,i)=>color.getX(i));
+    way.night(1);
+    for(const set of way.yardSets) {
+      const [start,end]=set.faces;
+      let lit=0;
+      for(let k=start*3;k<end*3;k++) {
+        const i=index!.getX(k);
+        if(color.getX(i)>day[i]*2) lit++;
+      }
+      expect(lit,set.id).toBeGreaterThan(0);
+    }
+  } finally { way.dispose(); }
+});

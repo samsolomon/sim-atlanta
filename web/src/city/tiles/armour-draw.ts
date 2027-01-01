@@ -22,7 +22,7 @@ export function armourGeometry(options: ArmourOptions) {
   let shell: BufferGeometry | undefined;
   if(!options.pilot) {
     const cars=new Builder();
-    silhouette(cars,new Matrix4());
+    silhouette(cars,new Matrix4(),true);
     const raw=cars.geometry();
     shell=mergeVertices(raw);
     raw.dispose();
