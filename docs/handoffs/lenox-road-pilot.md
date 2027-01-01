@@ -143,3 +143,29 @@ These views peaked at 1,173,220 reserved triangles, 127.94 MiB, 160 draws and 95
 - R91 integration target. Move the camera-only hooks into a High feature gate, generate and pin road assets in the release pack, stream and charge per leaf including decode and saved paint, and retain the existing Low and denied-load paint.
 - R91 candidate target. Repeat capacity, West and phone checks on the integrated release. High limits are 5.5 million triangles, 208 MiB, 220 draws and 98 programs at West. Exercise removal and re-entry, refusal, context restore and twilight in both directions. Check paint, traffic height, lamp pools and memory after each switch. Day and night stills alone do not cover these transitions.
 - R91 earliest visitor estimate if all checks and release approval land together. Allow R92 or later if they need another pass. No release is booked.
+
+## Portal review · 1 January 2027
+
+Roads owner · Refs #1517 · Camera study 7568a5ad9 on R90 9e22357b3. The High camera build used modelledRoads=1 and groundTraffic=1. All 644 data and strip files matched the release manifest, including 8b9ecacd and lenox-v1. The study type check, camera build and 26 focused tests passed. No visitor switch, release route edits, phone run or timing claim.
+
+The four Phipps ends have concrete frames, cap rails, lighting and continuous lining. The planted lids flank a brick crossing. The estimate for heights, ramp grade, trees and lamps is illustrative. At Lenox the station and solar canopy hide the bus drive from some directions. The study grades its 25 and 33 m approaches separately from the road above. See the day and night sheets, the 17 m bus and 24 m Phipps inspection views and the two sequences in the portal review. These close cameras go beyond the normal orbit. Also checked the Peachtree bridge and station hood. The street continues at both.
+
+| Addition | Triangles | Geometry or resident charge | Draws |
+|---|---:|---:|---:|
+| Phipps leaf against earlier study | 1,607 | 65,400 bytes | 0 |
+| Brick alone, included above | 44 | 2,880 bytes | 0 |
+| Lenox east cut and packet before subtracting displaced flat drive | 1,227 | 860,780 bytes | 1 |
+
+No added textures. The largest readings across 24 ordinary frames were 1,265,556 reserved triangles, 142,277,726 bytes, 163 draws and 96 programs. The samples do not establish West or release margins.
+
+Both lower routes take about 6.4 seconds under cover at 9 m/s. The four mouths sampled within 0.001 m of a 5 m drop, with zero drop for the upper road. A one-second traffic sweep showed each car entering, staying below the lid and emerging without queuing for the crossing above. The still sequence advances only the arterial clock. The camera experiment joins the two existing approach pairs, using the archived middle of 1b5c0e64 and an inferred 57.9 m chord for d1d7e82d. No extra fleet was requested. For production, estimate one typed traffic change and two through-route checks, with one missing interval to confirm or derive and no new lane mesh. Verify both signal exclusions, fleet allocation, fallback on denial and restoration with the traffic owner. Keep the two Lenox leaves atomic. The experiment alone cannot guarantee safe independent eviction. No camera transforms may enter the visitor build. Sam reviews these pictures before activation under the R91 plan.
+
+### Phipps winter follow-up
+
+The eight lid trees retain their individual scale and turn and use the strip's five-sided winter veil in place of branch spikes. In the High December daylight 150 m Phipps view on R90 with overlay 8b9ecacd, reserved triangles fell from 1,172,879 to 1,172,735 and bytes from 134,218,816 to 134,216,360. Draws rose from 160 to 161 and observed programs from 88 to 89. These are camera samples only. Recheck program sharing and West before visitor integration. The crossing uses varied vertex colour in the existing batch. The continuous lintel and shaded lower pavement remain in the day and night views.
+
+### Review follow-up · Lenox lighting and Phipps traffic
+
+The camera study samples lamp alpha independently along each leaf axis. At x = 3113 on the 1,152-pixel Lenox sheet the correct column is 260 (formerly 163). At 22:00 on the verified R90 overlay 8b9ecacd, all 326 eligible bus-packet vertices sampled identical alpha at their old and corrected locations. The coordinate error was real, with no measured lighting change on this pin.
+
+The High camera uses the same two joined Lenox Road through paths for bus snaps and arterial traffic with or without the Midtown join. Surface approaches keep their own IDs. In Chrome with modelledRoads=1 and groundTraffic=1 the old bus stayed at street height and held its previous fix under cover. City has no timetable buses, so this check injected synthetic observations through the bus snap and rendering path. Drops at approach, middle and exit were 3.16, 5.00 and 3.00 m northwestbound and 3.25, 5.00 and 3.09 m southeastbound. The same check passed without groundTraffic. Both car height paths returned 5 m at the mouths to within 0.001 m and 0 m for surface controls. The inferred chord is a study aid only. Confirm the missing alignment, snap ambiguity and fallback with the traffic owner before using this in the visitor build.

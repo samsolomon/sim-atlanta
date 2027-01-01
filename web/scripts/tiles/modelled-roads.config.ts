@@ -16,10 +16,44 @@ export default defineConfig(env=>{
         if (code.split(anchor).length!==2) throw Error('Check road study anchor '+anchor);
         code=code.replace(anchor,text);
       }
+      if (id.endsWith('/city/city.ts')) {
+        edit('runs: stripBusRoads(),', "runs: stripBusRoads(quality==='high' && query.get('modelledRoads')==='1'),");
+        // The normal strip floor is used without the optional Midtown join.
+        edit("height: (x:number,z:number) => bridge.streetHeight.at(x,z,'ground'),",
+          "height: (x:number,z:number,road) => bridge.streetHeight.at(x,z,'ground',throughRoad(road?.id)),");
+        return "import {throughRoad} from '../../scripts/tiles/phipps-study';\n"+code;
+      }
+      if (id.endsWith('/city/tiles/ground-traffic.ts')) {
+        // Camera experiment only. Keep a single car and clock through
+        // each bore. One missing buried interval is a straight chord.
+        edit('groundCorridors(join = false)', 'groundCorridors(join = false, bores = false)');
+        edit('const roads = groundCorridors(join);', `const bores=tier==='high' &&
+      new URLSearchParams(location.search).get('modelledRoads')==='1';
+    const roads = groundCorridors(join, bores);`);
+        edit('height(x:number,z:number) {', 'height(x:number,z:number,road) {');
+        edit("strip.at(x,z,'ground')", "strip.at(x,z,'ground',throughRoad(road?.id))");
+        // Surface signals at the junction cannot stop a car in a bore.
+        edit('dividedJunctions(movements);', `if (bores) for (const course of movements) {
+        if (course.signals && course.roads.some(r=>throughRoad(r.id))) course.signals=course.signals.filter(signal=>{
+          const p=course.line.at(signal.s);
+          return Math.hypot(p.x-2589,p.z+10882)>35;
+        });
+      }
+      dividedJunctions(movements);`);
+        edit('stripBusRoads():', 'stripBusRoads(bores=false):');
+        edit("runs.push({ kind: 'ground', cls: part.kind, name: part.name, pts, direction });",
+          "runs.push({ id:part.id, kind: 'ground', cls: part.kind, name: part.name, pts, direction });");
+        for (const indent of ['    ','  ']) {
+          const loop='\n'+indent+'for (const part of archive.roads) {';
+          edit(loop,loop.replace('archive.roads','studyParts(archive.roads,bores)'));
+        }
+        return "import {studyParts,throughRoad} from '../../../scripts/tiles/phipps-study';\n"+code;
+      }
       if (id.endsWith('/city/tiles/street-height.ts')) {
         edit('return this.generation;', 'return this.generation+rampRevision;');
+        edit("surface: 'ground' | { deck: string } | undefined)", "surface: 'ground' | { deck: string } | undefined, lower=false)");
         const anchor='const last = this.last;';
-        edit(anchor,`if (x>2450 && x<2750 && z> -11050 && z< -10700) {
+        edit(anchor,`if (lower && x>2450 && x<2750 && z> -11050 && z< -10700) {
           const leaf=this.source.railAreas.get('0/41/26');
           const ramps=leaf && activeRamps.get(leaf);
           if (ramps) {
@@ -54,7 +88,7 @@ export default defineConfig(env=>{
           'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, Math.round(this.night.value*8)/8);');
         const hook='railDetail(x: number, z: number, distance: number) {';
         edit(hook,'private peachtreeStudy=new PeachtreeStudy();\n  '+hook+
-          '\n    this.peachtreeStudy.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8);');
+          '\n    this.peachtreeStudy.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8,this.runtime.nearDay);');
         edit('this.way?.releaseApproach();','this.peachtreeStudy.clear(); this.way?.releaseApproach();');
         edit('this.runtime.dispose();','this.peachtreeStudy.clear(); this.runtime.dispose();');
         return "import { PeachtreeStudy } from '../../../scripts/tiles/peachtree-study';\n"+code;
