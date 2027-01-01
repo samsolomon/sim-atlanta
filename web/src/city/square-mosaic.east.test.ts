@@ -4,6 +4,7 @@
  */
 import { expect, it, vi } from 'vitest';
 import { Group, PerspectiveCamera } from 'three';
+import { StripOpening } from './tiles/opening';
 import { Driver } from './tiles/driver';
 import { cost, limits, Selection } from './tiles/selection';
 import { CITY_EAST_AREAS, inCityArea } from '../core/carry';
@@ -12,13 +13,15 @@ import { cameraChain, SquareMosaic } from './square-mosaic';
 import { eastRowsOn } from './stream/mode';
 
 const asked: Section[] = [];
+const pacing = new Map<Section, { backfill?: boolean; openingIdle?: () => boolean }>();
 vi.mock('../square-board/sections', async importOriginal => {
   const actual = await importOriginal<typeof import('../square-board/sections')>();
   return {
     ...actual,
-    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { turn?: () => Promise<unknown>; ready?: (built: Map<Board,Area>) => unknown }) => {
+    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { backfill?: boolean; openingIdle?: () => boolean; turn?: () => Promise<unknown>; ready?: (built: Map<Board,Area>) => unknown }) => {
       await options?.turn?.();
       asked.push(section);
+      pacing.set(section, { backfill: options?.backfill, openingIdle: options?.openingIdle });
       const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
       const built = new Map<Board,Area>(ids.map(id => {
         const area = { bounds: actual.bounds[id], dispose() { } } as unknown as Area;
@@ -494,4 +497,193 @@ it.each(['east-s7','east-s9'] as const)('admits background rows while %s is miss
     retry(){},yieldNorth:()=>false,reclaim(){},resumeDetail(){},
   },new Selection('low'));
   expect(driver.canReserve('r16')).toBe(true);
+});
+
+it('publishes Station then R16 before backfilling from the camera outward', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    mosaic.remember(1300,-6000);
+    mosaic.priority = new Set(mosaic.directChain('r16'));
+    mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{
+      if (mosaic.areas.has('r16')) mosaic.finishPriority();
+    },()=>{});
+    await mosaic.idle();
+    expect(asked.slice(0,2)).toEqual(['brookwood-station','r16']);
+    expect(asked.filter(id=>id!=='south')).toEqual(['brookwood-station','r16','brookwood-south','midtown-upper','midtown-central','midtown-south','north']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('completes large visible foreground before distant gaps and offscreen backfill', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    mosaic.remember(328,-2322);
+    mosaic.priority = new Set(mosaic.directChain('midtown-south'));
+    mosaic.approach(328,-2322,'low',new AbortController().signal,()=>{
+      if (mosaic.priority?.size===1) {
+        expect(mosaic.extendVisible(new Map([['north-band',.23],['midtown-central',.25],['midtown-upper',.11]]),{x:2500,z:300})).toBe(true);
+      } else if (mosaic.areas.has('midtown-upper')) mosaic.finishPriority();
+    },()=>{});
+    await mosaic.idle();
+    expect(asked.slice(0,4)).toEqual(['midtown-south','north','midtown-central','midtown-upper']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('paints North before the queued South build after touching a direct opening', async () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  let paint: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { paint = cb; return 1; });
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    mosaic.remember(328, -2322);
+    mosaic.priority = new Set(mosaic.directChain('midtown-south'));
+    mosaic.approach(328, -2322, 'low', new AbortController().signal, () => {
+      if (mosaic.areas.has('north-band')) {
+        mosaic.touched = true;
+        mosaic.finishPriority();
+      } else {
+        mosaic.extendVisible(new Map([['north-band', .23]]), { x: 2500, z: 300 });
+      }
+    }, () => {});
+    await vi.waitFor(() => expect(paint).toBeDefined());
+    expect(asked).toEqual(['midtown-south', 'north']);
+    paint!(0);
+    await mosaic.idle();
+    expect(asked).toContain('south');
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('restores normal South pacing while a failed direct Midtown row waits for Retry', async () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  try {
+    pacing.clear();
+    mosaic.requestFullBoard(false);
+    mosaic.remember(328, -3920);
+    mosaic.priority = new Set(mosaic.directChain('midtown-upper'));
+    mosaic.beforeMount = async built => {
+      if (built.has('midtown-upper')) throw Error('503');
+    };
+    mosaic.approach(328, -3920, 'low', new AbortController().signal, () => {}, () => mosaic.finishPriority());
+    await mosaic.idle();
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(mosaic.hasFailed('midtown-upper')).toBe(true);
+    expect(pacing.get('south')).toEqual({ backfill: false, openingIdle: undefined });
+    mosaic.beforeMount = undefined;
+    mosaic.retryFailed();
+    await mosaic.idle();
+    expect(mosaic.areas.has('midtown-upper')).toBe(true);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('moves the new camera row ahead of backfill without publishing the old target', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  let release!: () => void;
+  const hold = new Promise<void>(r=>{release=r;});
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    const targets:number[] = [];
+    mosaic.beforeMount = async built => { if (built.has('brookwood-station')) await hold; };
+    const go = (id:Board) => {
+      const z=(bounds[id].minZ+bounds[id].maxZ)/2;
+      mosaic.remember(200,z);
+      mosaic.priority = new Set(mosaic.directChain(id));
+      mosaic.approach(200,z,'low',new AbortController().signal,(_,p)=>{if(p)targets.push(p.z);},()=>{});
+      return z;
+    };
+    go('brookwood-station');
+    await vi.waitFor(()=>expect(asked).toEqual(['brookwood-station']));
+    const z=go('midtown-central');
+    release();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station','midtown-central']);
+    expect(targets).toEqual([z]);
+  } finally { release(); vi.unstubAllGlobals(); }
+});
+
+it.each(['ready','failed'])('holds direct R16 from before reveal through a cold cover attempt (%s)', async outcome => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  try {
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    let release!: () => void;
+    const cold = new Promise<void>(resolve => { release = resolve; });
+    const host = {
+      mask: [-1000,-11300,3500,-6500] as [number,number,number,number], ready: false,
+      prepare: vi.fn(async () => {
+        await cold;
+        if (outcome === 'failed') throw Error('offline');
+        host.ready = true;
+      }),
+    };
+    const opening = mosaic.openingStrip = new StripOpening(host,vi.fn(),vi.fn());
+    asked.length = 0;
+    mosaic.remember(1300,-6000);
+    mosaic.requestFullBoard(false);
+    mosaic.priority = new Set(mosaic.directChain('r16'));
+    mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},()=>{});
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station']);
+    expect(mosaic.awaitingCover).toBe(true);
+    expect(host.prepare).not.toHaveBeenCalled();
+    opening.reveal();
+    expect(mosaic.waitForDirectCover()).toBe(true);
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station']);
+    expect(host.prepare).toHaveBeenCalledOnce();
+    release();
+    await opening.start();
+    expect(mosaic.waitForDirectCover()).toBeFalsy();
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station','r16']);
+    expect(host.prepare).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('waits out the temporary strip opening peak before requesting direct R16', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    const bridge = {stagingCover:true};
+    mosaic.bridge = bridge as NonNullable<SquareMosaic['bridge']>;
+    asked.length = 0;
+    mosaic.remember(1300,-6000);
+    mosaic.requestFullBoard(false);
+    mosaic.priority = new Set(mosaic.directChain('r16'));
+    mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},()=>{});
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station']);
+    expect(mosaic.awaitingCover).toBe(true);
+    bridge.stagingCover = false;
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station','r16']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('restores the full dependency chain when leaving a direct row for S7', async () => {
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  expect(mosaic.directChain('midtown-south')).toEqual(['midtown-south']);
+  expect(mosaic.directChain('east-s7')).toBeUndefined();
+  expect(mosaic.direct).toBeUndefined();
+  mosaic.areas.set('midtown-south', { bounds: bounds['midtown-south'] } as Area);
+  mosaic.priority = new Set(cameraChain(2450,-1800));
+  const gate = vi.fn(() => true);
+  mosaic.eastGate = gate;
+  mosaic.remember(2450,-1800);
+  mosaic.approach(2450,-1800,'low',new AbortController().signal,()=>{},()=>{});
+  expect(gate.mock.calls.flat()).not.toContain('east-s7');
+  await mosaic.idle();
+  expect(gate.mock.calls.flat()).toContain('east-s7');
 });

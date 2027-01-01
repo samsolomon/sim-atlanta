@@ -71,6 +71,13 @@ export class StripOpening {
     return x>=left && x<=right && z>=top && z<bottom;
   }
   reveal() { this.revealed = true; }
+  // Station can publish before reveal, while the camera is still south of
+  // the approach. Start the same opening after reveal, never retry a failure.
+  holdDirectR16() {
+    if (this.host.ready || this.failed || this.disposed || this.owner?.aborted) return false;
+    if (this.revealed && !this.attempt) void this.start();
+    return true;
+  }
   approach(z:number) {
     if (z > this.host.mask[3]+stripApproachM) {
       this.railRetry = false;

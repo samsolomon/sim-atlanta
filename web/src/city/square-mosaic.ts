@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nextFrame } from '../core/slice';
 import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type ReadyRows, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
@@ -147,7 +148,9 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
   let lastEast = west;
   for (let i = 1; i < levels.length; i++) {
     const mid = (levels[i - 1] + levels[i]) / 2;
-    const east = Math.max(...rects.filter(b => mid >= b.minZ - lip && mid <= b.maxZ + lip).map(b => b.maxX)) + lip;
+    // Bridge a gap under a standalone Midtown row only as far as its own lip.
+    const span = rects.filter(b => mid >= b.minZ - lip && mid <= b.maxZ + lip);
+    const east = span.length ? Math.max(...span.map(b => b.maxX)) + lip : lastEast;
     if (east !== lastEast) shape.lineTo(east, -levels[i - 1]);
     shape.lineTo(east, -levels[i]);
     lastEast = east;
@@ -235,6 +238,40 @@ export class SquareMosaic {
   }
   /** Only delay background work. The camera, Retry and Follow stay live. */
   priority?: ReadonlySet<Board>;
+  // With placeholder coverage, a requested row can be an island until its
+  // neighbours arrive. R16 still needs the published Station rail alignment.
+  declare direct?: Board;
+  declare awaitingCover?: boolean;
+  declare touched?: boolean;
+  // Take one snapshot after the requested target has landed. Use the current camera
+  // rather than the previous pose or the clamped position on the placeholder.
+  extendVisible(shares: ReadonlyMap<string, number>, eye: Point) {
+    const focus = this.direct;
+    if (!focus || focus === 'r16' || this.touched || this.seeking || this.priority?.size !== 1 || !this.priority.has(focus)) return false;
+    const score = (id: Board) => {
+      const b = bounds[id];
+      const d = Math.hypot(Math.max(b.minX-eye.x,0,eye.x-b.maxX),Math.max(b.minZ-eye.z,0,eye.z-b.maxZ));
+      const share = (shares.get(id) ?? 0) + (id === 'north-band' ? shares.get('north-corner') ?? 0 : 0);
+      return share / (100 + d);
+    };
+    const rows: Board[] = ['north-band', ...midtownRows.slice(0,-1)];
+    const visible = rows.filter(id => !this.patches.has(id) && score(id)>0 &&
+      !this.failed.has(id === 'north-band' ? 'north' : id as Section)).sort((a,b) => score(b)-score(a));
+    if (!visible.length) return false;
+    this.priority = new Set([focus, ...visible]);
+    this.rerun();
+    return true;
+  }
+  declare openingStrip?: import('./tiles/opening').StripOpening;
+  waitForDirectCover() {
+    return this.direct === 'r16' && this.priority?.has('r16') &&
+      (this.openingStrip?.holdDirectR16() || this.bridge?.stagingCover);
+  }
+  directChain(row: Board): Board[] | undefined {
+    if (!midtownRows.some(id => id === row)) { this.direct = undefined; return; }
+    this.direct = row;
+    return row === 'r16' ? ['brookwood-station', row] : [row];
+  }
   /** A deferred or refused dependency will not send a failure notice. */
   onPriorityReleased?: () => void;
   finishPriority() {
@@ -474,6 +511,33 @@ export class SquareMosaic {
       }
     }
     if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); this.eastWanted = false; }
+    if (__CITY_STRIP__ && this.direct && !this.seeking && (!this.priority || this.priority.has(this.direct))) {
+      // Fill one gap at a time. Re-rank from the latest camera on each mount.
+      // Keep failed requests in the list so their Retry notices survive.
+      const focus = this.direct;
+      const active = this.priority?.has(focus);
+      const point = active ? bounds[focus] : undefined;
+      const z = point ? (point.minZ + point.maxZ) / 2 : target.z;
+      const gaps: Board[] = ['north-band', ...midtownRows.slice(0,-1)];
+      const missing = gaps.filter(id => !this.patches.has(id));
+      if (!missing.length && !active) this.direct = undefined;
+      const next = (active && this.priority && [...this.priority].find(id => missing.includes(id))) || missing.filter(id => !this.failed.has(id === 'north-band' ? 'north' : id as Section))
+        .sort((a,b) => distance(a) - distance(b))[0];
+      function distance(id: Board) {
+        const r = bounds[id];
+        return Math.max(0, r.minZ-z, z-r.maxZ);
+      }
+      for (let i=requested.length-1; i>=0; i--) {
+        const id = requested[i];
+        if ((id === 'north' || gaps.includes(id as Board)) && !this.failed.has(id)) requested.splice(i,1);
+      }
+      for (const id of this.failed) {
+        if ((id === 'north' || gaps.includes(id as Board)) && !requested.includes(id)) requested.push(id);
+      }
+      if (next) requested.push(next === 'north-band' ? 'north' : next as Section);
+      if (stationReady && (active && focus === 'r16' || showNorth || inside(bounds.r16,target.x,target.z)) &&
+          !requested.includes('r16')) requested.push('r16');
+    }
     if (this.priority && !this.seeking) {
       for (let i = requested.length - 1; i >= 0; i--) {
         const d = requested[i];
@@ -489,6 +553,10 @@ export class SquareMosaic {
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
+      if (__CITY_STRIP__ && direction === 'r16' && this.waitForDirectCover()) {
+        this.awaitingCover = true;
+        continue;
+      }
       // lookAt runs before the observer sees the new camera. Its explicit
       // request wins even when the last displayed pose was in Buckhead.
       if (__CITY_STRIP__ && this.bridge && direction === 'r16' &&
@@ -525,6 +593,10 @@ export class SquareMosaic {
       // Capture synchronously at request time, but route a capture error through the same cleanup.
       const start = async () => {
         const west = direction === 'east-s1' ? this.ensureWest?.() : undefined;
+        // Keep standalone joins and the failed gap reachable for Retry. A gap
+        // waiting for Retry must not change the pacing of unrelated builds.
+        const pacing = __CITY_STRIP__ && this.direct && !this.seeking &&
+          !this.failed.has('north') && !midtownRows.some(id => this.failed.has(id));
         return addSection(direction, this.areas, quality, signal, {
           northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
           ...this.beginRow?.(direction), ready: west || (__CITY_STRIP__ && this.bridge) ? async built => {
@@ -532,6 +604,11 @@ export class SquareMosaic {
             await Promise.all([this.beforeMount?.(built), west]);
             if (__CITY_STRIP__) this.bridge?.driver?.validate(built,dropped);
           } : built => this.beforeMount?.(built),
+          ...(__CITY_STRIP__ && this.direct ? {
+            standalone: true,
+            openingIdle: pacing && this.direct !== 'r16' ? () => !this.touched && !this.seeking : undefined,
+            backfill: !!pacing && !this.priority,
+          } : {}),
           southRows: this.south, eastRows: this.east, turn,
         });
       };
@@ -548,6 +625,11 @@ export class SquareMosaic {
         const t = this.lastTarget;
         if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() ||
           this.awaitingEast() || this.unmountedAt(t.x, t.z)) this.latest?.();
+        // A drag releases the opening priority and queues South. Keep North's
+        // build turn through the paint so South cannot start in its mount frame.
+        if (__CITY_STRIP__ && direction === 'north' && this.direct && this.touched && !this.seeking && release) {
+          return nextFrame();
+        }
       }).catch(error => {
         if (error === dropped && !signal.aborted && this.dependsOn(direction)) this.finishPriority();
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.

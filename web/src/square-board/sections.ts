@@ -79,7 +79,7 @@ import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { addSkirtDetails, buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
 import { ReadWatch } from '../core/read-watch';
-import { nextFrame, runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
+import { breathe, frameOrTimeout, nextFrame, runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
 import { BAKED_AREAS, bakeBytes, bakeFile, bakeOn, BakeReplay, bakeStats, decodeBake, type BakedGround, type BakeRecorder } from '../terrain/ground-bake';
@@ -399,6 +399,10 @@ export type PrepareRow = (id: Board, area: TrafficArea) => Build<void> | undefin
 export type ReadyRows = (built: Map<Board, TrafficArea>) => Promise<void> | undefined;
 
 export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow; ready?: ReadyRows;
+  /** The strip has complete backing under skipped Midtown neighbours. */
+  standalone?: boolean;
+  backfill?: boolean;
+  openingIdle?: () => boolean;
   /** Recheck dependencies after prewarming, before opening any joins. */
   validate?: () => void;
   /** The bake script: record this row's ground (terrain/ground-bake.ts) instead of replaying a bake. */
@@ -414,12 +418,16 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
    * Calling it again returns the same turn. */
   turn?: () => Promise<unknown> }) {
   const square = direction === 'north' || direction === 'south';
-  if (!square && !standsFree(direction) && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
+  const standalone = __CITY_STRIP__ && options?.standalone && direction !== 'r16' && midtownRows.some(id => id === direction);
+  if (!square && !standalone && !standsFree(direction) && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
   const ids: (Patch | MidtownRow | SouthRow | EastRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
   const station = direction === 'r16' ? mounted.get('brookwood-station') as TrafficArea | undefined : undefined;
   const share = sliceBudget();
   // After a drag stops, do not combine R16's allocation-heavy steps into a long idle slice.
-  const budget = share && direction === 'r16' ? (rest: number) => Math.min(8, share(rest)) : share;
+  const idle = __CITY_STRIP__ && direction !== 'r16' && (square || standalone) ? options?.openingIdle : undefined;
+  const next = idle ? () => idle() ? breathe(65) : frameOrTimeout() : undefined;
+  const normal = share && (direction === 'r16' || (__CITY_STRIP__ && options?.backfill)) ? (rest: number) => Math.min(8, share(rest)) : share;
+  const budget = idle && normal ? (rest: number) => idle() ? 20 : normal(rest) : normal;
   // A row off the board is a join only where City loads such rows; a row's own join to its parent always is.
   const joinsTo = (id: Board, other: Board) => !(id === 'south-band' && !options?.southRows && isSouthRow(other)) && !(!isEastRow(id) && !options?.eastRows && isEastRow(other));
   const buildJoins = (id: Board) => joins(id).filter((_, i) => joinsTo(id, neighbors[id][i]));
@@ -719,7 +727,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // disposed: nothing half-built is registered or left behind (the area is not in the scene).
   if (direction === 'r16') performance.mark('r16:build-start');
   const workBefore = sliceStats.totalMs;
-  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, stats: sliceStats, work: own }) : runSync(buildPatches());
+  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, nextFrame: next, stats: sliceStats, work: own }) : runSync(buildPatches());
   if (budget) sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
   // A replayed bake that the mount left stale (fewer carves than baked) builds its ground now.
   for (const area of built.values()) area.groundSurface.endBake();

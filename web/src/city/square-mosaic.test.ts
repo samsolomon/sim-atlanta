@@ -179,3 +179,11 @@ it('keeps disabled rows outside manual reach', () => {
   const west = new SquareMosaic('/data', true, undefined, undefined, true);
   expect(west.manualPoint(2400, -6000)).toEqual({ x: 1800, z: -6000 });
 });
+
+it('keeps the plinth finite under a Midtown island without extending north of it', () => {
+  const base = mosaicPlinth([bounds.downtown, bounds['brookwood-station']], -48);
+  try {
+    expect(base.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
+    expect(new THREE.Box3().setFromObject(base).min.z).toBe(bounds['brookwood-station'].minZ - 8);
+  } finally { base.geometry.dispose(); base.material.dispose(); }
+});

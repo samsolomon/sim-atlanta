@@ -128,6 +128,13 @@ it.each(['high', 'low'] as const)('preserves all exterior and internal seam node
       return [...mounted].flatMap(([id, area]) => joins(id).map((_, i) =>
         area.board.getObjectByName(i ? 'joining edge ' + i : 'joining edge')!.visible));
     }
+    if (quality === 'low') {
+      vi.stubGlobal('__CITY_STRIP__', true);
+      await expect(addSection('midtown-south', mounted, quality, signal)).rejects.toThrow(/requires north-band/);
+      // The direct path reaches the intentionally unavailable row without its parent.
+      await expect(addSection('midtown-south', mounted, quality, signal, { standalone: true })).rejects.toThrow(/503/);
+      await expect(addSection('east-s7', mounted, quality, signal, { standalone: true })).rejects.toThrow(/requires north-band/);
+    }
     const originalWalls = walls();
     for (const error of [/checksum/, /1400,640/]) {
       // A seam that fails validation after the patches are built must dispose them all.

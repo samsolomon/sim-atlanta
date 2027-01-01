@@ -51,6 +51,7 @@ export function measure(group: Object3D) {
 // Only white-floor rows can yield. Station and the old core remain pinned.
 export class Driver {
   private opening = false;
+  get stagingCover() { return this.opening; }
   private yielding = new Set<string>();
   // An approach can start with several already mounted rows. Stop admitting
   // new ones while staging, then yield only as many as the checked peak needs.
