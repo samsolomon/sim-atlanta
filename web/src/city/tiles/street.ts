@@ -22,13 +22,6 @@ export interface StreetPlan {
   triangleLimit?(): number;
   headsChanged?(active: readonly TrafficCourse[]): void;
   mastAt?(signal: CourseSignal): [number,number] | null;
-  /** Independently dealt through courses drawn in this layer's passenger batches. */
-  mainline?: StreetPlan;
-  through?: {
-    bounds: typeof streetBounds;
-    hostOpacity(x:number,z:number,truck?:boolean): number;
-    tread(course:TrafficCourse,s:number,x:number,z:number): number | null | undefined;
-  };
   bounds?: typeof streetBounds;
   hostFade?(road: VRoad, x: number, z: number, half: number): number;
   seed: number;

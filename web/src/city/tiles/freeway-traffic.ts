@@ -1,75 +1,160 @@
-import { Line, type P2 } from '../../vignette/geom';
-import type { TrafficCourse } from '../road-traffic';
-import { streetFade, streetPlan, streetBounds, type StreetPlan } from './street';
+import type { Build } from '../../core/slice';
+import { Line, rng, type P2 } from '../../vignette/geom';
+import { connectorCourses, CONNECTOR_TRAFFIC_CAP } from '../connector-traffic';
+import { connectorTrafficRouteSteps, type TrafficLane } from '../connector-traffic-routes';
+import { dressSlots, slotsFor, visibleLength, type Slot, type TrafficCourse } from '../road-traffic';
+import type { TerrainCity } from '../../terrain/transport-data';
+import { streetBounds } from './street';
 import paths from './freeway-paths.json';
 
-// The shared I-85 trunk reports 204,000 vehicles/day. Allocate the 84,100
-// entering GA 400 once and keep the rest on I-85. Carry that split through
-// the interchange rather than spawning more cars at each count station.
-const trunk = 204000;
-const branch = 84100;
-const west = 1800;
+type Bounds = TerrainCity['bounds'];
+/** Downtown and every row round it. The lanes that carry on are worked out on the whole board once, whatever is mounted. */
+const host: Bounds = { minX: -1000, maxX: 3500, minZ: -6500, maxZ: 1500 };
+/** Downtown's own road surface ends at x 1800. From there a car rides the viaduct over East S1, then the strip north of z -6500. */
+const WEST = 1800, SEAM = -6500;
+const SEED = 97153;
 
-export function freewayPlan(source: Pick<StreetPlan,'revision'|'target'|'height'>,
-    drawn: (x:number,z:number)=>boolean) {
-  const levels = new Map<TrafficCourse,number[]>();
-  const courses = paths.map(({ name,points })=>{
-    const line = new Line(points.map(([x,z]):P2=>[x,z]));
-    const road = {name,cls:'motorway',pts:line.pts,bridge:true,tunnel:false};
-    const fromHost = points[0][0] < west+2;
-    const course: TrafficCourse = {
-      line, roads:line.pts.slice(1).map(()=>road),
-      dailyFlow:(name==='GA 400' ? branch : trunk-branch)/2,
-      speedMps:18, truckShare:0,
-      // Blend into the existing Connector fleet at the western end of the
-      // East S1 viaduct. No endpoint or fade at the z = -6500 board seam.
-      fadeStartM:fromHost ? 95 : 0, fadeEndM:fromHost ? 0 : 95,
-    };
-    levels.set(course,points.map(p=>p[2]));
-    return course;
-  });
-  return streetPlan('connector','high',{
-    ...source, courses, compactFleet:true,
-    through: {
-      // Leave a car length beyond the two exterior clipping planes.
-      bounds:{...streetBounds,minZ:-11320,maxX:3520,maxZ:-6340},
-      hostOpacity(x,z,truck) {
-        // Only the two I-85 carriageways extend onto this part of East S1.
-        if (x < west || z >= -6340 || z < streetBounds.maxZ) return 1;
-        // The old host survives until the quiet-time rebuild. The deck may not.
-        if (!drawn(x,z)) return 0;
-        if (truck) return 1;
-        // Hand off only the share that the strip can draw at this distance.
-        const focus = source.target();
-        const replacement = streetFade('high',Math.hypot(x-focus.x,z-focus.z),false);
-        return 1 - replacement*Math.min(1,(x-west)/90);
-      },
-      tread(course,s,x,z) {
-        // Both East S1 forms use the same viaduct. Elsewhere use the lane
-        // only on the published road mesh. Coarse cells carry ground paint.
-        // null means no viaduct. Only undefined may fall back to paint.
-        if (z >= streetBounds.maxZ && !drawn(x,z)) return null;
-        if (z < streetBounds.maxZ && z >= streetBounds.minZ &&
-            x <= streetBounds.maxX && !drawn(x,z)) return undefined;
-        const y = levels.get(course)!;
-        const t = course.line.vertexAt(s), i = Math.min(Math.floor(t),y.length-2);
-        return y[i]+(y[i+1]-y[i])*(t-i);
-      },
-    },
-  });
+/** A stretch of a lane, in metres along it. Without `drawn` it is downtown's road; `open` runs on past the map's edge. */
+export interface Span { from: number; to: number; drawn?(): boolean; open?: boolean }
+export interface ThroughCourse extends TrafficCourse { height(s: number): number }
+/** The fleet on one layer's boards: where each lane shows, and the most of these cars there at once. */
+export interface Through { fleet: ThroughFleet; spans: ReadonlyMap<TrafficCourse, Span[]>; cars: number }
+/**
+ * High's highway cars that carry on past x 1820, both ways. Dealt once on the whole board, so a car keeps its clock,
+ * model and paint while boards load. Its lane decides its road: two of the five each way are GA 400's, which gives
+ * that road 40 to 42 % of them (84,100 of 204,000 vehicles a day reported, 41 %).
+ */
+export interface ThroughFleet {
+  courses: ThroughCourse[];
+  slots: Slot[];
+  variants: ReturnType<typeof dressSlots>['variantCounts'];
+  bounds: Bounds;
+  /** Whether an ordinary downtown lane is one of these, so that no car is dealt twice. */
+  owns(lane: Pick<TrafficLane, 'line'>): boolean;
+  on(boards: readonly Bounds[]): Through;
+}
+/** What is on screen now past downtown's roads. */
+export interface Drawn { viaduct(): boolean; strip(): boolean }
+
+/** The stretches of a line inside any of the boxes, joined where they meet. */
+export function inside(line: Line, from: number, to: number, boxes: readonly Bounds[]) {
+  const out: Span[] = [];
+  const first = Math.floor(line.vertexAt(from)), cuts: number[] = [];
+  for (let i = first; i < line.pts.length - 1 && line.cum[i] < to; i++) {
+    const [ax, az] = line.pts[i], [bx, bz] = line.pts[i + 1], length = line.cum[i + 1] - line.cum[i];
+    cuts.length = 0;
+    cuts.push(0, 1);
+    for (const b of boxes) for (const t of [(b.minX - ax) / (bx - ax), (b.maxX - ax) / (bx - ax), (b.minZ - az) / (bz - az), (b.maxZ - az) / (bz - az)])
+      if (t > 0 && t < 1) cuts.push(t);
+    cuts.sort((a, b) => a - b);
+    for (let j = 1; j < cuts.length; j++) {
+      const t = (cuts[j - 1] + cuts[j]) / 2, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      if (!boxes.some(b => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)) continue;
+      const a = Math.max(from, line.cum[i] + cuts[j - 1] * length), b = Math.min(to, line.cum[i] + cuts[j] * length);
+      const last = out.at(-1);
+      if (b <= a) continue;
+      if (last && a - last.to < .01) last.to = b; else out.push({ from: a, to: b });
+    }
+  }
+  return out;
 }
 
-// The Connector still controls its original trips at the handover. Only
-// the four new courses move to the layer that already draws these bodies.
-export function shareMainlines(ground: StreetPlan, freeway: StreetPlan, ready = () => true) {
-  const through = freeway.through!;
-  return {
-    midtown: { ...ground, mainline: freeway },
-    // Each layer can finish its asynchronous rebuild first. Until the
-    // new owner mounts, apply only the no-deck guard to host passengers.
-    connector: { ...freeway, courses: [], through: {
-      ...through,
-      hostOpacity: (x:number,z:number,truck?:boolean) => through.hostOpacity(x,z,truck || !ready()),
-    } },
+/** Where a line crosses x or z, in metres along it: the last place, or the first. */
+function crossing(line: Line, axis: 0 | 1, at: number, last: boolean) {
+  const n = line.pts.length;
+  for (let k = 1; k < n; k++) {
+    const i = last ? n - k : k;
+    const a = line.pts[i - 1][axis], b = line.pts[i][axis];
+    if ((a < at) !== (b < at)) return line.cum[i - 1] + (at - a) / (b - a) * (line.cum[i] - line.cum[i - 1]);
+  }
+  throw Error('Highway lane misses ' + at);
+}
+
+export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
+  const lanes = connectorCourses(yield* connectorTrafficRouteSteps({ bounds: host } as TerrainCity));
+  // Each strip lane and the downtown lanes that reach it at z -6500.
+  const groups = paths.map(({ name, points }) => {
+    const out = points[0][0] < WEST + 2, strip = new Line(points.map(([x, z]): P2 => [x, z]));
+    const seamX = strip.at(crossing(strip, 1, SEAM, false)).x;
+    const feeds = lanes.filter(({ line: { pts } }) => {
+      const [x, z] = pts[out ? pts.length - 1 : 0];
+      return z < SEAM + .1 && Math.abs(x - seamX) < .5;
+    });
+    if (!feeds.length) throw Error(`No downtown lane meets ${name} at ${seamX}`);
+    return { name, out, points, feeds };
+  });
+  const ends: P2[] = [], parts = new Map<ThroughCourse, { own: [number, number]; viaduct: Span; strip: Span; meet: number }>();
+  const routes = groups.map(({ name, out, points, feeds }) => feeds.map(lane => {
+    const all = lane.line, cut = crossing(all, 0, WEST, out), i = Math.floor(all.vertexAt(cut)), p = all.at(cut), edge: P2 = [p.x, p.z];
+    ends.push(edge, all.pts[out ? all.pts.length - 1 : 0]);
+    const past = points.map(([x, z]): P2 => [x, z]);
+    const pts = out ? [...all.pts.slice(0, i + 1), edge, ...past] : [...past, edge, ...all.pts.slice(i + 1)];
+    const line = new Line(pts);
+    const road = { name, cls: 'motorway', sub: null, pts: line.pts, bridge: true, tunnel: false };
+    const roads = line.pts.slice(1).map((_, k) => out ? lane.roads[k <= i ? k : -1] ?? road : lane.roads[k < past.length ? -1 : i + k - past.length] ?? road);
+    const meet = line.cum[out ? i + 1 : past.length], seam = crossing(line, 1, SEAM, out), first = out ? i + 2 : 0;
+    const course: ThroughCourse = { ...lane, line, roads, fadeStartM: out ? 18 : 0, fadeEndM: out ? 0 : 18,
+      rush: lane.rush && { ...lane.rush, center: lane.rush.center + (out ? 0 : meet - cut) },
+      height(s) {
+        const t = Math.min(points.length - 1, Math.max(0, line.vertexAt(s) - first)), k = Math.min(Math.floor(t), points.length - 2);
+        return points[k][2] + (points[k + 1][2] - points[k][2]) * (t - k);
+      } };
+    parts.set(course, { meet, own: out ? [0, meet] : [meet, line.length],
+      viaduct: { from: Math.min(meet, seam), to: Math.max(meet, seam), drawn: drawn.viaduct },
+      strip: { from: out ? seam : 0, to: out ? line.length : seam, drawn: drawn.strip, open: true } });
+    return course;
+  }));
+  const courses = routes.flat();
+  yield 'through lanes';
+  // The layer's cap over the whole board and the strip, at the busiest hour.
+  const vehicles = (c: TrafficCourse) => c.dailyFlow * visibleLength(c);
+  const ending = new Set(groups.flatMap(g => g.feeds));
+  const total = [...lanes.filter(l => !ending.has(l)), ...courses].reduce((sum, c) => sum + vehicles(c), 0);
+  // One period for all: two of these cars stay the same distance apart for good, so none can run into another.
+  const period = Math.ceil(Math.max(...courses.map(c => c.line.length)) + 40);
+  const random = rng(SEED);
+  const slots: Slot[] = [], variants: ThroughFleet['variants'] = new Map();
+  for (const c of courses) c.offstageM = period - c.line.length;
+  const gates = routes.map((list): TrafficCourse => {
+    const flow = list.reduce((sum, c) => sum + c.dailyFlow, 0), cars = CONNECTOR_TRAFFIC_CAP.high * flow / total;
+    return { ...list[0], dailyFlow: cars * 3600 * list[0].speedMps };
+  });
+  // Dealt lane by lane where they cross x 1800, then each car gets one of the roads its lane leads to downtown.
+  slots.push(...slotsFor(gates, Infinity, 1, SEED, 'high'));
+  const dressed = dressSlots(slots, { electric: 'freeway', fleet: 'connector', quality: 'high' }, new Set());
+  for (const [kind, n] of dressed.variantCounts) variants.set(kind, n);
+  for (const slot of slots) {
+    const list = routes[gates.indexOf(slot.lane)];
+    let pick = random() * list.reduce((sum, c) => sum + c.dailyFlow, 0);
+    const course = list.find(c => (pick -= c.dailyFlow) < 0) ?? list[list.length - 1];
+    slot.lane = course;
+    slot.phase = (slot.phase + parts.get(course)!.meet) % period;
+  }
+  const fleet: ThroughFleet = {
+    courses, slots, variants,
+    // A car length beyond the two outer clipping planes, and the whole board to the south.
+    bounds: { minX: host.minX, minZ: streetBounds.minZ - 20, maxX: streetBounds.maxX + 20, maxZ: host.maxZ },
+    owns: ({ line: { pts } }) => [pts[0], pts[pts.length - 1]].some(([x, z]) => ends.some(e => Math.hypot(e[0] - x, e[1] - z) < .2)),
+    on(boards) {
+      const spans = new Map<TrafficCourse, Span[]>();
+      for (const [course, { own, viaduct, strip }] of parts) {
+        const list = [...inside(course.line, ...own, boards), viaduct, strip].sort((a, b) => a.from - b.from);
+        if (list[0].from < .01) list[0].open = true;      // the lane's own ends keep the fade every lane has
+        if (list[list.length - 1].to > course.line.length - .01) list[list.length - 1].open = true;
+        spans.set(course, list);
+      }
+      // They keep their distances, so one period shows every count there will be. Each 40 m is enough for it.
+      let cars = 0;
+      for (let at = 0; at < period; at += 40) {
+        let n = 0;
+        for (const { lane, phase } of slots) {
+          const s = (at + phase) % period;
+          if (spans.get(lane)!.some(span => s >= span.from && s <= span.to)) n++;
+        }
+        cars = Math.max(cars, n);
+      }
+      return { fleet, spans, cars };
+    },
   };
+  return fleet;
 }

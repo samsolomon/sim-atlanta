@@ -1,13 +1,16 @@
 import { capitolTunnelFloorAt } from '../terrain/capitol-tunnel';
 import { onStudyTread, usesExit250 } from '../../../pipeline/prototypes/highway-four/contact';
 import { connectorTrafficRoutes, connectorTrafficRouteSteps, type TrafficLane } from './connector-traffic-routes';
-import { RoadTraffic, type RoadTrafficOptions } from './road-traffic';
+import { RoadTraffic, type RoadTrafficOptions, type TrafficCourse } from './road-traffic';
+import type { ThroughFleet } from './tiles/freeway-traffic';
 
 export const CONNECTOR_TRAFFIC_CAP = { low: 48, high: 120 } as const;
 export const CONNECTOR_AADT = 237_000; // GDOT station 121-5472, 2025 calculated, both directions.
 /** A loaded board and the ground/deck sampler used to render its roads. */
 export type ConnectorBoard = Pick<RoadTrafficOptions, 'city' | 'roadHeight'>;
-export type ConnectorTrafficOptions = Omit<RoadTrafficOptions, 'fleet'> & { neighbors?: ConnectorBoard[] };
+export type ConnectorTrafficOptions = Omit<RoadTrafficOptions, 'fleet' | 'through'> & { neighbors?: ConnectorBoard[];
+  /** High camera builds: the cars that carry on past x 1820 into the strip. */
+  through?: ThroughFleet };
 
 // Illustrative weekday bottleneck at the Fifth Street crossing. Find its chainage on
 // each through lane so reversing direction also reverses approach and departure.
@@ -23,6 +26,9 @@ function fifthStreetPeak(lane: TrafficLane) {
   }
 }
 
+export const connectorCourses = (lanes: TrafficLane[]): (TrafficLane & TrafficCourse)[] => lanes.map(lane => ({ ...lane,
+  rush: fifthStreetPeak(lane), speedMps: 18, dailyFlow: CONNECTOR_AADT * .5 * lane.share, truckShare: .07, semiShare: .7 }));
+
 export class ConnectorTraffic extends RoadTraffic {
   /** The routes the constructor would build, as steps, for a rejoin spread over frames. */
   static routeSteps(opts: ConnectorTrafficOptions) {
@@ -31,9 +37,11 @@ export class ConnectorTraffic extends RoadTraffic {
 
   constructor(opts: ConnectorTrafficOptions, routes?: TrafficLane[]) {
     const neighbors = opts.neighbors ?? [];
-    const courses = (routes ?? connectorTrafficRoutes(opts.city, neighbors.map(board => board.city))).map(lane => ({ ...lane,
-      rush: fifthStreetPeak(lane), speedMps: 18, dailyFlow: CONNECTOR_AADT * .5 * lane.share, truckShare: .07, semiShare: .7 }));
+    const lanes = routes ?? connectorTrafficRoutes(opts.city, neighbors.map(board => board.city));
+    const fleet = opts.through;
+    const courses = connectorCourses(fleet ? lanes.filter(lane => !fleet.owns(lane)) : lanes);
     const boards = [opts, ...neighbors];
+    const through = fleet?.on(boards.map(board => board.city.bounds));
     const bounds = { ...opts.city.bounds };
     for (const { city } of neighbors) {
       bounds.minX = Math.min(bounds.minX, city.bounds.minX);
@@ -57,8 +65,8 @@ export class ConnectorTraffic extends RoadTraffic {
       return null;
     };
     const northRowMounted = neighbors.some(board => board.city.bounds.minZ === -6500);
-    super({ ...opts, electric: 'freeway', fleet: 'connector', reserveMovement: northRowMounted && opts.quality === 'low' ? usesExit250 : undefined,
+    super({ ...opts, through, electric: 'freeway', fleet: 'connector', reserveMovement: northRowMounted && opts.quality === 'low' ? usesExit250 : undefined,
       fitWheelPlane: northRowMounted ? (road, x, z) => onStudyTread(road.pts, x, z) : undefined, city: { ...opts.city, bounds }, roadHeight }, courses,
-      CONNECTOR_TRAFFIC_CAP[opts.quality], 80375, 'Illustrative Connector traffic');
+      CONNECTOR_TRAFFIC_CAP[opts.quality] - (through?.cars ?? 0), 80375, 'Illustrative Connector traffic');
   }
 }

@@ -85,8 +85,8 @@ export class WetMaterials {
 }
 
 export class Bridge implements StripHost {
-  readonly streets: Partial<Record<'midtown' | 'connector', StreetPlan>> = {};
-  private get hasTraffic() { return !!(this.streets.midtown?.courses.length || this.streets.connector?.courses.length); }
+  readonly streets: { midtown?: StreetPlan } = {};
+  private get hasTraffic() { return !!this.streets.midtown?.courses.length; }
   readonly distant = new DistantMasses();
   // Only synchronous, reversible work can use this frame's margin. A job
   // that can outlive a turn must still pass Selection with every row present.

@@ -1,263 +1,210 @@
-import { expect, it, vi } from 'vitest';
-import { Line } from '../../vignette/geom';
-import { RoadTraffic, slotsFor } from '../road-traffic';
-import { freewayPlan, shareMainlines } from './freeway-traffic';
-import paths from './freeway-paths.json';
-import { streetBounds, streetCost } from './street';
-import { groundPlan } from './ground-traffic';
-import { ShaderLib, Vector3 } from 'three';
-import type { TerrainCity } from '../../terrain/transport-data';
+import { createHash } from 'node:crypto';
+import { expect, it } from 'vitest';
 import type { InstancedMesh } from 'three';
+import { runSync } from '../../core/slice';
+import { bounds } from '../../square-board/sections';
+import type { TerrainCity } from '../../terrain/transport-data';
+import { ConnectorTraffic, CONNECTOR_TRAFFIC_CAP } from '../connector-traffic';
+import { edgeFade, type RoadTraffic, type Slot } from '../road-traffic';
+import { inside, throughFleet } from './freeway-traffic';
+import { streetBounds } from './street';
+import paths from './freeway-paths.json';
+import { Line } from '../../vignette/geom';
 
-const source = { target:()=>({x:2100,z:-6500}), revision:()=>0, height:()=>-100 };
-const plan = freewayPlan(source,()=>true);
-
-it('carries the two directions through each mainline with the branch share split once',()=>{
-  expect(paths.map(p=>[p.lanes[0],p.lanes.at(-1)])).toEqual([
-    ['369529892/4','90113474/1'],['678209707/1','38982156/4'],
-    ['369529892/1','1416316128/1'],['119686441/1','38982156/1'],
-  ]);
-  for(const i of [0,1]) {
-    expect(plan.courses[i].dailyFlow).toBe(84100/2);
-    expect(plan.courses[i].dailyFlow+plan.courses[i+2].dailyFlow).toBe(204000/2);
+const on = { viaduct: true, strip: true };
+const fleet = runSync(throughFleet({ viaduct: () => on.viaduct, strip: () => on.strip }));
+const hourly = { weekday: Array(24).fill(.05), weekend: Array(24).fill(.05) };
+const midnight = Date.UTC(2026, 0, 2, 5);           // Atlanta's, so the clock below is the local hour
+const everything = Object.keys(bounds) as (keyof typeof bounds)[];
+/** A layer on these boards. Downtown's road is level at the height the viaduct has at x 1800. */
+function layer(boards: readonly (keyof typeof bounds)[], on = true, high = -55, profile = hourly) {
+  const board = (id: keyof typeof bounds) => ({ city: { bounds: bounds[id], roads: [], buildings: [], rail: [] } as unknown as TerrainCity, roadHeight: () => high });
+  const [home, ...neighbors] = boards.map(board);
+  return new ConnectorTraffic({ ...home, neighbors, hourly: profile, quality: 'high', ...(on ? { through: fleet } : {}) });
+}
+type Seen = Map<Slot, { x: number; y: number; z: number; alpha: number; colour: string; body: string }>;
+const inner = (l: RoadTraffic) => l as unknown as { slots: Slot[]; lanes: { course: unknown; slots: Slot[] }[]; visible: unknown[] };
+/** Each drawn car by the slot it belongs to: placed alone, its pose is unique. */
+function drawn(l: RoadTraffic, clock: number, nearLine = false) {
+  l.update(clock, 0);
+  const out: Seen = new Map(), cars: { x: number; y: number; z: number; alpha: number; colour: string; body: string }[] = [];
+  for (const mesh of l.group.children as InstancedMesh[]) for (let i = 0; i < mesh.count; i++) {
+    const m = mesh.instanceMatrix.array, c = mesh.instanceColor!.array;
+    cars.push({ x: m[16*i+12], y: m[16*i+13], z: m[16*i+14], alpha: mesh.geometry.getAttribute('tripOpacity').getX(i),
+      colour: [...c.slice(3*i, 3*i+3)].map(v => v.toFixed(3)).join(), body: mesh.name + (mesh.userData.body ?? '') });
   }
-  const slots=slotsFor(plan.courses,Infinity,.05774,plan.seed,'high',plan.ratio);
-  expect(slots).toHaveLength(27);
-  for (const c of plan.courses) expect(slots.some(s=>s.lane===c)).toBe(true);
-});
-
-it('follows the drawn grade on both sides of the seam and continues past the outer clip',()=>{
-  for (const [i,c] of plan.courses.entries()) {
-    const { points }=paths[i];
-    const outward=i%2===0;
-    const outside=outward ? points.at(-1)! : points[0];
-    expect(i<2 ? outside[1]<streetBounds.minZ-8 : outside[0]>streetBounds.maxX+8).toBe(true);
-    expect(outward ? c.fadeEndM : c.fadeStartM).toBe(0);
-    expect(points.some(([x,z])=>x<1850 && z>-6500)).toBe(true);
-    for (const [j,[x,z,y]] of points.entries()) {
-      expect(plan.through!.tread(c,c.line.cum[j],x,z)).toBeCloseTo(y,5);
-      if (!j) continue;
-      const [a,b,h]=points[j-1];
-      expect(Math.abs(y-h)).toBeLessThan(.08*Math.hypot(x-a,z-b));
-    }
+  const t = (clock - Date.UTC(2026, 0, 1)) / 1000, close = nearLine ? cars.filter(c => c.z < -6100 && c.x > 1400) : cars;
+  for (const slot of fleet.slots) {
+    const { line, speedMps } = slot.lane, period = line.length + slot.lane.offstageM!;
+    const s = ((t * speedMps + slot.phase) % period + period) % period;
+    if (s > line.length) continue;
+    const p = line.at(s), car = close.find(c => Math.hypot(c.x - p.x, c.z - p.z) < .05);
+    if (car) out.set(slot, car);
   }
-  expect(plan.through!.hostOpacity(2100,-6490)).toBe(0);
-  expect(plan.through!.hostOpacity(1790,-6390)).toBe(1);
-});
+  return { seen: out, all: cars };
+}
+const meets = new Map(fleet.courses.map(c => {
+  const past = fleet.on([]).spans.get(c)!.filter(x => x.drawn), out = past[0].from > 1;
+  return [c as unknown, { out, meet: out ? past[0].from : past.at(-1)!.to }];
+}));
+/** Where a through car is at this moment without any traffic layer: metres past x 1800, outward. */
+function past(slot: Slot, clock: number) {
+  const { line, speedMps, offstageM } = slot.lane, period = line.length + offstageM!, t = (clock - Date.UTC(2026, 0, 1)) / 1000;
+  const s = ((t * speedMps + slot.phase) % period + period) % period;
+  const { out, meet } = meets.get(slot.lane)!;
+  return { s, out, along: out ? s - meet : meet - s, inside: s > 30 && s < line.length - 30 };
+}
 
-it('keeps the same car and headlight pool crossing z −6500, then follows a changed surface',()=>{
-  let sharp=true;
-  const street=freewayPlan({...source,revision:()=>Number(sharp)},(_,z)=>z>=streetBounds.maxZ || sharp);
-  const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
-  const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly,street,roadHeight:()=>0,
-    city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
-  const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
-  let pools=0;
-  layer.lights={active:true,inRange:()=>true,add:()=>{pools++;return true;}};
-  try {
-    for(const s of stock) s.threshold=1;
-    for(const course of street.courses) {
-      const car=stock.find(s=>s.lane===course)!;
-      car.threshold=0;
-      const {line}=course;
-      const k=line.pts.findIndex(([x,z],i)=>i>0 && (z< -6500)!==(line.pts[i-1][1]< -6500));
-      expect(k).toBeGreaterThan(0);
-      const t=(-6500-line.pts[k-1][1])/(line.pts[k][1]-line.pts[k-1][1]);
-      const seam=line.cum[k-1]+t*(line.cum[k]-line.cum[k-1]);
-      const frame=(offset:number,expectedPools=1)=>{
-        car.phase=seam+offset;
-        pools=0;
-        layer.update(Date.UTC(2026,0,1),1);
-        expect(layer.visibleCars).toBe(1);
-        expect(pools).toBe(expectedPools);
-        const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
-        expect(mesh.geometry.attributes.tripOpacity.getX(0)).toBe(1);
-        return mesh;
-      };
-      sharp=true;
-      const before=frame(-8);
-      expect(frame(8)).toBe(before);
-      const inStrip=line.pts[0][1]>-6500 ? 25 : -25;
-      expect(frame(inStrip).instanceMatrix.array[13]).toBeGreaterThan(-75);
-      sharp=false;
-      expect(frame(inStrip).instanceMatrix.array[13]).toBeCloseTo(-99.97,3);
-      const crossing=frame(-1,0);
-      expect(crossing.instanceMatrix.array[9]).toBeCloseTo(0);
-      car.threshold=1;
+it('carries all ten lanes across the line, two of five each way on GA 400 for about the reported share', () => {
+  expect(paths.map(p => p.name)).toEqual(['I-85', 'I-85', 'I-85', 'GA 400', 'GA 400', 'I-85', 'I-85', 'I-85', 'GA 400', 'GA 400']);
+  for (const out of [true, false]) {
+    const flow = { 'I-85': 0, 'GA 400': 0 };
+    for (const c of fleet.courses) {
+      const road = (out ? c.roads.at(-1)! : c.roads[0]).name as keyof typeof flow | null;
+      if ((c.fadeEndM === 0) === out && road) flow[road] += c.dailyFlow;
     }
-  } finally {layer.dispose();}
-});
-
-it('runs more traffic in the morning rush than overnight',()=>{
-  const weekday=Array(24).fill(.00915);
-  weekday[7]=.05774;
-  const street=freewayPlan({...source,target:()=>({x:2770,z:-7310})},()=>true);
-  const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly:{weekday,weekend:weekday},
-    street,roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
-  function count(hour:number) {
-    let n=0;
-    for(let i=0;i<60;i++){
-      layer.update(Date.UTC(2026,11,29,hour+5,0,i),0);
-      n+=layer.visibleCars;
-    }
-    return n;
+    expect(flow['GA 400'] / (flow['I-85'] + flow['GA 400'])).toBeGreaterThan(.38);
+    expect(flow['GA 400'] / (flow['I-85'] + flow['GA 400'])).toBeLessThan(.44);
+    // Both carriageways together carry what is reported for I-85 here.
+    expect((flow['I-85'] + flow['GA 400']) * 2 / 204000).toBeCloseTo(1, 1);
   }
-  try {expect(count(7)).toBeGreaterThan(count(2));} finally {layer.dispose();}
+  for (const c of fleet.courses) {
+    for (let i = 1; i < c.line.pts.length; i++) expect(Math.hypot(c.line.pts[i][0] - c.line.pts[i-1][0], c.line.pts[i][1] - c.line.pts[i-1][1])).toBeGreaterThan(0);
+    expect(c.roads).toHaveLength(c.line.pts.length - 1);
+    // No kink where the two surveys of the same lane meet.
+    const [viaduct] = fleet.on([]).spans.get(c)!, at = c.fadeEndM === 0 ? viaduct.from : fleet.on([]).spans.get(c)![1].to;
+    const a = c.line.at(at - 6), b = c.line.at(at + 6);
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(11.99);
+  }
 });
 
-it('enables the freeway shader on shared and dedicated mainlines only',()=>{
-  vi.stubGlobal('__CITY_STRIP__',true);
+// The cars repeat after one period, so a whole one in small steps holds for good. The day in large steps adds every hour's demand.
+const round = Math.ceil((fleet.courses[0].line.length + fleet.courses[0].offstageM!) / 18);
+it.each([['one whole round of the cars, second by second', 12 * 3600, round, 1], ['every hour of a day', 0, 86400, 97]] as const)(
+    'loses, doubles and swaps no car at the line in %s', (_, start, seconds, step) => {
+  // Demand falls to a sixth at night, and only that decides whether a car is out.
+  const profile = Array.from({ length: 24 }, (_, h) => h > 5 && h < 22 ? .05 : .008), l = layer(everything, true, -55, { weekday: profile, weekend: profile });
+  let passed = 0, was = new Map<Slot, number>();
+  const looks = new Map<Slot, string>();
   try {
-    const weekday=Array(24).fill(.05774);
-    const ground=groundPlan('high',source);
-    const shared=shareMainlines(ground,plan);
-    for (const [street,fleet,expected] of [
-      [shared.midtown,'midtown',true], [plan,'connector',true], [ground,'midtown',false],
-    ] as const) {
-      const layer=new RoadTraffic({quality:'high',fleet,street,hourly:{weekday,weekend:weekday},
-        roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
-      try {
-        const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.geometry.hasAttribute('tripOpacity'))!;
-        const material=mesh.material as import('three').Material;
-        const shader={...ShaderLib.lambert,uniforms:{} as Record<string,{value:unknown}>};
-        material.onBeforeCompile(shader as never,null as never);
-        expect(shader.uniforms.uFreeway.value).toBe(expected);
-      } finally {layer.dispose();}
-    }
-  } finally {vi.unstubAllGlobals();}
-});
-
-it('keeps ink on the only visible arterial during its 12 m trip-end fade in a shared batch',()=>{
-  const line=new Line([[1850,-6700],[2350,-6700]]);
-  const road={name:'Test',cls:'primary',pts:line.pts,bridge:false,tunnel:false};
-  const arterial={line,roads:[road],speedMps:10,truckShare:0,dailyFlow:18000,fadeEndM:12};
-  const street=shareMainlines({...source,courses:[arterial],seed:61924,ratio:.08},plan).midtown;
-  const weekday=Array(24).fill(.05774);
-  const layer=new RoadTraffic({quality:'high',fleet:'midtown',street,hourly:{weekday,weekend:weekday},
-    roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
-  try {
-    const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
-    for (const s of stock) s.threshold=1;
-    const car=stock.find(s=>s.lane===arterial)!;
-    car.threshold=0;
-    car.phase=line.length-8;
-    layer.update(Date.UTC(2026,0,1),0);
-    expect(layer.visibleCars).toBe(1);
-    const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
-    expect(mesh.instanceMatrix.array[12]).toBeCloseTo(2342);
-    const opacity=mesh.geometry.getAttribute('tripOpacity').getX(0);
-    expect(opacity).toBeGreaterThan(-1);
-    expect(opacity).toBeLessThan(0);
-  } finally {layer.dispose();}
-});
-
-it('fits the joint High handover with all body batches and both distances',()=>{
-  const weekday=Array(24).fill(.05774);
-  const opts={quality:'high' as const,hourly:{weekday,weekend:weekday},roadHeight:()=>0,
-    city:{bounds:streetBounds} as TerrainCity};
-  const focus={x:2000,z:-6500};
-  const inputs={...source,target:()=>focus};
-  const freeway=freewayPlan(inputs,()=>true);
-  const ground=groundPlan('high',inputs);
-  const shared=shareMainlines(ground,freeway);
-  const layers=[
-    new RoadTraffic({...opts,street:shared.connector,fleet:'connector'},[],0,1,'mainlines'),
-    new RoadTraffic({...opts,street:shared.midtown,fleet:'midtown'},[],0,1,'arterials'),
-  ];
-  const budget=streetCost('high',false);
-  try {
-    expect(budget.draws).toBe(10);
-    expect(layers.reduce((n,l)=>n+l.group.children.length,0)).toBe(10);
-    expect(layers[0].group.children).toHaveLength(0);
-    const stock=(layer:RoadTraffic)=>(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots
-      .map(s=>[s.lane.line.pts[0],s.phase,s.kind,s.batch,s.color.getHex(),s.distant]);
-    const arterial=new RoadTraffic({...opts,street:ground,fleet:'midtown'},[],0,1,'ground');
-    const freewayOnly=new RoadTraffic({...opts,street:freeway,fleet:'connector'},[],0,1,'freeway');
-    try {
-      expect(stock(layers[1])).toEqual([...stock(arterial),...stock(freewayOnly)]);
-    } finally {arterial.dispose();freewayOnly.dispose();}
-    for(const [x,z] of [[2000,-6500],[2000,-6900],[2800,-7350],[2611,-10468]]) {
-      focus.x=x;focus.z=z;
-      const eye=new Vector3(x,10,z);
-      for(let j=0;j<60;j++) {
-        let triangles=0;
-        for(const layer of layers){
-          layer.update(Date.UTC(2026,11,29,12,j),0,undefined,eye,100000);
-          for(const m of layer.group.children as InstancedMesh[]) {
-            triangles+=m.count*(m.geometry.index??m.geometry.attributes.position).count/3;
-          }
-        }
-        expect(triangles).toBeLessThanOrEqual(budget.triangles);
+    for (let second = start; second < start + seconds; second += step) {
+      const clock = midnight + second * 1000, { seen } = drawn(l, clock, true), now = new Map<Slot, number>();
+      const places = new Set<string>();
+      for (const slot of fleet.slots) {
+        const p = past(slot, clock), car = seen.get(slot);
+        if (!p.inside || Math.abs(p.along) > 150) continue;
+        if (!car && slot.threshold > .15 && step > 1) continue;       // it may be at home at this hour
+        expect(car, `car missing ${p.along.toFixed(1)} m past the line at ${second} s`).toBeDefined();
+        now.set(slot, p.along);
+        places.add(car!.x + ',' + car!.z);
+        expect(car!.alpha).toBe(1);
+        const look = car!.colour + car!.body, before = was.get(slot);
+        expect(looks.get(slot) ?? look).toBe(look);
+        looks.set(slot, look);
+        if (step === 1 && before !== undefined) expect(p.along - before).toBeCloseTo(p.out ? 18 : -18, 1);
+        if (step === 1 && before !== undefined && (before < 0) !== (p.along < 0)) passed++;
       }
+      expect(places.size).toBe(now.size);
+      was = now;
     }
-  } finally {for(const layer of layers) layer.dispose();}
+    if (step === 1) expect(passed).toBe(fleet.slots.length);
+  } finally { l.dispose(); }
+}, 60_000);
+
+it('puts the same cars in the same places after any jump of the clock', () => {
+  const l = layer(everything), pose = (clock: number) => [...drawn(l, clock).seen].map(([slot, c]) => [fleet.slots.indexOf(slot), c.x, c.z, c.colour, c.body]);
+  try {
+    const noon = midnight + 12 * 3600e3, first = pose(noon);
+    expect(first.length).toBeGreaterThan(40);
+    for (const jump of [3600e3, -5 * 86400e3, 90 * 86400e3, 50]) {
+      l.update(noon + jump, 0);
+      expect(pose(noon)).toEqual(first);
+    }
+  } finally { l.dispose(); }
 });
 
-it.each([false,true])('hands off only the passenger share on a drawn East S1 deck (shared %s)',shared=>{
-  let ready=true;
-  let mounted=true;
-  const focus={x:600,z:-5800};
-  const street=freewayPlan({...source,target:()=>focus},(_,z)=>z<streetBounds.maxZ || mounted);
-  const lane=street.courses[0], {line}=lane;
-  const i=line.pts.findIndex(([x])=>x>1910);
-  const [x,z]=line.pts[i];
-  expect(z).toBeGreaterThan(-6500);
-  const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
-  const host={...lane,dailyFlow:200000,truckShare:.5,semiShare:.5,fadeStartM:0};
-  const plans=shareMainlines(groundPlan('high',{...source,target:()=>focus}),street,()=>ready);
-  const opts={quality:'high' as const,hourly,roadHeight:()=>0,city:{bounds:{...streetBounds,maxZ:-5700}} as TerrainCity};
-  const layer=new RoadTraffic({...opts,fleet:'connector',street:shared?plans.connector:street},[host],48,1,'East S1');
-  const other=shared ? new RoadTraffic({...opts,fleet:'midtown',street:plans.midtown},[],0,1,'shared') : undefined;
-  const layers=other?[layer,other]:[layer];
-  const stock=layers.flatMap(l=>(l as unknown as {slots:ReturnType<typeof slotsFor>}).slots);
-  const hostCar=stock.find(s=>s.lane===host && s.kind==='sedan')!;
-  const replacement=stock.find(s=>s.lane===lane)!;
-  function opacity(car:typeof hostCar, at=line.cum[i]) {
-    for(const s of stock) s.threshold=1;
-    car.threshold=0;
-    car.phase=at;
-    for (const l of layers) l.update(Date.UTC(2026,0,1),1);
-    const mesh=layers.flatMap(l=>l.group.children as InstancedMesh[]).find(m=>m.count && !m.name.startsWith('Signal'));
-    if (mesh && car===replacement) expect(mesh.instanceMatrix.array[13]).toBeGreaterThan(-75);
-    return mesh?.geometry.attributes.tripOpacity.getX(0) ?? 0;
+it('changes no through car as boards load, and never lets the layer outgrow its cap', () => {
+  const clock = midnight + 8.2 * 3600e3, full = layer(everything), all = drawn(full, clock);
+  full.dispose();
+  for (const boards of [['downtown'], ['downtown', 'midtown-south', 'midtown-central'], everything.filter(b => b !== 'east-s1'), everything.filter(b => b !== 'r16'), everything] as (keyof typeof bounds)[][]) {
+    const l = layer(boards);
+    try {
+      const { seen } = drawn(l, clock);
+      for (const [slot, car] of seen) {
+        const same = all.seen.get(slot)!;
+        expect([car.x, car.z, car.colour, car.body]).toEqual([same.x, same.z, same.colour, same.body]);
+      }
+      let most = 0;
+      for (let t = 0; t < 1200; t += 20) { l.update(clock + t * 1000, 0); most = Math.max(most, l.visibleCars); }
+      expect(most).toBeLessThanOrEqual(CONNECTOR_TRAFFIC_CAP.high);
+    } finally { l.dispose(); }
   }
+});
+
+/** Not under the Capitol or another cap, where no car is drawn. */
+const open = ({ lane }: Slot, s: number) => [-14, 0, 14].every(d => !lane.roads[Math.min(lane.roads.length - 1, Math.floor(lane.line.vertexAt(s + d)))].tunnel);
+it('keeps every through car apart from the others for good, in the rush as well', () => {
+  const weekday = Array(24).fill(.05), l = layer(everything, true, -55, { weekday, weekend: weekday });
+  const stock = inner(l);
   try {
-    expect(opacity(hostCar)).toBe(1);
-    expect(opacity(replacement)).toBe(0);
-    focus.x=x-1160;focus.z=z;
-    expect(opacity(hostCar)).toBeCloseTo(.5);
-    expect(opacity(replacement)).toBeCloseTo(.5);
-    focus.x=1850;focus.z=-6380;
-    // The Connector keeps its own 18 m trip-end fade. Both fleets
-    // must still draw through the old x=1820 passenger cutoff.
-    host.fadeStartM=18;
-    const truck=stock.find(s=>s.lane===host && s.kind==='box')!;
-    for (const car of [truck,hostCar]) {
-      const early=opacity(car,10);
-      expect(early).toBeGreaterThan(0);
-      expect(early).toBeLessThan(.5);
+    // Only these cars, all of them, for a whole period at three hours.
+    for (const lane of stock.lanes) if (!fleet.courses.includes(lane.course as never)) lane.slots.length = 0;
+    for (const hour of [3, 8, 17]) for (let s = 0; s < 1200; s += 3) {
+      const clock = midnight + hour * 3600e3 + s * 1000;
+      l.update(clock, 0);
+      let due = 0;
+      for (const slot of fleet.slots) { const { s: at } = past(slot, clock); if (at > 12 && at < slot.lane.line.length - 40 && open(slot, at)) due++; }
+      expect(l.visibleCars, `hour ${hour} + ${s} s`).toBeGreaterThanOrEqual(due);
     }
-    for (const at of [17,25]) {
-      expect(opacity(hostCar,at)).toBeGreaterThan(.5);
-      expect(opacity(replacement,at)).toBeGreaterThan(0);
-      expect(opacity(replacement,at)).toBeLessThan(.3);
-    }
-    if (shared) {
-      ready=false;
-      expect(opacity(hostCar)).toBe(1);
-      ready=true;
-    }
-    expect(opacity(hostCar)).toBe(0);
-    expect(opacity(replacement)).toBe(1);
-    for(const kind of ['box','semi']) expect(opacity(stock.find(s=>s.lane===host && s.kind===kind)!)).toBe(1);
-    mounted=false;
-    expect(opacity(replacement)).toBe(0);
-    focus.x=600;focus.z=-5800;
-    expect(opacity(hostCar)).toBe(0);
-    for(const kind of ['box','semi']) expect(opacity(stock.find(s=>s.lane===host && s.kind===kind)!)).toBe(0);
-    expect(street.through!.hostOpacity(1799,z)).toBe(1);
-    focus.x=1850;focus.z=-6380;
-    mounted=true;
-    expect(opacity(replacement)).toBe(1);
-  } finally {layer.dispose();other?.dispose();}
+  } finally { l.dispose(); }
+}, 60_000);
+
+it('joins downtown’s deck, the viaduct and the strip without a step in height', () => {
+  for (const c of fleet.courses) {
+    const list = fleet.on([]).spans.get(c)!, from = Math.min(...list.map(s => s.from)), to = Math.max(...list.map(s => s.to));
+    for (let s = from; s + 2 <= to; s += 2) expect(Math.abs(c.height(s + 2) - c.height(s))).toBeLessThan(.13);
+    // The west deck's own lines stand at -54.95 to -55.11 at x 1800 (i85-west.ts).
+    const edge = c.fadeEndM === 0 ? from : to;
+    expect(c.height(edge)).toBeGreaterThan(-55.15);
+    expect(c.height(edge)).toBeLessThan(-54.9);
+  }
+});
+
+it('dissolves only where the next stretch is not drawn', () => {
+  const c = fleet.courses.find(c => c.fadeEndM === 0)!;
+  const spans = (boards: (keyof typeof bounds)[]) => fleet.on(boards.map(b => bounds[b])).spans.get(c)!;
+  const viaduct = spans(['r16']).find(s => s.drawn)!;
+  expect(edgeFade(spans(['r16']), viaduct.from - 1, 2.4)).toBe(1);
+  on.viaduct = false;
+  expect(edgeFade(spans(['r16']), viaduct.from - 11.4, 2.4)).toBeCloseTo(.5);
+  expect(edgeFade(spans(['r16']), viaduct.from + 10, 2.4)).toBe(0);
+  on.viaduct = true;
+  on.strip = false;
+  expect(edgeFade(spans(['r16']), viaduct.to - 11.4, 2.4)).toBeCloseTo(.5);
+  on.strip = true;
+  // With Brookwood's last row gone the car comes up on the viaduct instead.
+  expect(edgeFade(spans(['downtown']), viaduct.from + 11.4, 2.4)).toBeCloseTo(.5);
+  expect(edgeFade(spans(['downtown']), viaduct.from + 40, 2.4)).toBe(1);
+  // And it drives off the map at the far edge, where the board clips it.
+  expect(edgeFade(spans(['r16']), c.line.length - 3, 2.4)).toBe(1);
+  const end = c.line.pts.at(-1)!;
+  expect(end[0] > streetBounds.maxX + 8 || end[1] < streetBounds.minZ - 8).toBe(true);
+});
+
+it('deals downtown exactly as before without the switch', () => {
+  const hash = createHash('sha256');
+  for (const boards of [['downtown'], everything.filter(b => b !== 'east-s1'), everything] as (keyof typeof bounds)[][]) {
+    const l = layer(boards, false);
+    for (const s of inner(l).slots) hash.update([s.kind, s.phase.toFixed(4), s.threshold.toFixed(6), s.color.getHexString(), s.batch, s.look?.paint,
+      s.variant?.kind, s.lane.line.pts[0].map(v => v.toFixed(2)), s.lane.line.length.toFixed(2)].join() + ';');
+    l.dispose();
+  }
+  // Taken on main 321d3b964, before the through cars. Only a wanted change to downtown's own deal may change it.
+  expect(hash.digest('hex')).toBe('070fbb31add5e4fe1b95ffc65e85b2d28db907178d51fcc74df5840abfcba3c3');
+});
+
+it('splits a line at the boards it crosses', () => {
+  const line = new Line([[0, 0], [100, 0], [100, 50]]), box = (minX: number, maxX: number) => ({ minX, maxX, minZ: -10, maxZ: 20 });
+  expect(inside(line, 0, line.length, [box(0, 40), box(40, 60), box(90, 110)])).toEqual([{ from: 0, to: 60 }, { from: 90, to: 120 }]);
+  expect(inside(line, 30, 95, [box(0, 40), box(90, 110)])).toEqual([{ from: 30, to: 40 }, { from: 90, to: 95 }]);
 });

@@ -71,18 +71,19 @@ try{
     scene.add(pair.group);pair.update(Date.UTC(2026,0,1),1);
     renderer.compile(scene,camera);
     const {HeadlightPools}=await import('/src/city/headlight-pools.ts');
-    const {freewayPlan}=await import('/src/city/tiles/freeway-traffic.ts');
+    const {slotsFor,dressSlots}=await import('/src/city/road-traffic.ts');
     // Submit an actual pool quad from a single flat freeway trip. The
     // incoming trip beyond each cut can illuminate the board from outside.
     const pools=new HeadlightPools(1);
     pools.setNight(1);
     const count=(x,z,dx,dz)=>{
       const line=new Line([[x-dx*500,z-dz*500],[x+dx*500,z+dz*500]]);
-      const plan=freewayPlan({...street,target:()=>({x,z})},()=>true);
-      plan.courses=[{...course,line}];
-      plan.ratio=1;
-      plan.through.tread=()=>4;
-      const cars=new MidtownArterialTraffic({quality:'high',hourly,street:plan,clippingPlanes},[]);
+      const lane={...course,line,height:()=>4};
+      const slots=slotsFor([lane],1,1,1,'high');
+      const {variantCounts:variants}=dressSlots(slots,{fleet:'connector',quality:'high'},new Set());
+      const through={fleet:{courses:[lane],slots,variants,bounds:{minX:-1000,minZ:-11320,maxX:3520,maxZ:1500}},cars:1,
+        spans:new Map([[lane,[{from:0,to:line.length,drawn:()=>true,open:true}]]])};
+      const cars=new RoadTraffic({...opts,through},[],0,1,'through');
       cars.lights=pools;
       pools.setEye(new T.Vector3(x,20,z));
       pools.begin();

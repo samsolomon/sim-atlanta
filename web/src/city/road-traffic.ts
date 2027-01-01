@@ -18,6 +18,7 @@ import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
 
 import { streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
+import type { Span, Through, ThroughCourse } from './tiles/freeway-traffic';
 
 declare const __CITY_STRIP__: boolean;
 const allowStreet = __CITY_STRIP__ || import.meta.env.MODE === 'test';
@@ -78,7 +79,8 @@ interface LaneState {
   bounds: THREE.Box3;
   /** Strip pages are sampled only after the distance and view culls. */
   pages?: Map<number, LaneState>;
-  through?: StreetPlan['through'];
+  /** A lane that carries on past downtown: where it is drawn, in driving order. */
+  spans?: readonly Span[];
   first?: number;
   touched?: boolean;
   /** Road height every HEIGHT_STEP metres (NaN until first sampled), and the source road index there. */
@@ -164,6 +166,8 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
   street?: StreetPlan;
+  /** Cars dealt once for the lanes that carry on into the strip, and where this layer draws them. */
+  through?: Through;
   /** Which shaped bodies fill the layer's car, van and box truck slots. */
   fleet: FleetName;
   /** City arterial and freeway layers use electric SUVs. Only arterial courses can draw taxis. */
@@ -239,7 +243,7 @@ export interface TrafficCourse {
   fadeStartM?: number;
   fadeEndM?: number;
 }
-interface Slot {
+export interface Slot {
   lane: TrafficCourse;
   phase: number;
   threshold: number;
@@ -306,7 +310,7 @@ function hourShare(hourly: TrafficData['hourly'], clockMs: number) {
 /** Metres a trip typically spends on its course, counting the mean signal delay (about 13 s
  * per light for a 42 s red in an 84 s cycle). The cap applies to these visible cars; the
  * worst-case budget in `offstage` only adds idle slots, never fewer cars on the street. */
-function visibleLength(lane: TrafficCourse) {
+export function visibleLength(lane: TrafficCourse) {
   const delay = lane.signals?.length && !lane.closed ? lane.signals.length * 13 : 0;
   return lane.line.length + (lane.offstageM ?? 0) + delay * lane.speedMps;
 }
@@ -390,6 +394,21 @@ function coverMovement(slots: Slot[], courses: TrafficCourse[], matches: (course
   spare.lane = target;
 }
 
+/** Cars dissolve over the last metres before a stretch that is not drawn, and so never at a join between two that are. */
+const EDGE_FADE = 18;
+function spanAt(spans: readonly Span[], s: number) {
+  for (const span of spans) if (s >= span.from && s <= span.to) return span;
+}
+export function edgeFade(spans: readonly Span[], s: number, half: number) {
+  const at = spans.findIndex(span => s >= span.from && s <= span.to);
+  const shown = (span: Span | undefined) => !!span && (!span.drawn || span.drawn());
+  if (!shown(spans[at])) return 0;
+  let a = at, b = at;
+  while (shown(spans[a - 1]) && spans[a].from - spans[a - 1].to < .01) a--;
+  while (shown(spans[b + 1]) && spans[b + 1].from - spans[b].to < .01) b++;
+  return Math.min(1, spans[a].open ? 1 : (s - half - spans[a].from) / EDGE_FADE, spans[b].open ? 1 : (spans[b].to - s - half) / EDGE_FADE);
+}
+
 /** A clock-seekable, illustrative layer. Source volumes describe typical demand.
  * A null road-surface sample or an observed bus has priority over a model car.
  */
@@ -406,9 +425,6 @@ export class RoadTraffic {
   private readonly slots: Slot[];
   declare private streetRevision?: number;
   declare private streetLanes?: Set<TrafficCourse>;
-  drawsMainlines(plan: StreetPlan) {
-    return this.opts.street?.mainline === plan && !!this.streetLanes;
-  }
   /** SUV batches a far hatch, van or other SUV body can join, the main body first; and the batches that may join one. */
   private readonly farSuvs: THREE.InstancedMesh[] = [];
   private readonly farFolds: THREE.InstancedMesh[] = [];
@@ -457,29 +473,30 @@ export class RoadTraffic {
     // Keep the host allocation, movement reservation and paint deal independent
     // of every strip road. A row rebuild must not change either random stream.
     const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
-    if (allowStreet && opts.street && (opts.street.courses.length || opts.street.through) && this.peak > 0) {
-      // A host-only Connector still needs the East S1 handover and clipping.
-      this.streetLanes = new Set();
-      const plans = opts.street.mainline ? [opts.street,opts.street.mainline] : [opts.street];
-      for (const plan of plans) {
-        const { seed, ratio } = plan;
-        // Size trips for every mapped stop, even if its cell arrives later.
-        const extra = plan.courses.map(c => c.signals?.length ? { ...c } : c);
-        if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
-        const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio, plan.reserveMovement);
-        // Deal before combining so neither stream changes paint, phase or
-        // model. The mainline keeps its pickups and the arterials their trucks.
-        if (plan.compactFleet && opts.quality === 'high') {
-          for (const slot of added) {
-            if (slot.kind === 'hatch') slot.kind = 'sedan';
-            if (slot.kind === 'van' || (!plan.through && slot.kind === 'pickup')) slot.kind = 'suv';
-          }
-          dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
-        } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
-        for (const course of extra) this.streetLanes.add(course);
-        this.slots.push(...added);
-        courses = courses.concat(extra);
-      }
+    if (allowStreet && opts.street?.courses.length && this.peak > 0) {
+      const { seed, ratio, compactFleet, reserveMovement } = opts.street;
+      // Size trips for every mapped stop, even if its cell arrives later.
+      const extra = opts.street.courses.map(c => c.signals?.length ? { ...c } : c);
+      if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
+      const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio, reserveMovement);
+      // Deal before combining so neither stream changes paint, phase or model.
+      if (compactFleet && opts.quality === 'high') {
+        for (const slot of added) {
+          if (slot.kind === 'hatch') slot.kind = 'sedan';
+          if (slot.kind === 'van' || slot.kind === 'pickup') slot.kind = 'suv';
+        }
+        dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
+      } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
+      this.streetLanes = new Set(extra);
+      this.slots.push(...added);
+      courses = courses.concat(extra);
+    }
+    if (allowStreet && opts.through && this.peak > 0) {
+      // First in line, so no other car takes their place on the road.
+      const { courses: on, slots, variants } = opts.through.fleet;
+      courses = [...on, ...courses];
+      this.slots.unshift(...slots);
+      for (const [kind, n] of variants) variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + n);
     }
     this.lanes = this.buildLanes(courses);
     if (allowStreet && this.streetLanes && opts.street) {
@@ -489,8 +506,8 @@ export class RoadTraffic {
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
-      const through = allowStreet && this.streetLanes ? (opts.street?.mainline ?? opts.street)?.through : undefined;
-      fadeByTrip(this.material, allowStreet && this.streetLanes ? through?.bounds.maxZ ?? streetBounds.maxZ : undefined, !!through);
+      const through = allowStreet ? opts.through : undefined;
+      fadeByTrip(this.material, through?.fleet.bounds.maxZ ?? (allowStreet && this.streetLanes ? streetBounds.maxZ : undefined), !!through);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
@@ -819,9 +836,8 @@ export class RoadTraffic {
         timed: !course.closed && (!!course.signals?.length || !!queue),
         period: course.line.length + offstage(course),
         active: [], brakes: [], trips: slots.map(() => ({ start: 0, length: 0 })),
-        ...(lazy ? {pages:new Map<number,LaneState>(),
-          through:this.opts.street?.through ?? (this.opts.street?.mainline?.courses.includes(course)
-            ? this.opts.street.mainline.through : undefined)} : {}),
+        ...(lazy ? { pages: new Map<number, LaneState>() } : {}),
+        ...(allowStreet && this.opts.through?.spans.has(course) ? { spans: this.opts.through.spans.get(course) } : {}),
         heights: new Float64Array(n).fill(NaN), runs: new Int32Array(n), corner: corners(course.line, n),
         vertexHeights: new Float64Array(lazy ? 0 : course.line.pts.length).fill(NaN), smooth: new Uint8Array(n),
       }];
@@ -871,9 +887,9 @@ export class RoadTraffic {
 
   /** Road height at `s` on a lane, from its cached profile; null where no road is drawn. */
   private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
-    if (allowStreet && lane.through) {
-      const tread = lane.through.tread(lane.course,s,x,z);
-      if (tread !== undefined) return tread;
+    if (allowStreet && lane.spans) {
+      const drawn = spanAt(lane.spans, s)?.drawn;
+      if (drawn) return drawn() ? (lane.course as ThroughCourse).height(s) : null;
     }
     const step = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
     if (allowStreet && lane.pages) lane = this.streetPage(lane,step);
@@ -1049,8 +1065,8 @@ export class RoadTraffic {
     for (const lane of this.lanes) {
       const { course, slots, active, trips } = lane;
       const street = allowStreet && focus && this.streetLanes?.has(course);
-      const through = allowStreet ? (street ? lane.through : this.opts.street?.through) : undefined;
-      const box = allowStreet && street ? through?.bounds ?? this.opts.street!.bounds ?? streetBounds : this.opts.city.bounds;
+      const spans = allowStreet ? lane.spans : undefined;
+      const box = allowStreet && street ? this.opts.street!.bounds ?? streetBounds : spans ? this.opts.through!.fleet.bounds : this.opts.city.bounds;
       const inView = !view || view.intersectsBox(lane.bounds);
       if (!inView && !lane.queue) continue;
       this.lanesStepped++;
@@ -1077,16 +1093,12 @@ export class RoadTraffic {
         const s = timed ?? rushDistance(free, course, rushHour);
         const length = slot.length ?? KIND_LENGTH[slot.kind], half = length / 2;
         if (!course.closed && (s < half || s > line.length - half)) continue;
-        let alpha = 1;
-        if (view || eye || (allowStreet && (street || through))) {
+        let alpha = spans ? edgeFade(spans, s, half) : 1;
+        if (alpha <= 0) continue;
+        if (view || eye || (allowStreet && street)) {
           const c = pointAt(course, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
           if (allowStreet && street && focus) {
             alpha = streetFade(this.opts.quality,Math.hypot(c.x-focus.x,c.z-focus.z),isTruck(slot.kind));
-            if (!alpha) continue;
-          }
-          // The through deal has no trucks to take over from the host.
-          if (allowStreet && !street && through) {
-            alpha = through.hostOpacity(c.x,c.z,isTruck(slot.kind));
             if (!alpha) continue;
           }
           // Road heights are tens of metres, the reach kilometres: measured to y = 0.
@@ -1101,12 +1113,8 @@ export class RoadTraffic {
         if (timing) this.heightMs += performance.now() - h0;
         if (!seated) continue;
         const { x, y, z } = centre;
-        // A sharp viaduct can end against lower coarse paint. Keep the car on
-        // its centre surface while the axles straddle that discontinuity.
-        if (allowStreet && street && through &&
-            (Math.abs(front.y-y) > half*.15 || Math.abs(rear.y-y) > half*.15)) {
-          front.y = rear.y = y;
-        }
+        // Past downtown's own roads, on the viaduct or in the strip.
+        const past = !!spans && !!spanAt(spans, s)?.drawn;
         if (allowStreet && !street && this.opts.street?.hostFade) {
           const road = course.roads[Math.min(course.roads.length-1,Math.floor(line.vertexAt(s)))];
           alpha = this.opts.street.hostFade(road,x,z,half);
@@ -1150,7 +1158,7 @@ export class RoadTraffic {
         const dy = front.y - rear.y, slope = Math.hypot(horizontal, dy);
         const cy = uz, sy = ux, cx = horizontal / slope, sx = -dy / slope;
         const m = mesh.instanceMatrix.array as Float32Array, o = index * 16;
-        const owner = !street && this.opts.fitWheelPlane && !perfOverrides.wheelPlaneOff && course.roads[Math.min(course.roads.length - 1, Math.floor(line.vertexAt(s)))];
+        const owner = !street && !past && this.opts.fitWheelPlane && !perfOverrides.wheelPlaneOff && course.roads[Math.min(course.roads.length - 1, Math.floor(line.vertexAt(s)))];
         const p0 = timing ? performance.now() : 0;
         const plane = owner && this.opts.fitWheelPlane?.(owner, x, z) ? wheelPlane(this.contactAxles.get(slot.batch!)!,
           (at, px, pz) => this.exactHeight(lane, at, px, pz), s, x, z, ux, uz) : undefined;
@@ -1174,8 +1182,7 @@ export class RoadTraffic {
           const toEnd = course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1;
           alpha = Math.min(alpha, fromStart, toEnd);
           // The sign exempts southern strip extensions from host clipping.
-          // In shared batches it also keeps arterial fades out of the freeway dither.
-          const arterial = allowStreet && street && !through && (this.opts.street?.mainline || z >= streetBounds.maxZ);
+          const arterial = allowStreet && street && z >= streetBounds.maxZ;
           const a = arterial ? -alpha : alpha;
           const arr = opacity.array as Float32Array;
           if (arr[index] !== Math.fround(a)) { arr[index] = a; opacity.needsUpdate = true; }
@@ -1196,18 +1203,18 @@ export class RoadTraffic {
           if (at <= line.length) {
             const p = pointAt(course, at, this.lightPoint);
             const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ &&
-              (street || !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0));
+              (street || past || !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0));
             // Freeway axles may run beyond the cut to let the body shader
             // clip the last car. The shared pool quad has no such shader.
             // Keep its full width inside both cuts, including at the bumper.
-            if (allowStreet && street && through) {
+            if (past) {
               const margin = reach.width / 2;
               if (x > streetBounds.maxX || z < streetBounds.minZ ||
                   Math.max(front.x - ux * .5, p.x) + margin > streetBounds.maxX ||
                   Math.min(front.z - uz * .5, p.z) - margin < streetBounds.minZ) continue;
             }
             const ey = inside ? this.heightAt(lane, at, p.x, p.z) : null;
-            if (ey !== null && !(allowStreet && street && through && Math.abs(ey-front.y) > reach.length*.15)) {
+            if (ey !== null) {
               // Start half a metre under the bumper, so the light meets the car rather than floating ahead.
               const grade = (front.y - rear.y) / horizontal; // along the car's own pitch, no extra height sample
               lights.add(front.x - ux * 0.5, front.y - grade * 0.5, front.z - uz * 0.5, p.x, ey, p.z, reach.width, reach.power * Math.max(0, alpha));
