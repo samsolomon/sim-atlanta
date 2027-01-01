@@ -493,11 +493,10 @@ export class RoadTraffic {
     }
     if (allowStreet && opts.through && this.peak > 0) {
       // First in line, so no other car takes their place on the road.
-      const { courses: on, slots, variants } = opts.through.fleet;
+      const { courses: on, slots } = opts.through.fleet;
       // Dealt and dressed as ever above, less the cars whose place on these roads they take.
       this.slots = [...slots, ...opts.through.keep(this.slots, courses)];
       courses = [...on, ...courses.filter(course => !opts.through!.fleet.owns(course))];
-      for (const [kind, n] of variants) variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + n);
     }
     this.lanes = this.buildLanes(courses);
     if (allowStreet && this.streetLanes && opts.street) {

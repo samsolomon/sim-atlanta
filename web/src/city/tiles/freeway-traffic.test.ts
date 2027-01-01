@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import type { InstancedMesh } from 'three';
+import { Frustum, Matrix4, PerspectiveCamera, Vector3, type InstancedMesh } from 'three';
 import { runSync } from '../../core/slice';
 import { bounds } from '../../square-board/sections';
 import type { TerrainCity } from '../../terrain/transport-data';
@@ -30,8 +30,8 @@ type Car = { x: number; y: number; z: number; alpha: number; unclipped: boolean;
 type Seen = Map<Slot, Car>;
 const inner = (l: RoadTraffic) => l as unknown as { slots: Slot[]; lanes: { course: unknown; slots: Slot[] }[]; visible: unknown[] };
 /** Each drawn car by the slot it belongs to: placed alone, its pose is unique. */
-function drawn(l: RoadTraffic, clock: number, nearLine = false) {
-  l.update(clock, 0);
+function drawn(l: RoadTraffic, clock: number, nearLine = false, seenBy?: [Frustum, Vector3, number]) {
+  l.update(clock, 0, seenBy?.[0], seenBy?.[1], seenBy?.[2]);
   const out: Seen = new Map(), cars: Car[] = [];
   for (const mesh of l.group.children as InstancedMesh[]) for (let i = 0; i < mesh.count; i++) {
     const m = mesh.instanceMatrix.array, c = mesh.instanceColor!.array;
@@ -114,6 +114,33 @@ it.each([['one whole round of the cars, second by second', 12 * 3600, round, 1],
     }
     if (step === 1) expect(passed).toBe(fleet.slots.length);
   } finally { l.dispose(); }
+}, 60_000);
+
+it('draws each car near the line with one body as City looks at it, whatever else is loaded or out', () => {
+  // City's own camera: High picks some bodies by the draws the whole layer has to spare in view.
+  const camera = new PerspectiveCamera(35, 1.6, 1, 5000), target = new Vector3(1800, -55, -6385);
+  const layers = [everything, everything.filter(id => id !== 'r16')].map(boards => layer(boards)), looks = new Map<Slot, string>();
+  let compared = 0;
+  try {
+    for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+      camera.position.set(target.x + dx * 345, target.y + 241, target.z + dz * 345);
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      const view = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (let second = 0; second < round; second += 5) for (const [i, l] of layers.entries()) {
+        on.board = i === 0;
+        for (const [slot, car] of drawn(l, midnight + 12 * 3600e3 + second * 1000, true, [view, camera.position, 900 / (2 * Math.tan(17.5 * Math.PI / 180))]).seen) {
+          // Under 12 pixels long, every SUV may share one SUV body.
+          if (Math.hypot(car.x - camera.position.x, car.y - camera.position.y, car.z - camera.position.z) > 480) continue;
+          const look = car.colour + car.body;
+          expect(looks.get(slot) ?? look).toBe(look);
+          looks.set(slot, look);
+          compared++;
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(1000);
+  } finally { on.board = true; for (const l of layers) l.dispose(); }
 }, 60_000);
 
 it('puts the same cars in the same places after any jump of the clock', () => {
@@ -261,8 +288,8 @@ function road(x: number, z: number, r16: boolean) {
 }
 const sets = { all: everything, 'all but R16': everything.filter(b => b !== 'r16'), 'downtown only': ['downtown'], 'downtown and Midtown': ['downtown', 'midtown-south', 'midtown-central'] } as Record<string, (keyof typeof bounds)[]>;
 it.each(Object.keys(sets))('keeps downtown’s count on every road, by day and by night, with %s loaded', name => {
-  // Atlanta's own weekday shape, in round numbers: the morning peak, and a tenth to a fifth of it at 03:00.
-  const weekday = Array.from({ length: 24 }, (_, h) => h === 7 ? .07 : h === 3 ? .015 : .05), profile = { weekday, weekend: weekday }, r16 = sets[name].includes('r16');
+  // A peak that lasts past the hour measured, and a sixth of it in the small hours.
+  const weekday = Array.from({ length: 24 }, (_, h) => h < 5 ? .011 : .066), profile = { weekday, weekend: weekday }, r16 = sets[name].includes('r16');
   on.board = r16;
   const layers = [layer(sets[name], false, -55, profile), layer(sets[name], true, -55, profile)];
   try {

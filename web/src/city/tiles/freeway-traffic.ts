@@ -2,7 +2,8 @@ import type { Build } from '../../core/slice';
 import { Line, type P2 } from '../../vignette/geom';
 import { connectorCourses, CONNECTOR_TRAFFIC_CAP, CONNECTOR_TRAFFIC_SEED } from '../connector-traffic';
 import { connectorTrafficRouteSteps, type TrafficLane } from '../connector-traffic-routes';
-import { dressSlots, offstage, rushDistance, slotsFor, visibleLength, type Slot, type TrafficCourse } from '../road-traffic';
+import { offstage, rushDistance, slotsFor, visibleLength, type Slot, type TrafficCourse } from '../road-traffic';
+import { dealLooks, FIRST_PAINT, fleetFor } from '../traffic-bodies';
 import type { VRoad } from '../../vignette/world';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { streetBounds } from './street';
@@ -18,7 +19,7 @@ const DOWNTOWN: Bounds = { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 };
 const R16: Bounds = { minX: -1000, maxX: WEST, minZ: SEAM, maxZ: -5700 };
 /** The part of that far form with I-85's own deck, where its cars still drive. They dissolve at its landing. */
 const DECK: Bounds = { ...R16, minX: 1520 };
-const SEED = 97199;
+const SEED = 97210;
 
 /**
  * A stretch of a lane, in metres along it. Without `drawn` it is downtown's road; `open` is the end that runs on past the map's edge.
@@ -38,7 +39,6 @@ export interface Through { fleet: ThroughFleet; spans: ReadonlyMap<TrafficCourse
 export interface ThroughFleet {
   courses: ThroughCourse[];
   slots: Slot[];
-  variants: ReturnType<typeof dressSlots>['variantCounts'];
   bounds: Bounds;
   /** Whether an ordinary downtown lane is one of these, so that no car is dealt twice. */
   owns(lane: Pick<TrafficLane, 'line'>): boolean;
@@ -92,12 +92,12 @@ const CELL = 1000, CELLS = 256;
 const HOURS = [1, .8, .62, .48, .37, .29, .24, .2, .16, .12, .08];
 /**
  * The layer's own cars beside the through cars. Every car on a lane that carries on goes, and then whichever
- * leaves each square kilometre closest to the cars it had, by day and by night. Where that leaves a square short,
+ * leaves each square kilometre closest to the cars it had in sight, by day and by night. Where that leaves a square short,
  * a car that went comes back on another lane there. Roads no through car uses keep exactly theirs. Never more than
  * `room` stay, so that all together never pass the two caps.
  */
 function balance(dealt: readonly Slot[], lanes: readonly TrafficCourse[], through: readonly Slot[],
-    ours: (lane: TrafficCourse) => { x: Float64Array; z: Float64Array; in(x: number, z: number): boolean } | undefined, owns: ThroughFleet['owns'], room: number) {
+    ours: (lane: TrafficCourse) => { x: Float64Array; z: Float64Array; in(i: number): boolean } | undefined, owns: ThroughFleet['owns'], room: number) {
   interface Share { at: number[]; part: number[]; gain: number[] }
   const shares = new Map<TrafficCourse, Share>(), cells = new Float64Array(CELLS);
   const share = (lane: TrafficCourse) => {
@@ -106,8 +106,8 @@ function balance(dealt: readonly Slot[], lanes: readonly TrafficCourse[], throug
       const { pts, cum, length } = lane.line, period = length + offstage(lane), places = ours(lane);
       cells.fill(0);
       const put = (x: number, z: number, metres: number) => { if (x <= WEST || z >= -6340) cells[(Math.floor(x / CELL) + 8) * 16 + Math.floor(z / CELL) + 12] += metres / period; };
-      if (places) places.x.forEach((x, i) => { if (places.in(x, places.z[i])) put(x, places.z[i], 20); });
-      else for (let i = 1; i < pts.length; i++) put((pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2, cum[i] - cum[i - 1]);
+      if (places) places.x.forEach((x, i) => { if (places.in(i)) put(x, places.z[i], 20); });
+      else for (let i = 1; i < pts.length; i++) if (!lane.roads[i - 1].tunnel) put((pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2, cum[i] - cum[i - 1]);
       const at = [...cells.keys()].filter(k => cells[k] > 0);
       shares.set(lane, got = { at, part: at.map(k => cells[k]), gain: HOURS.map(() => 0) });
     }
@@ -195,14 +195,15 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
   const courses = routes.flat();
   yield 'through lanes';
   const feeding = new Set<TrafficCourse>(groups.flatMap(g => g.feeds));
-  // As many as the layer deals these lanes on the whole board, so that downtown keeps its count.
+  // Four in five of what the layer deals these lanes on the whole board. The rest of their places downtown go to
+  // other cars (balance), which leaves room for the cars past the line under the two caps.
   const total = lanes.reduce((sum, c) => sum + c.dailyFlow * visibleLength(c), 0);
   // One period for all: two of these cars stay the same distance apart for good, so none can run into another.
   const period = Math.ceil((Math.max(...courses.map(c => c.line.length)) + 40) / 20) * 20;
-  const slots: Slot[] = [], variants: ThroughFleet['variants'] = new Map();
+  const slots: Slot[] = [];
   for (const c of courses) c.offstageM = period - c.line.length;
   const gates = routes.map((list): TrafficCourse => {
-    const flow = list.reduce((sum, c) => sum + c.dailyFlow, 0), cars = CONNECTOR_TRAFFIC_CAP.high * flow / total;
+    const flow = list.reduce((sum, c) => sum + c.dailyFlow, 0), cars = .8 * CONNECTOR_TRAFFIC_CAP.high * flow / total;
     return { ...list[0], dailyFlow: cars * 3600 * list[0].speedMps };
   });
   // Dealt lane by lane where they cross x 1800, then each car gets one of the roads its lane leads to downtown.
@@ -213,8 +214,9 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
     const at = (i * .6180339887 + .5) % 1 * (quiet.length - 1), k = Math.floor(at);
     slot.threshold = quiet[k] + (at - k) * (quiet[k + 1] - quiet[k]);
   });
-  const dressed = dressSlots(slots, { electric: 'freeway', fleet: 'connector', quality: 'high' }, new Set());
-  for (const [kind, n] of dressed.variantCounts) variants.set(kind, n);
+  // One plain body each, for good. The electric and work bodies show only while the whole layer has a draw to spare,
+  // so a board that loads could change such a car in plain sight.
+  dealLooks(slots, fleetFor('connector', 'high'), FIRST_PAINT.connector);
   // Evenly again, rather than by chance, so that every road downtown gets its share.
   const nth = gates.map(() => 0);
   for (const slot of slots) {
@@ -271,7 +273,7 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
   yield 'through samples';
   let latest: { key: string; through: Through } | undefined;
   const fleet: ThroughFleet = {
-    courses, slots, variants,
+    courses, slots,
     // A car length beyond the two outer clipping planes, and the whole board to the south.
     bounds: { minX: host.minX, minZ: streetBounds.minZ - 20, maxX: streetBounds.maxX + 20, maxZ: host.maxZ },
     owns: ({ line: { pts } }) => [pts[0], pts[pts.length - 1]].some(([x, z]) => ends.some(e => Math.hypot(e[0] - x, e[1] - z) < .2)),
@@ -311,7 +313,7 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
       };
       const keep = (dealt: readonly Slot[], lanes: readonly TrafficCourse[]) => balance(dealt, lanes, slots, lane => {
         const at = samples.get(lane as ThroughCourse);
-        return at && { x: at.x, z: at.z, in: (x, z) => within(ours, x, z) };
+        return at && { x: at.x, z: at.z, in: i => !!at.open[i] && within(ours, at.x[i], at.z[i]) };
       }, fleet.owns,
         CONNECTOR_TRAFFIC_CAP.high + PAST_LINE_CAP - most());
       latest = { key, through: { fleet, spans, keep } };
