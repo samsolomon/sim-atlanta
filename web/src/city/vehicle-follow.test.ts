@@ -106,6 +106,17 @@ describe('vehicle follow', () => {
     expect(f.phase).toBe('outside');
   });
 
+  it('keeps following the same timetable bus when a layover changes its position tier', () => {
+    const f = new VehicleFollow();
+    const bus = {id:'marta:bus:trip:1',tier:'scheduled' as const,x:40,z:50,cars:[{x:40,z:50}],hidden:null};
+    f.start({kind:'bus',id:bus.id,tier:bus.tier});
+    f.frame(bus,bounds,0,false);
+    f.frame({...bus,tier:'inferred'},bounds,16,false);
+    expect(f.active).toBe(true);
+    expect(f.vehicle?.tier).toBe('inferred');
+    expect(f.lineage).toEqual([bus.id]);
+  });
+
   it('follows a bus, which has no path, and keeps its own tier', () => {
     const f = new VehicleFollow(); f.start({kind:'bus',id:'marta:bus:1501',tier:'live'});
     const bus = {id:'marta:bus:1501',tier:'live' as const,x:40,z:50,cars:[{x:40,z:50}],hidden:null};

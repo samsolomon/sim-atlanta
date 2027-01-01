@@ -17,7 +17,7 @@ import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYa
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
-import type { Stop, LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
+import type { BusState, Stop, LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
 import type { BusTimetable, BusTimetablePack } from './sched/buses';
 import type { Turnback, TurnbackReader } from './sched/turnback';
@@ -302,7 +302,8 @@ function selectedAt(): { lon: number; lat: number } | null {
   if (t && Number.isFinite(t.lon) && Number.isFinite(t.lat)) return { lon: t.lon, lat: t.lat };
   if (selectedTrain && pendingFollow?.id === selectedTrain && pendingFollow.turnback) return pendingFollow.turnback.at;
   const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus)?.report;
-  const b = !t && selectedBus ? drawn ?? (clock.isRealTime() ? buses.current().find((x) => x.id === selectedBus) : undefined) : null;
+  const carriedBus = pendingFollow?.id === selectedBus ? pendingFollow.bus : undefined;
+  const b = !t && selectedBus ? drawn ?? carriedBus ?? (clock.isRealTime() ? buses.current().find((x) => x.id === selectedBus) : undefined) : null;
   return b ? b.position.value : null;
 }
 function selectedInCityArea() {
@@ -317,6 +318,7 @@ let pendingFollow: {
   id: string;
   since?: number;
   turnback?: TurnbackCarry;
+  bus?: BusState;
 } | null = null;
 
 function selectedCarriedDeparture() {
@@ -423,7 +425,8 @@ function renderTrainCard() {
 
 function renderBusCard() {
   const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus);
-  const bus = drawn?.report ?? (clock.isRealTime() ? buses.current().find(b => b.id === selectedBus) : undefined);
+  const carriedBus = pendingFollow?.id === selectedBus ? pendingFollow.bus : undefined;
+  const bus = drawn?.report ?? carriedBus ?? (clock.isRealTime() ? buses.current().find(b => b.id === selectedBus) : undefined);
   if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40', clock.isRealTime() && buses.timetableFallback()), !!follow);
   else if (follow?.ended && follow.ended.id === selectedBus) showCard('<h2>Bus no longer shown</h2><p class="sub">Tap another vehicle.</p>', true);
   else if (selectedBus && selectedBus === params.get('bus')) {
@@ -800,7 +803,8 @@ async function openCity() {
   // A selected train or bus carries into City, which follows it once it can (Follow in 3D);
   // anything else closes.
   const carried = selection();
-  if (follow && carries(carried, 'city', clock.isRealTime()) && (carried?.kind === 'train' || carried?.kind === 'bus') && selectedInCityArea()) {
+  const rebuildingBus = !!(keepPose && pendingFollow?.bus);
+  if (!rebuildingBus && follow && carries(carried, 'city', clock.isRealTime()) && (carried?.kind === 'train' || carried?.kind === 'bus') && selectedInCityArea()) {
     follow.stop();
     // The vehicle chosen on the Map supersedes even a link target that has yet to arrive.
     cancelDeferredFollowLink();
@@ -810,7 +814,7 @@ async function openCity() {
       pendingFollow = { kind: carried.kind, id: carried.id, turnback };
     }
     updateFollowPanel();
-  } else if (!keepPose || !(stationCardOpen() || shownKey === ARMOUR_FACILITY_CARD || (__CITY_STRIP__ && selectedYard))) hideCard();
+  } else if (!rebuildingBus && (!keepPose || !(stationCardOpen() || shownKey === ARMOUR_FACILITY_CARD || (__CITY_STRIP__ && selectedYard)))) hideCard();
   const carriedAt = pendingFollow ? selectedAt() : null;
   const load = ++cityLoad;
   cityAbort?.abort();
@@ -1065,7 +1069,16 @@ async function applyGraphics() {
       // The incoming renderer has to supply its own pose before Follow can restart.
       source.update();
     }
-  } else { selectedBus = followed.id; selectedTrain = selectedFreight = null; }
+  } else {
+    selectedBus = followed.id;
+    selectedTrain = selectedFreight = null;
+    const bus = diorama.buses.positions.find(p => p.id === followed.id)?.report ?? pendingFollow?.bus;
+    if (bus?.timetable) {
+      pendingFollow = { kind: 'bus', id: followed.id, bus };
+      follow?.stop();
+      updateFollowPanel();
+    }
+  }
   cityLoad++;
   cityAbort?.abort();
   diorama.dispose();
@@ -1358,7 +1371,8 @@ const shellOptions: ShellOptions = {
     trains: live.count,
     cityFreight: diorama?.hasFreight ?? false,
     cityTraffic: diorama?.hasTraffic ?? false,
-    busTimetable: clock.isRealTime() && !view3d.hidden && !!busTimetable && buses.timetableFallback(),
+    busTimetable: clock.isRealTime() && !view3d.hidden && busTimetable && buses.timetableFallback()
+      ? busTimetable.isProjected(clock.now()) ? 'inferred' : 'scheduled' : undefined,
     buses: buses.unavailable ? null : buses.current().length,
     projected: schedule.projectionsAt(clock.now())[0] ?? null,
   }),

@@ -27,7 +27,7 @@ return to live.
 The camera-test build of `f094388fa` replayed R89 release data from
 `ccc7e3472`, road pin `c6285d53`, the refreshed scene bakes and the new
 2,390,550-byte bus pack (457,808 bytes gzip). The data build, 32 Rust tests,
-46 focused web tests, type check and three scene bakes passed.
+82 focused web tests, type check and three scene bakes passed.
 
 [Low daylight](../log/bus-timetable-1152/low-day.webp) and
 [High daylight](../log/bus-timetable-1152/high-day.webp) show the
@@ -45,16 +45,16 @@ detached, so its costs are a separate sample.
 | Tier and fleet | R16 | Bus instances | Rendered triangles | Rendered draws | Ledger triangles | Ledger draws | Programs |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Low timetable | Mounted | 1 | 656,094 | 50 | 1,445,293 | 202 | 83 |
-| Low live | Detached | 1 | 238,362 | 36 | 856,817 | 120 | 82 |
+| Low live | Detached | 1 | 238,670 | 37 | 856,817 | 120 | 82 |
 | High timetable | Mounted | 1 | 2,814,904 | 91 | 2,188,025 | 212 | 98 |
-| High live | Detached | 1 | 1,304,451 | 80 | 1,326,659 | 158 | 97 |
+| High live | Detached | 1 | 1,301,929 | 80 | 1,326,659 | 158 | 97 |
 
 The browser sampled all five published berths: A, C, D, E and F. At
 Five Points, Route 23 made the GTFS turns onto successive streets. At a
 nearby unsupported stretch, the replay exposed a 180° change when the
 parallel street could be matched perpendicular to the GTFS tangent.
 Timetable fixes now require a street within 60° of that tangent. The
-existing live guard and stationary bay placement keep their behavior.
+existing live guard and stationary bay placement keep their behavior. The follow-up check omitted the sideways snap and sampled all five berths again.
 
 Head CI, the base and head performance comparison, and coordinator
 approval are pending. Simultaneous live and
@@ -84,3 +84,10 @@ bus material is unchanged. Block-derived waits now mark position Inferred,
 and a published call wins over an inferred wait at the same bay. An outage
 requires a current run of failed polls. A suspended tab cannot turn a single
 failure into a three-minute outage.
+
+The R89 re-review found that Follow ended when the same bus entered an
+inferred layover or when City rebuilt on a graphics-tier change. Follow
+now retains the trip ID on a scheduled-to-inferred transition. On a
+graphics rebuild it keeps the last timetable report until the new City
+scene supplies a drawable pose. The corner distinguishes the expired
+bus timetable from published service while live trains are available.

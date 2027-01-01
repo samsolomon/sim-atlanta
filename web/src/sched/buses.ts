@@ -27,6 +27,10 @@ export class BusTimetable {
     this.schedule = new Schedule(pack.routes, { ...pack.timetable, timetables }, []);
   }
 
+  isProjected(date: Date) {
+    return this.schedule.projectionsAt(date).length > 0;
+  }
+
   at(date: Date, priority?: string | null): BusState[] {
     const buses: BusState[] = [];
     const occupiedBays = new Set<string>();
