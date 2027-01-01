@@ -37,8 +37,10 @@ const [loop, link, street] = lindberghBusRoads;
 // The riding line still uses the surveyed points above.
 const eastLoop = [loop.pts[8], loop.pts[9], loop.pts[12], loop.pts[13]];
 const loopGrades = [-58.12, -57.65, -57.52, -57.53];
-const connector = [link.pts[0], link.pts[3]];
-const connectorGrades = [-57.55, -58.53];
+// Only the first bend needs raised paving. Meet its painted road across
+// both edges; a chord to the next straight crosses the verge.
+const connector = [link.pts[0], link.pts[1]];
+const connectorGrades: Grade[] = [-57.55, [-58.09, -58.03]];
 // Follow both mapped bends. The approach edges follow the local crossfall
 // so the terrain meets the full end of the strip instead of slicing into it.
 const morosgo: BusRun['pts'] = [street.pts[6], street.pts[7], street.pts[8], street.pts[10], [2092, -7756.03]];
@@ -60,7 +62,7 @@ function roadTread(points: BusRun['pts'], grades: Grade[], widths: number[]): Tr
 
 const treads = [
   ...roadTread(eastLoop, loopGrades, [2.6, 3.5, 3.5, 3.5]),
-  ...roadTread(connector, connectorGrades, [3.5, 2.6]),
+  ...roadTread(connector, connectorGrades, [3.5, 1.85]),
   ...roadTread(morosgo, morosgoGrades, [3.2, 3.8, 5, 5, 3.2]),
 ];
 

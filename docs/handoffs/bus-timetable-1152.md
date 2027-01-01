@@ -223,3 +223,19 @@ quad brings joined Low headroom to 486 triangles in either R16 order,
 matching the requirement. The R90 pack and ceilings are intact.
 See the [daytime crossing](../log/bus-timetable-1152/follow-revised.mp4)
 and the [night approach](../log/bus-timetable-1152/night.webp).
+
+## East approach replay and connector edge
+
+Morosgo runs beside the tower. The modeled Route 23 replay snaps the
+fixture at `2087, -7756` to the eastbound lane of the mapped Morosgo
+centreline, using the usual right-of-travel lane offset. The drawn pose
+is `2086.85, -7755.20` at a street height of `−57.51 m`. The tower
+stood between the previous camera and the front of the bus. The
+[replacement low-angle view](../log/bus-timetable-1152/morosgo-east.webp)
+uses bearing 145° and the same bus fix, with the whole bus visible
+beside the tower. Street alignment also matches the existing-conditions
+plan. [MARTA Lindbergh Center Phase II TOD Master Plan, Figure 5-1](https://itsmarta.com/uploadedFiles/More/Transit_Oriented_Development/P38602%20Lindbergh%20Center%20Station%20-%20Phase%20II%20TOD%20Master%20Plan.pdf#page=49)
+
+At Bay E the raised connector now ends at the first mapped bend. Its
+narrower end grades into the painted road at the local crossfall.
+[Updated High Bay E still](../log/bus-timetable-1152/live-e-high.webp)
