@@ -48,8 +48,8 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
       setHoliday(now); setGardenLightsDate(now); applySceneSeason(sceneryDay(now.doy));
     };
     (window as unknown as Record<string, unknown>).__cityDev = {`);
-    replace('  const early = await Promise.race([placeholderLoad.then',`  if(tilesEnabled)await Promise.all([placeholderLoad,southPlaceholder,eastPlaceholder]);
-  const early = await Promise.race([placeholderLoad.then`);
+    replace('  const early = ',`  if(tilesEnabled)await Promise.all([placeholderLoad,southPlaceholder,eastPlaceholder]);
+  const early = `);
     return "import {LayerSelection,leave,record} from '../../scripts/tiles/selection'; import {foliage} from '../../scripts/tiles/crowns.mjs';";
   }
   if(id.endsWith('/city/square-mosaic.ts')){
@@ -70,7 +70,7 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     return "import {independent,section,validateBuilt,retryAfterRelease} from '../../scripts/tiles/selection';";
   }
   if(id.endsWith('/square-board/sections.ts')){
-    replace('if (!square && !standsFree(direction) && !mounted.has',`if (!square && !(independent(direction)||(tilesEnabled&&direction==='brookwood-station')) && !standsFree(direction) && !mounted.has`);
+    replace('!standsFree(direction) && !mounted.has',`!(independent(direction)||(tilesEnabled&&direction==='brookwood-station')) && !standsFree(direction) && !mounted.has`);
     replace('if (dependant) throw Error(', 'if (dependant && !independent(dependant)) throw Error(');
     replace('const host = mounted.get(other) as TrafficArea | undefined;', 'const host = neighbor(id,other,mounted.get(other)) as TrafficArea | undefined;');
     replace('const joined = (isWhiteRow(id)', 'const joined = ownerFloors(id,(isWhiteRow(id)');

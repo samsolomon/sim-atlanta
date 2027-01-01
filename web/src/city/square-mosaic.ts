@@ -147,7 +147,9 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
   let lastEast = west;
   for (let i = 1; i < levels.length; i++) {
     const mid = (levels[i - 1] + levels[i]) / 2;
-    const east = Math.max(...rects.filter(b => mid >= b.minZ - lip && mid <= b.maxZ + lip).map(b => b.maxX)) + lip;
+    // Bridge a gap under a standalone Midtown row only as far as its own lip.
+    const span = rects.filter(b => mid >= b.minZ - lip && mid <= b.maxZ + lip);
+    const east = span.length ? Math.max(...span.map(b => b.maxX)) + lip : lastEast;
     if (east !== lastEast) shape.lineTo(east, -levels[i - 1]);
     shape.lineTo(east, -levels[i]);
     lastEast = east;
@@ -235,6 +237,15 @@ export class SquareMosaic {
   }
   /** Only delay background work. The camera, Retry and Follow stay live. */
   priority?: ReadonlySet<Board>;
+  // With placeholder coverage, a requested row can be an island until its
+  // neighbours arrive. R16 still needs the published Station rail alignment.
+  declare direct?: Board;
+  declare awaitingCover?: boolean;
+  directChain(row: Board): Board[] | undefined {
+    if (!midtownRows.some(id => id === row)) { this.direct = undefined; return; }
+    this.direct = row;
+    return row === 'r16' ? ['brookwood-station', row] : [row];
+  }
   /** A deferred or refused dependency will not send a failure notice. */
   onPriorityReleased?: () => void;
   finishPriority() {
@@ -474,6 +485,33 @@ export class SquareMosaic {
       }
     }
     if (this.east && !askedEast) { this.eastGate?.(null, target); this.deferredEast.clear(); this.eastWanted = false; }
+    if (__CITY_STRIP__ && this.direct && !this.seeking && (!this.priority || this.priority.has(this.direct))) {
+      // Fill one gap at a time. Re-rank from the latest camera on each mount.
+      // Keep failed requests in the list so their Retry notices survive.
+      const focus = this.direct;
+      const active = this.priority?.has(focus);
+      const point = active ? bounds[focus] : undefined;
+      const z = point ? (point.minZ + point.maxZ) / 2 : target.z;
+      const gaps: Board[] = ['north-band', ...midtownRows.slice(0,-1)];
+      const missing = gaps.filter(id => !this.patches.has(id));
+      if (!missing.length && !active) this.direct = undefined;
+      const next = missing.filter(id => !this.failed.has(id === 'north-band' ? 'north' : id as Section))
+        .sort((a,b) => distance(a) - distance(b))[0];
+      function distance(id: Board) {
+        const r = bounds[id];
+        return Math.max(0, r.minZ-z, z-r.maxZ);
+      }
+      for (let i=requested.length-1; i>=0; i--) {
+        const id = requested[i];
+        if ((id === 'north' || gaps.includes(id as Board)) && !this.failed.has(id)) requested.splice(i,1);
+      }
+      for (const id of this.failed) {
+        if ((id === 'north' || gaps.includes(id as Board)) && !requested.includes(id)) requested.push(id);
+      }
+      if (next) requested.push(next === 'north-band' ? 'north' : next as Section);
+      if (stationReady && (active && focus === 'r16' || showNorth || inside(bounds.r16,target.x,target.z)) &&
+          !requested.includes('r16')) requested.push('r16');
+    }
     if (this.priority && !this.seeking) {
       for (let i = requested.length - 1; i >= 0; i--) {
         const d = requested[i];
@@ -489,6 +527,11 @@ export class SquareMosaic {
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
+      if (__CITY_STRIP__ && direction === 'r16' && this.direct === direction &&
+          this.priority?.has(direction) && this.bridge?.stagingCover) {
+        this.awaitingCover = true;
+        continue;
+      }
       // lookAt runs before the observer sees the new camera. Its explicit
       // request wins even when the last displayed pose was in Buckhead.
       if (__CITY_STRIP__ && this.bridge && direction === 'r16' &&
@@ -532,6 +575,7 @@ export class SquareMosaic {
             await Promise.all([this.beforeMount?.(built), west]);
             if (__CITY_STRIP__) this.bridge?.driver?.validate(built,dropped);
           } : built => this.beforeMount?.(built),
+          ...(__CITY_STRIP__ && this.direct ? { standalone: true, backfill: !this.priority && !this.seeking } : {}),
           southRows: this.south, eastRows: this.east, turn,
         });
       };

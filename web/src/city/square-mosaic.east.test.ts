@@ -495,3 +495,84 @@ it.each(['east-s7','east-s9'] as const)('admits background rows while %s is miss
   },new Selection('low'));
   expect(driver.canReserve('r16')).toBe(true);
 });
+
+it('publishes Station then R16 before backfilling from the camera outward', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    mosaic.remember(1300,-6000);
+    mosaic.priority = new Set(mosaic.directChain('r16'));
+    mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{
+      if (mosaic.areas.has('r16')) mosaic.finishPriority();
+    },()=>{});
+    await mosaic.idle();
+    expect(asked.slice(0,2)).toEqual(['brookwood-station','r16']);
+    expect(asked.filter(id=>id!=='south')).toEqual(['brookwood-station','r16','brookwood-south','midtown-upper','midtown-central','midtown-south','north']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('moves the new camera row ahead of backfill without publishing the old target', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  let release!: () => void;
+  const hold = new Promise<void>(r=>{release=r;});
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    const targets:number[] = [];
+    mosaic.beforeMount = async built => { if (built.has('brookwood-station')) await hold; };
+    const go = (id:Board) => {
+      const z=(bounds[id].minZ+bounds[id].maxZ)/2;
+      mosaic.remember(200,z);
+      mosaic.priority = new Set(mosaic.directChain(id));
+      mosaic.approach(200,z,'low',new AbortController().signal,(_,p)=>{if(p)targets.push(p.z);},()=>{});
+      return z;
+    };
+    go('brookwood-station');
+    await vi.waitFor(()=>expect(asked).toEqual(['brookwood-station']));
+    const z=go('midtown-central');
+    release();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station','midtown-central']);
+    expect(targets).toEqual([z]);
+  } finally { release(); vi.unstubAllGlobals(); }
+});
+
+it('waits out the temporary strip opening peak before requesting direct R16', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    const bridge = {stagingCover:true};
+    mosaic.bridge = bridge as NonNullable<SquareMosaic['bridge']>;
+    asked.length = 0;
+    mosaic.remember(1300,-6000);
+    mosaic.requestFullBoard(false);
+    mosaic.priority = new Set(mosaic.directChain('r16'));
+    mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},()=>{});
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station']);
+    expect(mosaic.awaitingCover).toBe(true);
+    bridge.stagingCover = false;
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station','r16']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('restores the full dependency chain when leaving a direct row for S7', async () => {
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  expect(mosaic.directChain('midtown-south')).toEqual(['midtown-south']);
+  expect(mosaic.directChain('east-s7')).toBeUndefined();
+  expect(mosaic.direct).toBeUndefined();
+  mosaic.areas.set('midtown-south', { bounds: bounds['midtown-south'] } as Area);
+  mosaic.priority = new Set(cameraChain(2450,-1800));
+  const gate = vi.fn(() => true);
+  mosaic.eastGate = gate;
+  mosaic.remember(2450,-1800);
+  mosaic.approach(2450,-1800,'low',new AbortController().signal,()=>{},()=>{});
+  expect(gate.mock.calls.flat()).not.toContain('east-s7');
+  await mosaic.idle();
+  expect(gate.mock.calls.flat()).toContain('east-s7');
+});

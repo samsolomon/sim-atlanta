@@ -547,6 +547,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? import('./placeholder').then(m => __CITY_STRIP__ && bridge ? m.loadPlaceholder(DATA,options.signal,{path:m.eastPlaceholderFile,bridge}) : m.loadPlaceholder(DATA, options.signal, m.eastPlaceholderFile)).catch(() => null)
     : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
+  let directCover = false;
+  if (__CITY_STRIP__ && bridge) void placeholderLoad.then(p => { directCover = !!p; });
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
   // loaded area's generic buildings and houses as its white masses beyond the far switch, and never
   // builds the coloured far boxes. It turns on once the placeholder file has arrived with its
@@ -1787,7 +1789,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const strip = __CITY_STRIP__ && openingStrip?.contains(x,z) && !bridge?.ready;
     const row = mosaic.unmountedAt(x,z);
     if (!strip && !row) { finishPriority(); return; }
-    const chain = strip ? [] : square.cameraChain(x,z);
+    const direct = __CITY_STRIP__ && directCover && row && !strip ? mosaic.directChain(row) : undefined;
+    const chain = strip ? [] : direct ?? square.cameraChain(x,z);
     if (!strip && !chain.length) return;
     if (mosaic.priority && chain.length === mosaic.priority.size && chain.every(id => mosaic.priority!.has(id))) return;
     mosaic.priority = new Set(chain);
@@ -1950,7 +1953,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     const stationArea = mosaic?.areas.get('brookwood-station');
     if (stationArea) brookwood.mountLandings(stationArea.terrainAt, stationArea.terrainTriangles);
-    brookwood.setNorthEdge(area.bounds.minZ);
+    brookwood.setNorthEdge((__CITY_STRIP__ && stationArea ? stationArea : area).bounds.minZ);
     for (const id of ['osm:way:265350477', 'osm:way:38978515']) {
       const object = area.group.getObjectByName(id);
       if (object?.parent) {
@@ -3776,6 +3779,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         }
       }
       openingStrip?.approach(controls.target.z);
+      if (mosaic?.awaitingCover && !bridge?.stagingCover) {
+        mosaic.awaitingCover = false;
+        mosaic.rerun();
+      }
       stripCamera?.frame(ts, controls.target, camera);
       if (mosaic?.priority?.size === 0 && bridge?.ready && !bridge.waitingForDetail) finishPriority();
     }
@@ -4174,7 +4181,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
   if (__CITY_STRIP__ && openingStrip) void (whiteModel?.revealed ?? Promise.resolve())
     .then(()=>requestAnimationFrame(()=>openingStrip.reveal()));
-  const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
+  const early = __CITY_STRIP__ && mosaic?.direct ? {p:await placeholderLoad} : await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
   if (early) attachPlaceholder(early.p, false);
   else void placeholderLoad.then(p => attachPlaceholder(p, true));
   await breathe();

@@ -96,6 +96,8 @@ export class Bridge implements StripHost {
     return total;
   }
   get ready() { return this.rows.length > 0; }
+  // A direct Station opening can beat the base and paint jobs to the ledger.
+  get stagingCover() { return this.driver?.stagingCover || this.painting.size > 0; }
   // After the camera's first selection, wait for the close tiles only if
   // requested. A failed selection must not starve the rest of the board.
   get waitingForDetail() { return !!this.desired && !!this.controller && !this.runtime.detail && !this.missed; }
