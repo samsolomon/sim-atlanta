@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { expect, it } from 'vitest';
-import { Frustum, Matrix4, PerspectiveCamera, Vector3, type InstancedMesh } from 'three';
+import { expect, it, vi } from 'vitest';
+import { Frustum, Matrix4, PerspectiveCamera, Vector3, type InstancedMesh, type Material } from 'three';
 import { runSync } from '../../core/slice';
 import { bounds } from '../../square-board/sections';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { ConnectorTraffic, CONNECTOR_TRAFFIC_CAP } from '../connector-traffic';
+import { connectorTrafficRouteSteps } from '../connector-traffic-routes';
 import { edgeFade, type RoadTraffic, type Slot } from '../road-traffic';
 import { inside, PAST_LINE_CAP, throughFleet, type Drawn } from './freeway-traffic';
 import { westDeckHeight } from '../i85-west';
@@ -288,8 +289,8 @@ function road(x: number, z: number, r16: boolean) {
 }
 const sets = { all: everything, 'all but R16': everything.filter(b => b !== 'r16'), 'downtown only': ['downtown'], 'downtown and Midtown': ['downtown', 'midtown-south', 'midtown-central'] } as Record<string, (keyof typeof bounds)[]>;
 it.each(Object.keys(sets))('keeps downtown’s count on every road, by day and by night, with %s loaded', name => {
-  // A peak that lasts past the hour measured, and a sixth of it in the small hours.
-  const weekday = Array.from({ length: 24 }, (_, h) => h < 5 ? .011 : .066), profile = { weekday, weekend: weekday }, r16 = sets[name].includes('r16');
+  // Atlanta's own weekday, as the release has it.
+  const weekday = [.0185, .0121, .0092, .0100, .0165, .0351, .0554, .0577, .0532, .0532, .0552, .0554, .0552, .0549, .0534, .0494, .0468, .0456, .0500, .0527, .0489, .0434, .0384, .0297], profile = { weekday, weekend: weekday }, r16 = sets[name].includes('r16');
   on.board = r16;
   const layers = [layer(sets[name], false, -55, profile), layer(sets[name], true, -55, profile)];
   try {
@@ -356,6 +357,49 @@ it.each([['split', 2604, -6888], ['merge', 2702, -7170]] as const)('keeps every 
   if (process.env.CARS) console.log('GAP', name, least.toFixed(2), 'm at', when.toFixed(1), 's, pairs', pairs);
   expect(pairs).toBeGreaterThan(1000);
   expect(least).toBeGreaterThan(.5);
+});
+
+it('knows its own lanes where a board edge cuts them short, and leaves downtown’s its own', () => {
+  const lanes = (ids: readonly (keyof typeof bounds)[]) => runSync(connectorTrafficRouteSteps({ bounds: bounds[ids[0]] } as TerrainCity, ids.slice(1).map(id => ({ bounds: bounds[id] }) as TerrainCity)));
+  const own = (ids: readonly (keyof typeof bounds)[]) => lanes(ids).filter(lane => fleet.owns(lane));
+  expect(own(everything)).toHaveLength(fleet.courses.length);
+  // Without R16 each lane is two: ten short ones past x 1800, and all the rest from R16's south edge down.
+  const cut = own(everything.filter(id => id !== 'r16')), ends = cut.map(({ line: { pts } }) => [pts[0], pts[pts.length - 1]]);
+  expect(ends.filter(e => e.some(p => Math.abs(p[1] + 6500) < .1))).toHaveLength(10);
+  expect(ends.filter(e => e.some(p => Math.abs(p[1] + 5700) < .1))).toHaveLength(fleet.courses.length);
+  // Downtown alone, the layer deals the Connector many more cars than these, so its lanes stay its own.
+  const connector = lanes(['downtown']).filter(({ roads, line }) => roads.every(r => r.name === 'Downtown Connector') && line.length > 600);
+  expect(connector.length).toBeGreaterThan(10);
+  for (const lane of connector) expect(fleet.owns(lane)).toBe(false);
+});
+
+it('deals no ordinary car onto a lane of its own, whatever is loaded', () => {
+  for (const ids of [everything, everything.filter(id => id !== 'r16'), ['downtown'] as const]) {
+    on.board = (ids as readonly string[]).includes('r16');
+    const l = layer(ids);
+    try {
+      for (const slot of inner(l).slots) if (!fleet.slots.includes(slot)) expect(fleet.owns(slot.lane as never)).toBe(false);
+    } finally { on.board = true; l.dispose(); }
+  }
+});
+
+it('lets only cars on the strip skip the layer’s clip planes, not those on I-20 further east', () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  const l = layer(everything);
+  try {
+    const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '' };
+    (l.group.children[0] as InstancedMesh<never, Material>).material.onBeforeCompile(shader as never, null as never);
+    // The shader's own three lines, run here.
+    const lines = shader.vertexShader.match(/vHostCar = step[^]*?vHostCar = -1\.0;/)![0].replace(/instanceMatrix\[3\]\./g, '');
+    const host = new Function('x', 'z', 'tripOpacity', 'uStreetEdge', `const step = (e, v) => v < e ? 0 : 1; let vHostCar; ${lines} return vHostCar;`);
+    const at = (x: number, z: number, opacity = 1) => host(x, z, opacity, shader.uniforms.uStreetEdge.value);
+    expect(at(2200, 1000)).toBe(1);                       // I-20, on a board that comes and goes
+    expect(at(3400, 1064)).toBe(1);
+    expect(at(1700, -6350)).toBe(1);
+    expect(at(1900, -6420)).toBe(0);                      // past the line, on the strip
+    expect(at(2600, -6890)).toBe(0);
+    expect(at(1700, -6350, -1)).toBe(-1);                 // on R16's far deck
+  } finally { l.dispose(); vi.unstubAllGlobals(); }
 });
 
 it('splits a line at the boards it crosses', () => {

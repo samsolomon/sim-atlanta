@@ -507,7 +507,7 @@ export class RoadTraffic {
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
       const through = allowStreet ? opts.through : undefined;
-      fadeByTrip(this.material, through?.fleet.bounds.maxZ ?? (allowStreet && this.streetLanes ? streetBounds.maxZ : undefined), !!through);
+      fadeByTrip(this.material, through?.fleet.edgeZ ?? (allowStreet && this.streetLanes ? streetBounds.maxZ : undefined), !!through);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {

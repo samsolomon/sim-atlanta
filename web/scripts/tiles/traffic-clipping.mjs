@@ -81,7 +81,7 @@ try{
       const lane={...course,line};
       const slots=slotsFor([lane],1,1,1,'high');
       dressSlots(slots,{fleet:'connector',quality:'high'},new Set());
-      const through={fleet:{courses:[lane],slots,owns:()=>false,bounds:{minX:-1000,minZ:-11320,maxX:3520,maxZ:1500}},keep:dealt=>[...dealt],
+      const through={fleet:{courses:[lane],slots,owns:()=>false,bounds:{minX:-1000,minZ:-11320,maxX:3520,maxZ:1500},edgeZ:-6340},keep:dealt=>[...dealt],
         spans:new Map([[lane,[{from:0,to:line.length,drawn:()=>true,height:()=>4}]]])};
       const cars=new RoadTraffic({...opts,through},[],0,1,'through');
       cars.lights=pools;

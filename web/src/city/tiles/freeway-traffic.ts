@@ -20,6 +20,8 @@ const R16: Bounds = { minX: -1000, maxX: WEST, minZ: SEAM, maxZ: -5700 };
 /** The part of that far form with I-85's own deck, where its cars still drive. They dissolve at its landing. */
 const DECK: Bounds = { ...R16, minX: 1520 };
 const SEED = 97210;
+/** The crossing lanes pass x 1800 just north of this, and nothing else of downtown's does. */
+const PAST_Z = -6340;
 
 /**
  * A stretch of a lane, in metres along it. Without `drawn` it is downtown's road; `open` is the end that runs on past the map's edge.
@@ -40,7 +42,9 @@ export interface ThroughFleet {
   courses: ThroughCourse[];
   slots: Slot[];
   bounds: Bounds;
-  /** Whether an ordinary downtown lane is one of these, so that no car is dealt twice. */
+  /** North of this and past x 1800, a car is on the strip: the layer's own clip planes don't cut it. */
+  edgeZ: number;
+  /** Whether a layer's own lane is one of these, or what the loaded boards leave of one from R16's south edge up. */
   owns(lane: Pick<TrafficLane, 'line'>): boolean;
   on(boards: readonly Bounds[]): Through;
 }
@@ -76,6 +80,24 @@ export function inside(line: Line, from: number, to: number, boxes: readonly Bou
   return out;
 }
 
+/** Whether a point is on a line, to .2 m. Stretches of it far from the point are skipped whole. */
+function nearLine({ pts }: Line) {
+  const boxes: (Bounds & { first: number; last: number })[] = [];
+  for (let first = 1; first < pts.length; first += 32) {
+    const last = Math.min(pts.length - 1, first + 31), part = pts.slice(first - 1, last + 1), x = part.map(p => p[0]), z = part.map(p => p[1]);
+    boxes.push({ first, last, minX: Math.min(...x) - .2, maxX: Math.max(...x) + .2, minZ: Math.min(...z) - .2, maxZ: Math.max(...z) + .2 });
+  }
+  return ([x, z]: P2) => boxes.some(b => {
+    if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
+    for (let i = b.first; i <= b.last; i++) {
+      const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(ax + t * dx - x, az + t * dz - z) < .2) return true;
+    }
+    return false;
+  });
+}
+
 /** Where a line crosses x or z, in metres along it: the last place, or the first. */
 function crossing(line: Line, axis: 0 | 1, at: number, last: boolean) {
   const n = line.pts.length;
@@ -88,11 +110,13 @@ function crossing(line: Line, axis: 0 | 1, at: number, last: boolean) {
 }
 
 const CELL = 1000, CELLS = 256;
+/** Each road as a whole, in four cells no square kilometre uses, or small errors along it add up: I-85, I-75, I-20 and the Connector. */
+const roadCell = (x: number, z: number) => x > 300 && z < -4400 ? 0 : x < 120 && z < -4250 ? 1 : z > 880 && (x > 420 || x < -180) ? 2 : 3;
 /** Shares of the busiest hour at which the roads are compared, since a car stays home below its own. */
 const HOURS = [1, .8, .62, .48, .37, .29, .24, .2, .16, .12, .08];
 /**
  * The layer's own cars beside the through cars. Every car on a lane that carries on goes, and then whichever
- * leaves each square kilometre closest to the cars it had in sight, by day and by night. Where that leaves a square short,
+ * leaves each road and each square kilometre closest to the cars it had in sight, by day and by night. Where that leaves a square short,
  * a car that went comes back on another lane there. Roads no through car uses keep exactly theirs. Never more than
  * `room` stay, so that all together never pass the two caps.
  */
@@ -105,7 +129,11 @@ function balance(dealt: readonly Slot[], lanes: readonly TrafficCourse[], throug
     if (!got) {
       const { pts, cum, length } = lane.line, period = length + offstage(lane), places = ours(lane);
       cells.fill(0);
-      const put = (x: number, z: number, metres: number) => { if (x <= WEST || z >= -6340) cells[(Math.floor(x / CELL) + 8) * 16 + Math.floor(z / CELL) + 12] += metres / period; };
+      const put = (x: number, z: number, metres: number) => {
+        if (x > WEST && z < PAST_Z) return;
+        cells[(Math.floor(x / CELL) + 8) * 16 + Math.floor(z / CELL) + 12] += metres / period;
+        cells[roadCell(x, z)] += metres / period;
+      };
       if (places) places.x.forEach((x, i) => { if (places.in(i)) put(x, places.z[i], 20); });
       else for (let i = 1; i < pts.length; i++) if (!lane.roads[i - 1].tunnel) put((pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2, cum[i] - cum[i - 1]);
       const at = [...cells.keys()].filter(k => cells[k] > 0);
@@ -171,10 +199,9 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
     if (!feeds.length) throw Error(`No downtown lane meets ${name} at ${seamX}`);
     return { name, out, points, feeds };
   });
-  const ends: P2[] = [], parts = new Map<ThroughCourse, { own: [number, number]; viaduct: Span; strip: Span; meet: number }>();
+  const parts = new Map<ThroughCourse, { own: [number, number]; viaduct: Span; strip: Span; meet: number }>();
   const routes = groups.map(({ name, out, points, feeds }) => feeds.map(lane => {
     const all = lane.line, cut = crossing(all, 0, WEST, out), i = Math.floor(all.vertexAt(cut)), p = all.at(cut), edge: P2 = [p.x, p.z];
-    ends.push(edge, all.pts[out ? all.pts.length - 1 : 0]);
     const past = points.map(([x, z]): P2 => [x, z]);
     const pts = out ? [...all.pts.slice(0, i + 1), edge, ...past] : [...past, edge, ...all.pts.slice(i + 1)];
     const line = new Line(pts);
@@ -258,7 +285,7 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
     yield 'through lane';
   }
   // Every 20 m of each lane: where it is, whether the sky is over it, and how far a car due there has got in the rush.
-  const past = (x: number, z: number) => x > WEST && z < -6340;
+  const past = (x: number, z: number) => x > WEST && z < PAST_Z;
   const within = (boxes: readonly Bounds[], x: number, z: number) => boxes.some(b => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
   const samples = new Map(courses.map(course => {
     const { line, roads } = course, n = Math.floor(line.length / 20) + 1, x = new Float64Array(n), z = new Float64Array(n), open = new Uint8Array(n), rush = new Uint16Array(n);
@@ -271,12 +298,25 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
     return [course, { x, z, open, rush }];
   }));
   yield 'through samples';
+  const mine = [...feeding].map(lane => nearLine(lane.line));
+  const known = new WeakMap<object, boolean>();
+  yield 'through ends';
   let latest: { key: string; through: Through } | undefined;
   const fleet: ThroughFleet = {
     courses, slots,
     // A car length beyond the two outer clipping planes, and the whole board to the south.
     bounds: { minX: host.minX, minZ: streetBounds.minZ - 20, maxX: streetBounds.maxX + 20, maxZ: host.maxZ },
-    owns: ({ line: { pts } }) => [pts[0], pts[pts.length - 1]].some(([x, z]) => ends.some(e => Math.hypot(e[0] - x, e[1] - z) < .2)),
+    edgeZ: PAST_Z,
+    owns(lane) {
+      // A board's edge cuts a lane short, so look at its two ends: one is on these lanes, in R16 or beyond. Further
+      // south a layer deals the same road many more cars than these, and balance keeps the two together at its count.
+      let owned = known.get(lane);
+      if (owned === undefined) {
+        const { pts } = lane.line;
+        known.set(lane, owned = [pts[0], pts[pts.length - 1]].some(p => p[1] < R16.maxZ + .1 && mine.some(near => near(p))));
+      }
+      return owned;
+    },
     on(boards) {
       // City asks a step ahead of the layer that uses it, so the two don't share a frame.
       const key = boards.map(b => [b.minX, b.minZ, b.maxX, b.maxZ].join()).join(' ');
