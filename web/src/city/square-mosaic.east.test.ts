@@ -706,3 +706,18 @@ it('restores the full dependency chain when leaving a direct row for S7', async 
   await mosaic.idle();
   expect(gate.mock.calls.flat()).toContain('east-s7');
 });
+
+it('offers one far poll per mount after a second at rest, even after a drag', () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  mosaic.touched = true;
+  expect(mosaic.takeFarTurn(false, false, 2000)).toBe(false);
+  for (const [follow, drag, ms] of [[true, false, 2000], [false, true, 2000], [false, false, 999]] as const) {
+    mosaic.sectionMounted();
+    expect(mosaic.takeFarTurn(follow, drag, ms)).toBe(false);
+    expect(mosaic.takeFarTurn(false, false, 2000)).toBe(false);
+  }
+  mosaic.sectionMounted();
+  mosaic.sectionMounted();
+  expect(mosaic.takeFarTurn(false, false, 1000)).toBe(true);
+  expect(mosaic.takeFarTurn(false, false, 2000)).toBe(false);
+});
