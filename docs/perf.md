@@ -451,8 +451,10 @@ and reports when the last area mounted (`lastAreaMs`). The same run with `&slice
 the sliced build 181 to 237 ms across three runs. At 300 ms the gate catches the North Line going back into the Station's
 mount; it does not catch the streetcar, Connector traffic or east-rail deferrals being undone, which each stay under it.
 
-While the camera is moving, building takes 2 ms a frame: on `route:r16`, which flies the whole time, R16 builds in
-15.3 to 15.6 s at 6x, inside the 40 s sample (11.3 to 11.9 s with the camera still).
+While the camera is moving, building takes 2 ms a frame: on `route:r16`, which flies out and back in its first 40 s and
+then holds for the rest of the 100 s sample, R16 built in 15.3 to 15.6 s at 6x when this figure was measured (11.3 to
+11.9 s with the camera still). A later replay of frozen R96 at 6x was still building R16 at 87.7 s, which is why the sample is
+100 s and not 40 s.
 
 `src/square-board/section-steps.test.ts` mounts the Station (with the North Line) and R16, loads King Memorial and Sweet
 Auburn and prepares Brookwood's rail as a page would, and fails if the main thread is held over 32 ms at 1x between two frames, which also catches work moved back
