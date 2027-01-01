@@ -24,7 +24,7 @@ it('seasons the plain fallback from its linear summer bytes, then restores exact
   for (const weather of [[0.5, 0], [0, 0], [0, 1], [1, 0]] as const) {
     const original = [110, 120, 86];
     for (const _ of repaintCoverGround(g, area, false, undefined, weather)) { /* finish the repaint */ }
-    expect(bytes(g).slice(0, 3)).toEqual(tint(original, ...weather));
+    expect(bytes(g).slice(0, 3)).toEqual(tint(original, weather[0], weather[1]));
     expect(bytes(g).slice(24)).toEqual(winter.slice(24));
   }
   expect(bytes(g)).toEqual(winter);
@@ -41,7 +41,7 @@ it('uses styled summer bytes on every pass and follows the ground on the fitted 
   for (const weather of [[1, 0], [0.5, 0.4], [0, 0], [1, 1]] as const) {
     for (const _ of repaintCoverGround(g, area, false, style, weather)) { /* finish the repaint */ }
     const actual = bytes(g);
-    expect(actual.slice(0, 3)).toEqual(tint(summer.slice(0, 3), ...weather));
+    expect(actual.slice(0, 3)).toEqual(tint(summer.slice(0, 3), weather[0], weather[1]));
     expect(actual.slice(6, 12)).toEqual(summer.slice(6, 12));
     expect(actual.slice(12, 15)).toEqual(actual.slice(3, 6));
     expect(actual.slice(15)).toEqual(summer.slice(15));
