@@ -286,7 +286,7 @@ it('keeps the missing parent on Retry without admitting an unrelated row', async
   mosaic.retryFailed();
   await vi.waitFor(() => expect(mosaic.areas.has('r16')).toBe(true));
   expect(asked.filter(id=>id==='midtown-central')).toHaveLength(2);
-  expect(asked).not.toContain('king');
+  expect(asked).not.toContain('south');
 });
 
 it('retargets south during a delayed northern mount without moving back', async () => {
@@ -308,4 +308,39 @@ it('retargets south during a delayed northern mount without moving back', async 
   release();
   await vi.waitFor(() => expect(moved).toEqual([1250]));
   expect(asked).toEqual(['north','south','summerhill-north']);
+});
+
+it.each(['refused','deferred'])('releases the background when cold S2 is %s', async mode => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    asked.length = 0;
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    const blocked = vi.fn(() => asked.includes('south'));
+    mosaic.bridge = {driver:{
+      async section(id:string,start:()=>Promise<unknown>,dropped:unknown) {
+        if (id === 'east-s2') { blocked(); throw dropped; }
+        return start();
+      },
+      validate() {},
+    }} as unknown as NonNullable<SquareMosaic['bridge']>;
+    if (mode === 'deferred') mosaic.eastGate = id => {
+      if (id !== 'east-s2') return true;
+      blocked();
+      return false;
+    };
+    mosaic.requestFullBoard(false);
+    mosaic.remember(2450,-5300);
+    mosaic.priority = new Set(cameraChain(2450,-5300));
+    const resumed = vi.fn(() => queueMicrotask(() => mosaic.rerun()));
+    mosaic.onPriorityReleased = resumed;
+    const failure = vi.fn();
+    mosaic.approach(2450,-5300,'low',new AbortController().signal,()=>{},failure);
+    await vi.waitFor(() => expect(mosaic.areas.has('south-band')).toBe(true));
+    expect(blocked.mock.results[0]?.value).toBe(false);
+    expect(resumed).toHaveBeenCalledOnce();
+    expect(mosaic.priority).toBeUndefined();
+    expect(mosaic.areas.has('brookwood-station')).toBe(true);
+    expect(mosaic.areas.has('east-s2')).toBe(false);
+    expect(failure).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
 });

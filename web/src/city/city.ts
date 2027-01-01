@@ -1763,7 +1763,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let northLoading = false, northFailed = false;
   let wholeBoardRequested = false;
   let priorityFiles = options.preload;
-  options.signal?.addEventListener('abort', () => priorityFiles?.abort(), {once:true});
+  let priorityTimeout: ReturnType<typeof setTimeout> | undefined;
+  if (mosaic) mosaic.onPriorityReleased = resumeBackground;
+  function cancelPriorityWork() {
+    clearTimeout(priorityTimeout);
+    priorityFiles?.abort();
+  }
+  options.signal?.addEventListener('abort', cancelPriorityWork, {once:true});
   function prioritize(x:number,z:number) {
     if (!rectangle || !mosaic || !square || options.follow?.active) return;
     const strip = __CITY_STRIP__ && openingStrip?.contains(x,z) && !bridge?.ready;
@@ -1773,6 +1779,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!strip && !chain.length) return;
     if (mosaic.priority && chain.length === mosaic.priority.size && chain.every(id => mosaic.priority!.has(id))) return;
     mosaic.priority = new Set(chain);
+    clearTimeout(priorityTimeout);
+    priorityTimeout = setTimeout(finishPriority, 60_000);
     // A repeated search does not retry a failed dependency. Its notice is
     // already up, so no second failure callback will release this hold.
     for (const key of areaFailures.keys()) {
@@ -1785,9 +1793,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   function finishPriority() {
-    if (!mosaic?.priority) return;
-    mosaic.priority = undefined;
-    priorityFiles?.abort();
+    mosaic?.finishPriority();
+  }
+  function resumeBackground() {
+    if (!mosaic) return;
+    cancelPriorityWork();
     if (!wholeBoardRequested) return;
     // Wait for the mount or retarget to publish the latest camera.
     queueMicrotask(() => {
@@ -4342,7 +4352,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
-      priorityFiles?.abort();
+      cancelPriorityWork();
       piers.dispose();
       prewarmer?.dispose();
       perf.setPrewarmPending(null);

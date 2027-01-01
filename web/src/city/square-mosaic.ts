@@ -87,7 +87,9 @@ export function preloadChain(root: string, chain: readonly Board[], signal: Abor
   if (signal.aborted || !chain.length) return;
   const links = chain.flatMap(id => {
     const path = id === 'king' ? 'king-memorial' : id === 'auburn' ? 'sweet-auburn' : 'square-board/' + id;
-    return ['ground.json', 'ground.i16', 'context.json'].map(name => {
+    // The far form can consume R16 context before the detailed row asks.
+    const files = id === 'r16' ? ['ground.json', 'ground.i16'] : ['ground.json', 'ground.i16', 'context.json'];
+    return files.map(name => {
       const link = document.createElement('link');
       link.rel = 'preload';
       link.as = 'fetch';
@@ -233,6 +235,13 @@ export class SquareMosaic {
   }
   /** Only delay background work. The camera, Retry and Follow stay live. */
   priority?: ReadonlySet<Board>;
+  /** A deferred or refused dependency will not send a failure notice. */
+  onPriorityReleased?: () => void;
+  finishPriority() {
+    if (!this.priority) return;
+    this.priority = undefined;
+    this.onPriorityReleased?.();
+  }
   dependsOn(section: string) {
     if (!this.priority) return false;
     if (section === 'strip') return this.priority.size === 0;
@@ -450,7 +459,11 @@ export class SquareMosaic {
       if (this.areas.has(this.stem(id)) && (now || this.headingFor(id))) {
         // One east row resident (streaming): the build waits until the streaming driver has sent the others back to white.
         askedEast = true;
-        if (this.eastGate && !this.eastGate(id, target)) { this.deferredEast.add(id); continue; }
+        if (this.eastGate && !this.eastGate(id, target)) {
+          this.deferredEast.add(id);
+          if (this.dependsOn(id)) this.finishPriority();
+          continue;
+        }
         this.deferredEast.delete(id);
         requested.push(id); if (!now) speculative.add(id);
       }
@@ -476,7 +489,10 @@ export class SquareMosaic {
       if (__CITY_STRIP__ && this.bridge && direction === 'r16' &&
           !(this.wanted && inside(bounds.r16,this.wanted.x,this.wanted.z)) &&
           (this.bridge.yielding || (inside(bounds['east-s1'],target.x,target.z) &&
-            !inside(bounds.r16,target.x,target.z)))) continue;
+            !inside(bounds.r16,target.x,target.z)))) {
+        if (this.dependsOn(direction)) this.finishPriority();
+        continue;
+      }
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
@@ -526,6 +542,7 @@ export class SquareMosaic {
         if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() ||
           this.awaitingEast() || this.unmountedAt(t.x, t.z)) this.latest?.();
       }).catch(error => {
+        if (error === dropped && !signal.aborted && this.dependsOn(direction)) this.finishPriority();
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
         // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.
         if (error !== dropped && !signal.aborted && prefetched && this.speculative.has(direction)) {
