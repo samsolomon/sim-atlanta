@@ -1,0 +1,171 @@
+import type { Pattern, Stop, TimetableFile } from '../model/types';
+import { ease, pointAt, type Schedule } from './engine';
+import { feedEnd, projectedSource, serviceRuns, serviceRunsRegular, weekdayOf, type ServiceDay } from './time';
+
+export interface BayGeometry {
+  pose(lon: number, lat: number, heading: number, standing: boolean): BayPose | null;
+  overlaps(a: BayPose, b: BayPose): boolean;
+}
+
+interface BayPose { x: number; z: number; a: number }
+type Window = [start: number, end: number];
+type Passage = { bay: number; window: Window };
+type Wait = { bay: number; window: Window; id: string };
+type Table = TimetableFile['timetables'][number];
+
+function add(windows: Window[], start: number, end: number) {
+  const last = windows.at(-1);
+  if (last && last[1] >= start) last[1] = Math.max(last[1], end);
+  else windows.push([start, end]);
+}
+
+function timeAt(distance: number, from: number, to: number, dep: number, arr: number) {
+  if (distance <= from) return dep;
+  if (distance >= to) return arr;
+  let lo = 0, hi = 1;
+  const fraction = (distance - from) / (to - from);
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (ease(mid) < fraction) lo = mid;
+    else hi = mid;
+  }
+  return dep + (lo + hi) / 2 * (arr - dep);
+}
+
+/** The longest uninterrupted part of a wait. Ties keep the earliest opening. */
+function longest([start, end]: Window, blockers: Window[]): Window {
+  const merged: Window[] = [];
+  for (const [a, b] of blockers.filter(([a, b]) => a < end && b > start).sort((a, b) => a[0] - b[0])) {
+    add(merged, Math.max(a, start), Math.min(b, end));
+  }
+  let best: Window = [end, end];
+  let cursor = start;
+  for (const [a, b] of merged) {
+    if (a - cursor > best[1] - best[0]) best = [cursor, a];
+    cursor = b;
+  }
+  if (end - cursor > best[1] - best[0]) best = [cursor, end];
+  return best;
+}
+
+/** Work in path metres once per shape. Convert the occupied metres to timetable
+ * seconds with the same interpolation used for bus positions. */
+export class BayWindows {
+  private readonly bays: { stop: Stop; pose: BayPose }[];
+  private readonly tables: { table: Table; end: number; patterns: Passage[][]; waits: (Passage | undefined)[] }[];
+  private day = 0;
+  private windows = new Map<string, Window>();
+
+  constructor(schedule: Schedule, tables: Table[], stops: Stop[], geometry: BayGeometry) {
+    this.bays = stops.flatMap(stop => {
+      const pose = geometry.pose(stop.lon, stop.lat, 0, true);
+      return pose ? [{ stop, pose }] : [];
+    });
+    const paths = new Map<string, Window[][]>();
+    const pathWindows = (id: string) => {
+      const cached = paths.get(id);
+      if (cached) return cached;
+      const windows: Window[][] = this.bays.map(() => []);
+      paths.set(id, windows);
+      const path = schedule.path(id);
+      if (!path) return windows;
+      // The snap allowance plus a bus footprint fits inside this coarse search.
+      const pad = 0.0006;
+      for (let i = 1; i < path.cum.length; i++) {
+        const x = path.coords[2 * i], y = path.coords[2 * i + 1];
+        const a = path.coords[2 * i - 2], b = path.coords[2 * i - 1];
+        if (!this.bays.some(({ stop }) => stop.lon >= Math.min(a, x) - pad && stop.lon <= Math.max(a, x) + pad &&
+            stop.lat >= Math.min(b, y) - pad && stop.lat <= Math.max(b, y) + pad)) continue;
+        const start = path.cum[i - 1], end = path.cum[i];
+        const steps = Math.max(1, Math.ceil((end - start) / 0.5));
+        for (let step = 0; step < steps; step++) {
+          const lo = start + (end - start) * step / steps;
+          const hi = start + (end - start) * (step + 1) / steps;
+          const { lon, lat, heading } = pointAt(path, (lo + hi) / 2);
+          const pose = geometry.pose(lon, lat, heading, false);
+          if (!pose) continue;
+          for (const [bay, model] of this.bays.entries()) {
+            if (geometry.overlaps(model.pose, pose)) add(windows[bay], lo, hi);
+          }
+        }
+      }
+      return windows;
+    };
+    this.tables = tables.map(table => ({
+      table,
+      end: feedEnd(table.services) || 99_991_231,
+      patterns: table.patterns.map(pattern => this.published(pattern, pathWindows(pattern.pathId), geometry)),
+      waits: table.patterns.map(pattern => {
+        const bay = this.bays.findIndex(({ stop }) => stop.id === pattern.stops.at(-1));
+        return bay < 0 || pattern.layoverFrom == null ? undefined :
+          { bay, window: [pattern.layoverFrom, pattern.dep.at(-1)!] };
+      }),
+    }));
+  }
+
+  private published(pattern: Pattern, paths: Window[][], geometry: BayGeometry): Passage[] {
+    const passages: Passage[] = [];
+    for (const [bay, { pose }] of this.bays.entries()) {
+      const windows: Window[] = [];
+      for (let i = 0; i < pattern.stops.length; i++) {
+        const dep = i === pattern.stops.length - 1 ? pattern.layoverFrom ?? pattern.dep[i] : pattern.dep[i];
+        const berth = this.bays.find(({ stop }) => stop.id === pattern.stops[i]);
+        const from = pattern.dist[i], to = pattern.dist[i + 1];
+        const arr = pattern.arr[i + 1];
+        const at = pattern.arr[i];
+        const stand = berth ? geometry.overlaps(pose, berth.pose) : paths[bay].some(([a, b]) => a <= from && from <= b);
+        if (stand) add(windows, at, dep);
+        if (i === pattern.stops.length - 1) break;
+        for (const [a, b] of paths[bay]) {
+          if (b < from || a > to) continue;
+          add(windows, timeAt(a, from, to, dep, arr), timeAt(b, from, to, dep, arr));
+        }
+      }
+      // Include closest samples across a snap seam, exact zero-length calls and the
+      // 250 ms City sampling interval. Live arbitration checks the actual pose.
+      for (const [a, b] of windows) passages.push({ bay, window: [a - 0.5, b + 0.5] });
+    }
+    return passages;
+  }
+
+  private build(day: ServiceDay, geometry: BayGeometry) {
+    const ymd = day.ymd;
+    this.day = ymd;
+    this.windows.clear();
+    const midnight = Date.UTC(Math.floor(ymd / 10000), Math.floor(ymd / 100) % 100 - 1, ymd % 100);
+    const blockers: Window[][] = this.bays.map(() => []);
+    const waits: Wait[] = [];
+    for (let offset = -2; offset <= 1; offset++) {
+      const date = new Date(midnight + offset * 86_400_000);
+      const ymd = date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+      const service = { ymd, weekday: weekdayOf(ymd) };
+      for (const { table, end, patterns, waits: inferred } of this.tables) {
+        const source = projectedSource(service, end);
+        const runs = table.services.map(s => ymd > end ? serviceRunsRegular(s, source) : serviceRuns(s, source));
+        for (const [pi, si, start] of table.trips) {
+          if (!runs[si]) continue;
+          const time = start + 86400 * offset;
+          for (const { bay, window: [a, b] } of patterns[pi]) blockers[bay].push([time + a, time + b]);
+          const wait = inferred[pi];
+          if (wait) waits.push({ bay: wait.bay, id: `${table.feed}:trip:${pi}-${start}-${ymd}`,
+            window: [time + wait.window[0], time + wait.window[1]] });
+        }
+      }
+    }
+    waits.sort((a, b) => a.window[0] - b.window[0] || a.id.localeCompare(b.id));
+    for (const { bay, window, id } of waits) {
+      const visible = longest(window, blockers[bay]);
+      this.windows.set(id, visible);
+      if (visible[0] >= visible[1]) continue;
+      for (const [i, { pose }] of this.bays.entries()) {
+        if (geometry.overlaps(pose, this.bays[bay].pose)) blockers[i].push(visible);
+      }
+    }
+  }
+
+  shows(day: ServiceDay, id: string, geometry: BayGeometry) {
+    if (day.ymd !== this.day) this.build(day, geometry);
+    const window = this.windows.get(id);
+    return !window || (day.secs >= window[0] && day.secs < window[1]);
+  }
+}

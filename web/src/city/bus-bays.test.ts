@@ -1,0 +1,148 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { BoxGeometry, MeshBasicMaterial } from 'three';
+import { expect, it } from 'vitest';
+import { makeProjector } from '../core/scene-data';
+import { BusTimetable, type BusTimetablePack } from '../sched/buses';
+import type { BusState } from '../model/types';
+import { busBodiesOverlap, CityBuses } from './buses';
+import { busStreetBounds, stripBusRoads } from './tiles/ground-traffic';
+
+const data = resolve(__dirname, '../../public/data/ga/bus-timetable.json');
+const origin = { lon: -84.3916, lat: 33.7539 };
+const project = makeProjector(origin);
+const roads = stripBusRoads();
+const makeBuses = () => new CityBuses({
+  runs: roads, groundAt: () => 0, deckAt: () => null, origin, bounds: busStreetBounds,
+  geometry: new BoxGeometry(), material: new MeshBasicMaterial(),
+});
+
+it('keeps a followed inferred wait when a published bus pulls into or out of its bay', () => {
+  const buses = makeBuses();
+  const tier = { tier: 'scheduled' as const, source: 'test', asOf: '' };
+  const point = (x: number, z: number) => ({
+    lon: origin.lon + x / (111195 * Math.cos(origin.lat * Math.PI / 180)), lat: origin.lat - z / 111195,
+  });
+  const wait: BusState = {
+    id: 'wait', at: null, position: { value: point(2045.94, -7740.28), ...tier },
+    timetable: { inferredLayover: true, bay: { value: 'F', ...tier } },
+  };
+  const passing = (z: number): BusState => ({
+    id: 'passing', at: null, position: { value: point(2038, z), ...tier },
+    bearing: { value: 11, ...tier }, timetable: {},
+  });
+  try {
+    for (const z of [-7736, -7747]) {
+      buses.update([wait, passing(z)], 0, undefined, undefined, 250);
+      expect(buses.positions.map(bus => bus.id)).toEqual(['passing']);
+      buses.update([wait, passing(z)], 250, undefined, wait.id, 250);
+      expect(buses.positions.map(bus => bus.id)).toEqual(['wait']);
+    }
+    const clear = passing(-7718);
+    buses.update([wait, clear], 500, undefined, undefined, 250);
+    expect(buses.positions.map(bus => bus.id)).toEqual(['wait', 'passing']);
+    // A scrub sends a fresh sample without a glide. The same pose and winner
+    // were used for playback even with a long elapsed simulation step.
+    buses.update([wait, passing(-7736)], 1000, undefined, undefined, 0);
+    expect(buses.positions.map(bus => bus.id)).toEqual(['passing']);
+  } finally {
+    buses.dispose();
+  }
+});
+
+it.skipIf(!existsSync(data))('keeps one Bay F owner at the actual January handoff', () => {
+  const timetable = new BusTimetable(JSON.parse(readFileSync(data, 'utf8')));
+  const buses = makeBuses();
+  const end = Date.parse('2027-01-08T22:30:00-05:00');
+  const arriving = 'marta:bus:trip:250-78300-20270108';
+  const owners = (offset: number) => {
+    const fixes = timetable.at(new Date(end + offset), arriving, (lon, lat) =>
+      buses.nearTimetableBays(...project(lon, lat)), buses.bayGeometry);
+    buses.update(fixes, 0, undefined, arriving);
+    return buses.positions.filter(bus => Math.hypot(bus.x - 2038, bus.z + 7742) < 7).map(bus => bus.id);
+  };
+  try {
+    const before = owners(-1);
+    const boundary = owners(0);
+    expect(before).toEqual([arriving]);
+    expect(boundary).toHaveLength(1);
+    expect(boundary[0]).not.toBe(arriving);
+    expect(owners(1)).toEqual(boundary);
+    expect(owners(-1)).toEqual(before);
+  } finally {
+    buses.dispose();
+  }
+});
+
+it.skipIf(!existsSync(data))('reserves Bay E even when the view filters out the departing bus', () => {
+  const timetable = new BusTimetable(JSON.parse(readFileSync(data, 'utf8')));
+  const buses = makeBuses();
+  const date = new Date('2027-01-08T17:15:10-05:00');
+  const wait = 'marta:bus:trip:622-57720-20270108';
+  const departing = 'marta:bus:trip:678-62100-20270108';
+  const bay = timetable.at(date).find(bus => bus.id === wait)!.position.value;
+  const onlyBay = (lon: number, lat: number) => lon === bay.lon && lat === bay.lat;
+  try {
+    expect(timetable.at(date, undefined, onlyBay).map(bus => bus.id)).toContain(wait);
+    const visible = timetable.at(date, undefined, undefined, buses.bayGeometry).map(bus => bus.id);
+    expect(visible).toContain(departing);
+    expect(visible).not.toContain(wait);
+    expect(timetable.at(date, undefined, onlyBay, buses.bayGeometry).map(bus => bus.id)).not.toContain(wait);
+    expect(timetable.at(date, wait, onlyBay, buses.bayGeometry).map(bus => bus.id)).toContain(wait);
+  } finally {
+    buses.dispose();
+  }
+});
+
+it.skipIf(!existsSync(data)).each(['08', '09', '10'])('clears bus footprints at Lindbergh on January %s', day => {
+  const pack: BusTimetablePack = JSON.parse(readFileSync(data, 'utf8'));
+  const timetable = new BusTimetable(pack);
+  const buses = makeBuses();
+  const midnight = Date.parse(`2027-01-${day}T00:00:00-05:00`);
+  const hidden = new Map<string, number>();
+  const initialDelay = new Map<string, number>();
+  const shownWaiting = new Set<string>();
+  const intervals = new Map<string, number>();
+  let reappearances = 0, stationPairs = 0, otherPairs = 0;
+  try {
+    for (let second = 0; second < 86400; second++) {
+      const date = new Date(midnight + second * 1000);
+      const visible = (lon: number, lat: number) => buses.coversTimetablePoint(...project(lon, lat));
+      const raw = timetable.at(date, undefined, visible);
+      const fixes = timetable.at(date, undefined, visible, buses.bayGeometry);
+      buses.update(fixes, second * 1000);
+      const drawn = new Set(buses.positions.map(bus => bus.id));
+      for (const fix of raw) {
+        if (drawn.has(fix.id)) {
+          if (intervals.delete(fix.id) && shownWaiting.has(fix.id) && fix.timetable?.inferredLayover) reappearances++;
+          if (fix.timetable?.inferredLayover) shownWaiting.add(fix.id);
+        } else if (buses.nearTimetableBays(...project(fix.position.value.lon, fix.position.value.lat)) && buses.snap(fix)) {
+          hidden.set(fix.id, (hidden.get(fix.id) ?? 0) + 1);
+          if (fix.timetable?.inferredLayover && !shownWaiting.has(fix.id)) {
+            initialDelay.set(fix.id, (initialDelay.get(fix.id) ?? 0) + 1);
+          }
+          intervals.set(fix.id, (intervals.get(fix.id) ?? 0) + 1);
+        }
+      }
+      for (const [i, a] of buses.positions.entries()) {
+        for (let j = i + 1; j < buses.positions.length; j++) {
+          const b = buses.positions[j];
+          if (!busBodiesOverlap(a, b)) continue;
+          if (a.report.timetable?.bay || b.report.timetable?.bay ||
+              (buses.snap(a.report)?.run.berths && buses.snap(b.report)?.run.berths)) stationPairs++;
+          else otherPairs++;
+        }
+      }
+    }
+    const delays = [...initialDelay].filter(([id]) => shownWaiting.has(id)).map(([, seconds]) => seconds);
+    console.info({ day, stationPairs, otherPairs, reappearances, hiddenTrips: hidden.size,
+      delayedWaits: delays.length, totalDelaySeconds: delays.reduce((sum, n) => sum + n, 0),
+      maxDelaySeconds: Math.max(0, ...delays), neverShownWaits: initialDelay.size - delays.length,
+      hiddenSeconds: [...hidden.values()].reduce((sum, n) => sum + n, 0),
+      maxHiddenSecondsPerTrip: Math.max(0, ...hidden.values()) });
+    expect(stationPairs).toBe(0);
+    expect(reappearances).toBe(0);
+  } finally {
+    buses.dispose();
+  }
+}, 120_000);

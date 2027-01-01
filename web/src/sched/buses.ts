@@ -1,5 +1,7 @@
 import type { BusState, Pattern, RoutesFile, TimetableFile } from '../model/types';
 import { Schedule } from './engine';
+import { BayWindows, type BayGeometry } from './bay-windows';
+import { serviceDays } from './time';
 
 type Calls = Pick<Pattern, 'stops' | 'dist'>;
 type BusPattern = Omit<Pattern, keyof Calls | 'dep'> & { calls: number; dep: number[] | null };
@@ -15,9 +17,11 @@ const isBay = (name: string) => /LINDBERGH CENTER STATION\s*-\s*BAY\s+[A-Z]$/i.t
 
 export class BusTimetable {
   private readonly schedule: Schedule;
+  private readonly timetables: TimetableFile['timetables'];
+  private bayWindows?: BayWindows;
 
   constructor(pack: BusTimetablePack) {
-    const timetables = pack.timetable.timetables.map(table => ({
+    const timetables = this.timetables = pack.timetable.timetables.map(table => ({
       ...table,
       patterns: table.patterns.map(({ calls, dep, ...p }) => {
         const points = pack.calls[calls];
@@ -33,29 +37,29 @@ export class BusTimetable {
     return this.schedule.projectionsAt(date).length > 0;
   }
 
-  at(date: Date, priority?: string | null, visible?: (lon: number, lat: number, prioritized: boolean) => boolean): BusState[] {
+  at(date: Date, priority?: string | null, visible?: (lon: number, lat: number, prioritized: boolean) => boolean,
+    geometry?: BayGeometry): BusState[] {
     const buses: BusState[] = [];
-    const occupiedBays = new Set<string>();
     const busId = (id: string) => id.replace('marta-bus:trip:', 'marta:bus:trip:');
     const trips = this.schedule.trainsAt(date, undefined, visible && ((lon, lat, stopId, id) => {
       const stop = stopId ? this.schedule.stops.get(stopId) : undefined;
       const bay = stop && isBay(stop.name) ? stop : undefined;
       return visible(bay?.lon ?? lon, bay?.lat ?? lat, busId(id) === priority);
     }));
-    const berthPriority = (trip: typeof trips[number]) =>
-      busId(trip.id) === priority ? -1 : Number(!!trip.inferredLayover);
-    trips.sort((a, b) => berthPriority(a) - berthPriority(b));
+    let day: ReturnType<typeof serviceDays>[0] | undefined;
     for (const trip of trips) {
+      if (geometry && trip.inferredLayover && busId(trip.id) !== priority) {
+        day ??= serviceDays(date, this.timetables[0].timezone)[0];
+        this.bayWindows ??= new BayWindows(this.schedule, this.timetables,
+          [...this.schedule.stops.values()].filter(stop => isBay(stop.name)), geometry);
+        if (!this.bayWindows.shows(day, trip.id, geometry)) continue;
+      }
       const { tier, source, asOf } = trip.s;
       const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);
       const next = trip.nextStop ? this.schedule.stops.get(trip.nextStop) : undefined;
       const stopName = next?.name.replace(/\s*-\s*BAY\s+[A-Z]$/i, '')
         .replace(/^LINDBERGH CENTER STATION$/i, 'Lindbergh Center Station');
       const stopPosition = stop && isBay(stop.name) ? stop : undefined;
-      if (stopPosition) {
-        if (occupiedBays.has(stopPosition.id)) continue;
-        occupiedBays.add(stopPosition.id);
-      }
       buses.push({
         id: busId(trip.id),
         at: null,

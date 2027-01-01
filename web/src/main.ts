@@ -868,9 +868,9 @@ async function openCity() {
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => clock.isRealTime() && !buses.timetableFallback() ? buses.current() : null,
-      timetableBuses: (ms, priority, visible) => {
+      timetableBuses: (ms, priority, visible, geometry) => {
         loadBusTimetable();
-        return busTimetable?.at(new Date(ms), priority, visible) ?? null;
+        return busTimetable?.at(new Date(ms), priority, visible, geometry) ?? null;
       },
       busObservationNow: () => buses.observationNow(),
       follow,

@@ -52,15 +52,18 @@ it('marks a block-derived layover inferred without relabeling the published rout
   expect(expiredCard).not.toContain('>Timetable<');
 });
 
-it('retains the selected or followed trip when two published calls share a bay', () => {
+it('hands off the inferred terminal layover at an exclusive end', () => {
   const overlap = structuredClone(pack);
-  overlap.timetable.timetables[0].trips.push([0, 0, 25 * 3600 + 10, '']);
+  const service = overlap.timetable.timetables[0];
+  service.patterns[0].layoverFrom = 140;
+  service.trips.push([0, 0, 25 * 3600 + 180, '']);
   const table = new BusTimetable(overlap);
-  const at = new Date('2027-01-01T01:02:30-05:00');
+  const end = Date.parse('2027-01-01T01:03:00-05:00');
   const first = 'marta:bus:trip:0-90000-20261231';
-  const second = 'marta:bus:trip:0-90010-20261231';
-  expect(table.at(at).map(bus => bus.id)).toEqual([first]);
-  expect(table.at(at, second).map(bus => bus.id)).toEqual([second]);
+  const second = 'marta:bus:trip:0-90180-20261231';
+  expect(table.at(new Date(end - 1), first).map(bus => bus.id)).toEqual([first]);
+  expect(table.at(new Date(end), first).map(bus => bus.id)).toEqual([second]);
+  expect(table.at(new Date(end + 1), first).map(bus => bus.id)).toEqual([second]);
 });
 
 it('filters before building bus reports using the drawn bay and the priority trip', () => {
