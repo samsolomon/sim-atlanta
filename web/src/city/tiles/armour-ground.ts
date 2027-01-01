@@ -15,7 +15,7 @@ function floor(x0:number,z0:number,x1:number,z1:number,navd88:number):GroundYiel
 // yields lower the interior support points of the intersecting faces.
 const yields:Record<string,GroundYield> = {
   '0/40/31':floor(1549,-6701,1551,-6699,254.45),
-  '0/41/31':floor(2249,-6701,2301,-6599,249.7),
+  '0/41/31':floor(2249,-6751,2301,-6599,249.7),
 };
 
 export function yieldArmourCoarse(row: Pick<Row,'key'|'coverage'>, geometry:BufferGeometry) {
@@ -35,9 +35,9 @@ export function yieldArmourCoarse(row: Pick<Row,'key'|'coverage'>, geometry:Buff
 // Oct 2025 aerial, estimated edges in shop metres. Retain perimeter access
 // and the strip of gravel between the shop lead and the storage ladder.
 const apron:P2[] = [[-318,94],[-274,12],[-221,-29],[-163,-45],[85,-53],
-  [208,-66],[410,-66],[410,23],[230,24],[73,32],[-169,41],[-267,64]];
-const formation:P2[] = [[-269,26],[-228,-19],[-170,-39],[90,-46],[206,-61],
-  [406,-61],[406,-17],[212,-16],[122,-7],[192,8],[383,8],[383,19],
+  [204,-90],[410,-90],[410,23],[230,24],[73,32],[-169,41],[-267,64]];
+const formation:P2[] = [[-269,26],[-228,-19],[-170,-39],[90,-46],[206,-85],
+  [406,-85],[406,-3],[212,-3],[122,-7],[192,8],[383,8],[383,19],
   [174,20],[75,27],[-152,29],[-224,46],[-267,60]];
 
 export function paintArmour(ctx:CanvasRenderingContext2D, bounds:readonly number[], x:number,y:number,size:number) {
@@ -74,6 +74,9 @@ export function paintArmour(ctx:CanvasRenderingContext2D, bounds:readonly number
   }
   // Destination-out multiplies overlapping masks. Keep the closest pair
   // above the ground shader’s 0.49 alpha cutoff even at the mast centres.
+  ctx.beginPath();
+  for(const point of apron) ctx.lineTo(...pixel(point));
+  ctx.clip();
   for(const [u,v] of armourMasts) pool(u,v+(v<-50 ? 23 : -17),66,.36);
   for(const u of [-80,86]) pool(u,0,43,.38);
   ctx.restore();

@@ -25,7 +25,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   const high = tier === 'high' && freight;
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
-  const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
+  const railAllowance = armour?.pilot ? (armour.tier==='high' ? 1782 : 314) : 0;
   const limit = wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
   const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
@@ -197,7 +197,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   drawCrossings(quad);
   drawLindbergh(quad);
-  if (armour) drawArmourTrack({quad},armour.tier==='high',!!armour.pilot);
+  if (armour?.pilot) drawArmourTrack({quad},armour.tier==='high',true);
   const stockStart = vertices;
   const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];
   if (stock) {

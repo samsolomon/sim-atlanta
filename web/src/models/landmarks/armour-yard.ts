@@ -164,7 +164,7 @@ export function drawArmourFan(body: Builder, detail: YardDetail, drawSpine: (lin
   return { trains, night, stockStart };
 }
 
-export const armourMasts = [[124, -69, 15.2], [235, -65, 16.7], [336, -66, 15.4], [367, -11, 16.2]] as const;
+export const armourMasts = [[124, -69, 15.2], [235, -70, 16.7], [336, -70, 15.4], [367, -13.5, 16.2]] as const;
 
 export function drawArmourMasts(body: Builder, lights: Builder) {
   for (const [x, z, h] of armourMasts) {

@@ -5,12 +5,17 @@ import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { CAR_WIDTH } from '../../vignette/cq400';
 import { paintArmour } from './armour-ground';
-import { fanLines } from './armour-fan';
+import { Builder } from '../../vignette/geom';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { northLead, washRoad, extraStorage } from './armour-west';
+import { westSpineEnd } from '../../models/landmarks/armour-yard-plan';
+import { mains } from './north-track';
+import { drawFan, fanLines } from './armour-fan';
 import { armourLayout, armourWorld } from './armour-track';
 import { northWay } from './north-way';
 import { landOriginY } from './upload';
 
-it('joins both east roads to road three and keeps only the ten mapped stops',()=>{
+it('joins both east roads to road three and keeps the mapped stops and two through joins',()=>{
   const roads=[...armourLayout().serviceRoads.map(path=>path.map(armourWorld)), ...fanLines().map(line=>line.pts)];
   const degree=new Map<string,number>();
   for(const road of roads) for(let i=1;i<road.length;i++) {
@@ -18,8 +23,14 @@ it('joins both east roads to road three and keeps only the ten mapped stops',()=
   }
   expect(degree.get(armourWorld(shopRoads[0].east.at(-1)!).join())).toBe(3);
   expect(degree.get(armourWorld(shopRoads[2].east.at(-2)!).join())).toBe(3);
-  // Nine eastern ends, west tail and the R16 boundary.
-  expect([...degree.values()].filter(n=>n===1)).toHaveLength(11);
+  // Sixteen eastern ends, two west tails, the R16 boundary and NR.
+  const {lead,berths,shuntLine}=armourLayout();
+  const endPoints=[...berths,shuntLine].map(line=>line.pts.at(-1)!);
+  const nr=armourWorld(northLead.at(-1)!);
+  expect(mains[1].pts.some(([x,z])=>Math.hypot(x-nr[0],z-nr[1])<.01)).toBe(true);
+  const expected=[...endPoints,...extraStorage.map(path=>armourWorld(path.at(-1)!)),
+    armourWorld(washRoad.at(-1)!),armourWorld(westSpineEnd),armourWorld(lead[0]),nr];
+  expect([...degree.keys()].filter(k=>degree.get(k)===1).sort()).toEqual(expected.map(p=>p.join()).sort());
 });
 
 it('clears the whole CQ400 envelope at fourteen sills and under the control bridge',()=>{
@@ -79,4 +90,24 @@ it('keeps overlapping floodlights above the night mask cutoff',()=>{
     const alpha=pools.reduce((a,p)=>a*(1-p.opacity*Math.max(0,1-Math.hypot(x-1400-p.x,z+7300-p.z)/p.r)),1);
     if(!(alpha>=.50)) throw Error('Dark mast overlap at '+[x,z,alpha]);
   }
+});
+
+it.each(['low','high'] as const)('prices both northern bridges and their leads separately on %s',tier=>{
+  function cost(north:boolean) {
+    const builder=new Builder();
+    drawFan(builder,tier==='high',north);
+    const raw=builder.geometry();
+    const g=mergeVertices(raw);
+    const triangles=g.index!.count/3;
+    // North Line position, packed normal, half-float colour, 16-bit index.
+    const bytes=2*(g.attributes.position.count*21+g.index!.count*2);
+    raw.dispose();
+    g.dispose();
+    return {bytes,triangles};
+  }
+  const full=cost(true),partial=cost(false);
+  const bytes=full.bytes-partial.bytes,triangles=full.triangles-partial.triangles;
+  console.log({tier,bytes,triangles});
+  expect(bytes).toBeGreaterThan(0);
+  expect(triangles).toBeGreaterThan(0);
 });

@@ -4,7 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from '../../vignette/geom';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
 import { drawArmourBuffer, silhouette } from '../../models/landmarks/armour-yard';
-import { armourLayout, armourRailhead, armourWorld } from './armour-track';
+import { armourLayout, armourRailhead, armourWorld, drawArmourTrack } from './armour-track';
 import { armourPair, armourParked, armourShuntAt, armourShuntId, indexedArmourCar } from './armour-stock';
 import { landOriginY } from './upload';
 
@@ -12,7 +12,7 @@ export type ArmourOptions = { tier: 'low' | 'high'; pilot?: boolean };
 
 export function armourCost({tier,pilot}: ArmourOptions) {
   if (pilot) return tier==='high' ? {bytes:256*1024,triangles:2250} : {bytes:128*1024,triangles:800};
-  return tier==='high' ? {bytes:1572864,triangles:27000} : {bytes:735000,triangles:7000};
+  return tier==='high' ? {bytes:1572864,triangles:27000} : {bytes:704000,triangles:8100};
 }
 
 export function armourGeometry(options: ArmourOptions) {
@@ -50,6 +50,7 @@ export function armourGeometry(options: ArmourOptions) {
       const at=line.length-.48;
       drawArmourBuffer(stops,line,at,false,armourRailhead(line,at),false);
     }
+    drawArmourTrack(stops,high,false);
     drawFan(stops,high);
     const geometry=stops.geometry();
     structure.push({geometry:mergeVertices(geometry),matrix:new Matrix4(),light:false});
