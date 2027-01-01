@@ -3,6 +3,7 @@ import { Line, rng, type P2 } from '../../vignette/geom';
 import { connectorCourses, CONNECTOR_TRAFFIC_CAP } from '../connector-traffic';
 import { connectorTrafficRouteSteps, type TrafficLane } from '../connector-traffic-routes';
 import { dressSlots, slotsFor, visibleLength, type Slot, type TrafficCourse } from '../road-traffic';
+import type { VRoad } from '../../vignette/world';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { streetBounds } from './street';
 import paths from './freeway-paths.json';
@@ -12,10 +13,12 @@ type Bounds = TerrainCity['bounds'];
 const host: Bounds = { minX: -1000, maxX: 3500, minZ: -6500, maxZ: 1500 };
 /** Downtown's own road surface ends at x 1800. From there a car rides the viaduct over East S1, then the strip north of z -6500. */
 const WEST = 1800, SEAM = -6500;
+/** R16, the row west of East S1. It unloads first when the camera is at the line, and its far form stands in. */
+const R16: Bounds = { minX: -1000, maxX: WEST, minZ: SEAM, maxZ: -5700 };
 const SEED = 97153;
 
 /** A stretch of a lane, in metres along it. Without `drawn` it is downtown's road; `open` runs on past the map's edge. */
-export interface Span { from: number; to: number; drawn?(): boolean; open?: boolean }
+export interface Span { from: number; to: number; drawn?(): boolean; open?: boolean; height?(s: number): number | null }
 export interface ThroughCourse extends TrafficCourse { height(s: number): number }
 /** The fleet on one layer's boards: where each lane shows, and the most of these cars there at once. */
 export interface Through { fleet: ThroughFleet; spans: ReadonlyMap<TrafficCourse, Span[]>; cars: number }
@@ -33,8 +36,8 @@ export interface ThroughFleet {
   owns(lane: Pick<TrafficLane, 'line'>): boolean;
   on(boards: readonly Bounds[]): Through;
 }
-/** What is on screen now past downtown's roads. */
-export interface Drawn { viaduct(): boolean; strip(): boolean }
+/** What is on screen now past downtown's roads, and R16 when its board is not loaded. */
+export interface Drawn { viaduct(): boolean; strip(): boolean; west(): boolean; westHeight(x: number, z: number, road: VRoad): number | null }
 
 /** The stretches of a line inside any of the boxes, joined where they meet. */
 export function inside(line: Line, from: number, to: number, boxes: readonly Bounds[]) {
@@ -100,8 +103,8 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
         return points[k][2] + (points[k + 1][2] - points[k][2]) * (t - k);
       } };
     parts.set(course, { meet, own: out ? [0, meet] : [meet, line.length],
-      viaduct: { from: Math.min(meet, seam), to: Math.max(meet, seam), drawn: drawn.viaduct },
-      strip: { from: out ? seam : 0, to: out ? line.length : seam, drawn: drawn.strip, open: true } });
+      viaduct: { from: Math.min(meet, seam), to: Math.max(meet, seam), drawn: () => drawn.viaduct(), height: course.height },
+      strip: { from: out ? seam : 0, to: out ? line.length : seam, drawn: () => drawn.strip(), height: course.height, open: true } });
     return course;
   }));
   const courses = routes.flat();
@@ -136,9 +139,11 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
     bounds: { minX: host.minX, minZ: streetBounds.minZ - 20, maxX: streetBounds.maxX + 20, maxZ: host.maxZ },
     owns: ({ line: { pts } }) => [pts[0], pts[pts.length - 1]].some(([x, z]) => ends.some(e => Math.hypot(e[0] - x, e[1] - z) < .2)),
     on(boards) {
-      const spans = new Map<TrafficCourse, Span[]>();
+      const spans = new Map<TrafficCourse, Span[]>(), loaded = boards.some(b => b.minX === R16.minX && b.minZ === R16.minZ);
       for (const [course, { own, viaduct, strip }] of parts) {
-        const list = [...inside(course.line, ...own, boards), viaduct, strip].sort((a, b) => a.from - b.from);
+        const west = loaded ? [] : inside(course.line, ...own, [R16]).map((span): Span => ({ ...span, drawn: () => drawn.west(),
+          height: s => { const p = course.line.at(s); return drawn.westHeight(p.x, p.z, course.roads[Math.min(course.roads.length - 1, Math.floor(course.line.vertexAt(s)))]); } }));
+        const list = [...inside(course.line, ...own, boards), ...west, viaduct, strip].sort((a, b) => a.from - b.from);
         if (list[0].from < .01) list[0].open = true;      // the lane's own ends keep the fade every lane has
         if (list[list.length - 1].to > course.line.length - .01) list[list.length - 1].open = true;
         spans.set(course, list);

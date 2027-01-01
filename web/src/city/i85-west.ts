@@ -23,6 +23,27 @@ export function westDeckRoad(r: TerrainCity['roads'][number]) {
     (x === 1717.61 && z === -6327.17 && u === 1800 && v === -6362.07);
 }
 
+let treads: number[][] | undefined;
+/** Height of the far deck's drawn road at (x, z), or null beside it. Its own triangles, so a car stands on what is drawn. */
+export function westDeckHeight(x: number, z: number) {
+  if (!treads) {
+    const at: number[][] = [], index: number[] = [], road = new Color(PAL.asphaltHwy).toArray().map(c => Math.round(255*c)).join();
+    appendWestDeck({ pos: [], index, 
+      vertex: (px, py, pz, _nx, ny, _nz, rgb) => at.push([px/10, py/10-323.8, pz/10, ny === 1 && Array.from(rgb).join() === road ? 1 : 0]) }, 0, 0, 0);
+    treads = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const t = index.slice(i, i+3).map(k => at[k]);
+      if (t.every(v => v[3])) treads.push(t.flatMap(v => v.slice(0, 3)));
+    }
+  }
+  for (const [ax,ay,az,bx,by,bz,cx,cy,cz] of treads) {
+    const d = (bz-cz)*(ax-cx) + (cx-bx)*(az-cz);
+    const a = ((bz-cz)*(x-cx) + (cx-bx)*(z-cz)) / d, b = ((cz-az)*(x-cx) + (ax-cx)*(z-cz)) / d, c = 1-a-b;
+    if (a > -1e-3 && b > -1e-3 && c > -1e-3) return a*ay + b*by + c*cy;
+  }
+  return null;
+}
+
 // Inferred from highway-four/east-sections.json. Scene metres above
 // 323.8 m NAVD88. Run down to the coarse ground over 84 m NB and 30 m SB.
 // Keep the diagonals paired with the white lines on the twisted panels.

@@ -6,13 +6,17 @@ import { bounds } from '../../square-board/sections';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { ConnectorTraffic, CONNECTOR_TRAFFIC_CAP } from '../connector-traffic';
 import { edgeFade, type RoadTraffic, type Slot } from '../road-traffic';
-import { inside, throughFleet } from './freeway-traffic';
+import { inside, throughFleet, type Drawn } from './freeway-traffic';
+import { westDeckHeight } from '../i85-west';
 import { streetBounds } from './street';
 import paths from './freeway-paths.json';
 import { Line } from '../../vignette/geom';
 
-const on = { viaduct: true, strip: true };
-const fleet = runSync(throughFleet({ viaduct: () => on.viaduct, strip: () => on.strip }));
+const on = { viaduct: true, strip: true, west: false };
+// As City does: made before its boards exist, and given their checks later.
+const shown: Drawn = { viaduct: () => false, strip: () => false, west: () => false, westHeight: () => null };
+const fleet = runSync(throughFleet(shown));
+Object.assign(shown, { viaduct: () => on.viaduct, strip: () => on.strip, west: () => on.west, westHeight: (x: number, z: number) => westDeckHeight(x, z) ?? -56 });
 const hourly = { weekday: Array(24).fill(.05), weekend: Array(24).fill(.05) };
 const midnight = Date.UTC(2026, 0, 2, 5);           // Atlanta's, so the clock below is the local hour
 const everything = Object.keys(bounds) as (keyof typeof bounds)[];
@@ -44,7 +48,7 @@ function drawn(l: RoadTraffic, clock: number, nearLine = false) {
   return { seen: out, all: cars };
 }
 const meets = new Map(fleet.courses.map(c => {
-  const past = fleet.on([]).spans.get(c)!.filter(x => x.drawn), out = past[0].from > 1;
+  const out = c.fadeEndM === 0, list = fleet.on([bounds.r16]).spans.get(c)!, past = out ? list.slice(-2) : list.slice(0, 2);
   return [c as unknown, { out, meet: out ? past[0].from : past.at(-1)!.to }];
 }));
 /** Where a through car is at this moment without any traffic layer: metres past x 1800, outward. */
@@ -72,7 +76,7 @@ it('carries all ten lanes across the line, two of five each way on GA 400 for ab
     for (let i = 1; i < c.line.pts.length; i++) expect(Math.hypot(c.line.pts[i][0] - c.line.pts[i-1][0], c.line.pts[i][1] - c.line.pts[i-1][1])).toBeGreaterThan(0);
     expect(c.roads).toHaveLength(c.line.pts.length - 1);
     // No kink where the two surveys of the same lane meet.
-    const [viaduct] = fleet.on([]).spans.get(c)!, at = c.fadeEndM === 0 ? viaduct.from : fleet.on([]).spans.get(c)![1].to;
+    const at = meets.get(c)!.meet;
     const a = c.line.at(at - 6), b = c.line.at(at + 6);
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(11.99);
   }
@@ -161,7 +165,7 @@ it('keeps every through car apart from the others for good, in the rush as well'
 
 it('joins downtown’s deck, the viaduct and the strip without a step in height', () => {
   for (const c of fleet.courses) {
-    const list = fleet.on([]).spans.get(c)!, from = Math.min(...list.map(s => s.from)), to = Math.max(...list.map(s => s.to));
+    const list = fleet.on([bounds.r16]).spans.get(c)!.filter(s => s.drawn), from = Math.min(...list.map(s => s.from)), to = Math.max(...list.map(s => s.to));
     for (let s = from; s + 2 <= to; s += 2) expect(Math.abs(c.height(s + 2) - c.height(s))).toBeLessThan(.13);
     // The west deck's own lines stand at -54.95 to -55.11 at x 1800 (i85-west.ts).
     const edge = c.fadeEndM === 0 ? from : to;
@@ -201,6 +205,37 @@ it('deals downtown exactly as before without the switch', () => {
   }
   // Taken on main 321d3b964, before the through cars. Only a wanted change to downtown's own deal may change it.
   expect(hash.digest('hex')).toBe('070fbb31add5e4fe1b95ffc65e85b2d28db907178d51fcc74df5840abfcba3c3');
+});
+
+it('crosses onto R16’s far deck when that row is not loaded, with no step or fade at the line', () => {
+  on.west = true;
+  const l = layer(everything.filter(b => b !== 'r16'));
+  let passed = 0;
+  const was = new Map<Slot, { along: number; y: number }>();
+  try {
+    for (let second = 0; second < round; second++) {
+      const clock = midnight + 12 * 3600e3 + second * 1000, { seen } = drawn(l, clock, true);
+      for (const slot of fleet.slots) {
+        const p = past(slot, clock);
+        if (!p.inside || Math.abs(p.along) > 60) { was.delete(slot); continue; }
+        const car = seen.get(slot), before = was.get(slot);
+        expect(car, `car missing ${p.along.toFixed(1)} m past the line`).toBeDefined();
+        expect(car!.alpha).toBe(1);
+        if (before) {
+          expect(Math.abs(car!.y - before.y)).toBeLessThan(.3);          // 18 m of road at most 1.7 %
+          if ((before.along < 0) !== (p.along < 0)) passed++;
+        }
+        was.set(slot, { along: p.along, y: car!.y });
+      }
+    }
+    expect(passed).toBe(fleet.slots.length);
+    for (const c of fleet.courses) {
+      const { out, meet } = meets.get(c)!, sign = out ? -1 : 1, west = c.line.at(meet + sign * .05);
+      expect(Math.abs(westDeckHeight(west.x, west.z)! - c.height(meet))).toBeLessThan(.08);
+      // On the drawn deck the whole way to its landing.
+      for (let d = 1; d < 250; d += 5) { const p = c.line.at(meet + sign * d); expect(westDeckHeight(p.x, p.z), `${p.x} ${p.z}`).not.toBeNull(); }
+    }
+  } finally { on.west = false; l.dispose(); }
 });
 
 it('splits a line at the boards it crosses', () => {

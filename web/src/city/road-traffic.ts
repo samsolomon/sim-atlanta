@@ -18,7 +18,7 @@ import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
 
 import { streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
-import type { Span, Through, ThroughCourse } from './tiles/freeway-traffic';
+import type { Span, Through } from './tiles/freeway-traffic';
 
 declare const __CITY_STRIP__: boolean;
 const allowStreet = __CITY_STRIP__ || import.meta.env.MODE === 'test';
@@ -888,8 +888,8 @@ export class RoadTraffic {
   /** Road height at `s` on a lane, from its cached profile; null where no road is drawn. */
   private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
     if (allowStreet && lane.spans) {
-      const drawn = spanAt(lane.spans, s)?.drawn;
-      if (drawn) return drawn() ? (lane.course as ThroughCourse).height(s) : null;
+      const span = spanAt(lane.spans, s);
+      if (span?.drawn) return span.drawn() ? span.height!(s) : null;
     }
     const step = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
     if (allowStreet && lane.pages) lane = this.streetPage(lane,step);

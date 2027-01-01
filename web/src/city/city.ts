@@ -1504,10 +1504,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (trafficOptions) await inTasks(fleetSteps('connector', quality));
   // High camera builds: highway cars that carry on past x 1820 into the strip (#1484).
   let through: import('./tiles/freeway-traffic').ThroughFleet | undefined;
-  const pastDowntown = { viaduct: () => false, strip: () => !!bridge?.ready };
+  const pastDowntown: import('./tiles/freeway-traffic').Drawn = { viaduct: () => false, strip: () => !!bridge?.ready, west: () => false, westHeight: () => null };
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
       bridge && trafficOptions && !low && query.get('freewayTraffic') === '1') {
-    const { throughFleet } = await import('./tiles/freeway-traffic');
+    const [{ throughFleet }, { westDeckHeight }] = await Promise.all([import('./tiles/freeway-traffic'), import('./i85-west')]);
+    // R16's far form while its board is out, and the board itself until this layer is rebuilt with it.
+    pastDowntown.westHeight = (x, z, road) => {
+      const board = mosaic?.patches.get('r16')?.connectorBoard;
+      return board ? board.roadHeight(x, z, road) : westDeckHeight(x, z) ?? eastFar?.streetGrid('r16')?.groundAt(x, z) ?? eastFar?.railGround('r16', x, z) ?? null;
+    };
     through = await inTasks(throughFleet(pastDowntown));
   }
   let traffic = trafficOptions && new ConnectorTraffic(through ? { ...trafficOptions, through } : trafficOptions);
@@ -2184,6 +2189,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }) : undefined;
   if (eastFar) scene.add(eastFar.group);
   if (mosaic && eastFar) mosaic.ensureWest = eastFar.ensureWest;
+  pastDowntown.west = () => !!(mosaic?.areas.has('r16') || eastFar?.shows('r16'));
   pastDowntown.viaduct = () => !!(mosaic?.areas.has('east-s1') || eastFar?.shows('east-s1'));
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
