@@ -226,3 +226,29 @@ it('fits the shared five-sided winter veil to each planted trunk',async()=>{
     vi.unstubAllGlobals();
   }
 });
+
+it('samples the bus lamp sheet using the short east span and full north span',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {sheetIndex}=await import('./peachtree-study');
+    const east={minX:3000,minZ:-10500,maxX:3500,maxZ:-9700};
+    expect(sheetIndex(east,1001,113,400)).toBe(226+500*1001);
+    expect(sheetIndex(east,1001,500,800)).toBe(1001**2-1);
+    expect(sheetIndex({...east,minX:2200,maxX:3000},1001,400,400)).toBe(500+500*1001);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('joins only the two Phipps through routes for both snap and traffic lines',async()=>{
+  const {studyParts,throughRoad}=await import('./phipps-study');
+  const {roads}=(await import('../../src/city/tiles/traffic-paths.json')).default;
+  expect([...studyParts(roads,false)]).toEqual(roads);
+  const joined=[...studyParts(roads,true)].filter(p=>throughRoad(p.id));
+  expect(joined).toHaveLength(2);
+  for(const road of joined) {
+    const key=road.id.slice(0,-1);
+    const original=roads.filter(p=>p.id.startsWith(key));
+    expect(road.points).toEqual(original.flatMap(p=>p.grade==='is_tunnel'?p.points.slice(1,-1):p.points));
+  }
+  expect(throughRoad(undefined)).toBe(false);
+  expect(roads.filter(p=>p.name==='Lenox Road Northeast' && !throughRoad(p.id)).length).toBeGreaterThan(0);
+});

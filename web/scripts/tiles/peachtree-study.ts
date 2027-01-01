@@ -29,6 +29,12 @@ export function lidVeil(trees:Pack['trees'],area:Pick<Area,'groundAt'>,material:
   return veil;
 }
 
+// Edge leaves are 500 m across but still 800 m deep.
+export function sheetIndex(bounds:Area['bounds'],size:number,u:number,v:number) {
+  return Math.round(u*(size-1)/(bounds.maxX-bounds.minX))+
+    size*Math.round(v*(size-1)/(bounds.maxZ-bounds.minZ));
+}
+
 function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number,day:number) {
   const {left,top,count,triangles,data}=pack;
   if (left!==area.bounds.minX || top!==area.bounds.minZ) throw Error('Peachtree tile mismatch');
@@ -77,7 +83,7 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number,day:numb
       colour.lerp(new Color('#88755c'),winterWood(day));
     }
     if (pixels && layer<11) {
-      const k=Math.round(u*(size-1)/800)+size*Math.round(v*(size-1)/800);
+      const k=sheetIndex(area.bounds,size,u,v);
       const a=pixels[k*4+3]/255;
       // Surface lamps do not shine through the tunnel lid.
       const glow=a<.49 ? 0 : night*(2*(1-a))**2.2*Math.max(0,1-depth/5);
