@@ -11,7 +11,9 @@ An edge on a square's boundary with a lamp in reach is first cut to 3 m, from th
 alone, so both sides of a seam match; a test sweeps every edge two GA 400 or I-85 squares share. Decks are read as drawn
 (`decks-drawn.json`; rerun `decks.py` after changing a deck). Asphalt is lifted to 0.4, or its pool is black.
 GA 400 and I-85 go through the same code; I-85 has almost no lamp near it (6 triangles). Low has no
-road light. `strip_road.py` takes a lit GA 400 off again, so with the overlay on, GA 400 is unlit.
+road light. High's third and fourth squares wear Low's detail, so every square with GA 400 or I-85 has an
+`outer` mesh with High's road in it; the audit holds that mesh's road to High's, vertex for vertex.
+`strip_road.py` takes a lit GA 400 off again, so with the overlay on, GA 400 is unlit.
 
 **Where lamps stand.** A street lamp over a drawn deck or a GA 400 wall bank now carries that
 surface's height in `street-spots.json`. 24 lamps do, all on banks; until now their posts stood on
@@ -65,17 +67,32 @@ are the same with and without.
   threshold. Visible on GA 400 in the seam view.
 - Known: a face that halves to no area is dropped, a wall sliver about 1 cm thick.
 
-## State (bake 3, no GO yet)
+## Third and fourth squares (round 1 fix, `b6d033948`)
 
-**Code head:** `c1bfaf5cf`; only docs changed after it. Local: the coordinator pushes; PR #1442 is still at
-`bdd445d4d`.
+The review of `c7d61ae85` found those two slots drawing Low's unlit road. [Without, before and after](../log/road-light/third-square.webp),
+High night, `cam=2150,-10450,0,45,300`.
 
-**Left:** one full Codex review of the whole lighting function, not of a delta, before any GO. After any
-code change, rerun the checks above, the join peaks (two runs of each arm, both dates) and the stills.
+| High, third or fourth place | Triangles | Mesh bytes |
+|---|---:|---:|
+| 0/40/26 | +1,846 | +29,562 |
+| 0/40/27 | +298 | +4,908 |
+| 0/41/26 | +28 | +450 |
+| 0/41/27 | +2,349 | +38,262 |
+| 0/41/28 | +3,652 | +58,512 |
+| 0/41/29 | +2,475 | +39,802 |
 
-**For the PR body:** the two known items below, the unseated lamp as plausible, and the build-log entry
-under a "Build log" heading (never edit `docs/build-log.md`). Traffic work also touches
-`street-lamps.ts` (signal heads only); whoever opens a PR second rebases.
+Against Low's mesh, which those slots drew before. The High join peaks do not move: the measured routes hold
+no GA 400 square there. Low's triangles and draws are the same; its index names six more meshes, +2,491 bytes
+(+716 compressed), which shows as +12,656 bytes at the join peak. The pack is 3.3 MB larger on the server than
+without the light.
+
+Rerun on `b6d033948`: `tsc`, strip-off (0 leaks), `pnpm test` (web 4,076, worker 31), pipeline tests (56, 1
+skipped), audit, seam 0.000, `strip_road.py` over the new pack, join peaks twice per arm on both dates. The
+unlit arm is the merge-base's bake (main 9d474425a).
+
+## State (High only, after R89; no GO yet)
+
+Local until pushed. Main was frozen and is not merged past 9d474425a.
 
 ## Deploy
 
