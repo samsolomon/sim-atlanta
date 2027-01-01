@@ -20,6 +20,7 @@ export class BusTimetable {
   private readonly schedule: Schedule;
   private readonly timetables: TimetableFile['timetables'];
   private bayWindows?: BayWindows;
+  private bayGeometry?: BayGeometry;
 
   constructor(pack: BusTimetablePack, private readonly runBayWork: RunBayWork = runSync) {
     const timetables = this.timetables = pack.timetable.timetables.map(table => ({
@@ -38,8 +39,26 @@ export class BusTimetable {
     return this.schedule.projectionsAt(date).length > 0;
   }
 
+  prepareBays(date: Date, geometry: BayGeometry, signal?: AbortSignal) {
+    const timezone = this.timetables[0]?.timezone;
+    if (!timezone || signal?.aborted) return;
+    if (!this.bayWindows || this.bayGeometry !== geometry) {
+      const windows = this.bayWindows = new BayWindows(this.schedule, this.timetables,
+        [...this.schedule.stops.values()].filter(stop => isBay(stop.name)), geometry, this.runBayWork, signal);
+      this.bayGeometry = geometry;
+      signal?.addEventListener('abort', () => {
+        if (this.bayWindows !== windows) return;
+        this.bayWindows = undefined;
+        this.bayGeometry = undefined;
+      }, { once: true });
+    }
+    const [day] = serviceDays(date, timezone);
+    this.bayWindows.requestDay(day);
+    return day;
+  }
+
   at(date: Date, priority?: string | null, visible?: (lon: number, lat: number, prioritized: boolean) => boolean,
-    geometry?: BayGeometry): BusState[] {
+    geometry?: BayGeometry, signal?: AbortSignal): BusState[] {
     const buses: BusState[] = [];
     const busId = (id: string) => id.replace('marta-bus:trip:', 'marta:bus:trip:');
     const trips = this.schedule.trainsAt(date, undefined, visible && ((lon, lat, stopId, id) => {
@@ -47,17 +66,10 @@ export class BusTimetable {
       const bay = stop && isBay(stop.name) ? stop : undefined;
       return visible(bay?.lon ?? lon, bay?.lat ?? lat, busId(id) === priority);
     }));
-    let day: ReturnType<typeof serviceDays>[0] | undefined;
+    const day = geometry && this.prepareBays(date, geometry, signal);
     for (const trip of trips) {
-      if (geometry && trip.inferredLayover) {
-        day ??= serviceDays(date, this.timetables[0].timezone)[0];
-        this.bayWindows ??= new BayWindows(this.schedule, this.timetables,
-          [...this.schedule.stops.values()].filter(stop => isBay(stop.name)), geometry, this.runBayWork);
-        // Pick the uninterrupted part of the inferred wait from all service,
-        // including buses the caller's view filter omitted.
-        if (!this.bayWindows.ready(day) ||
-            (busId(trip.id) !== priority && !this.bayWindows.shows(day, trip.id))) continue;
-      }
+      if (geometry && trip.inferredLayover &&
+          (!day || !this.bayWindows?.shows(day, trip.id, busId(trip.id) === priority))) continue;
       const { tier, source, asOf } = trip.s;
       const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);
       const next = trip.nextStop ? this.schedule.stops.get(trip.nextStop) : undefined;

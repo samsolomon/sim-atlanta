@@ -495,13 +495,14 @@ const buses = new LiveBuses();
 let busTimetable: BusTimetable | undefined;
 let busTimetableLoad: Promise<void> | undefined;
 let busTimetableRetryAt = 0;
-function loadBusTimetable() {
+function loadBusTimetable(onReady: () => void) {
   if (busTimetable || busTimetableLoad || performance.now() < busTimetableRetryAt) return;
   busTimetableLoad = Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
     .then(([{ BusTimetable }, pack]) => {
       busTimetable = new BusTimetable(pack, work => {
-        void nextFrame().then(() => runBudgeted(work, { budgetMs: () => 3, nextFrame }));
+        void nextFrame().then(() => runBudgeted(work, { budgetMs: () => 6, nextFrame }));
       });
+      onReady();
     })
     .catch(() => { busTimetableRetryAt = performance.now() + 30_000; })
     .finally(() => { busTimetableLoad = undefined; });
@@ -873,8 +874,10 @@ async function openCity() {
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => clock.isRealTime() && !buses.timetableFallback() ? buses.current() : null,
       timetableBuses: (ms, priority, visible, geometry) => {
-        loadBusTimetable();
-        return busTimetable?.at(new Date(ms), priority, visible, geometry) ?? null;
+        loadBusTimetable(() => {
+          if (geometry) busTimetable?.prepareBays(clock.now(), geometry, abort.signal);
+        });
+        return busTimetable?.at(new Date(ms), priority, visible, geometry, abort.signal) ?? null;
       },
       busObservationNow: () => buses.observationNow(),
       follow,

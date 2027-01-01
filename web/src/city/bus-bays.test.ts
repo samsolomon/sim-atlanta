@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { BoxGeometry, MeshBasicMaterial } from 'three';
 import { expect, it } from 'vitest';
 import { makeProjector } from '../core/scene-data';
+import type { Build } from '../core/slice';
 import { BusTimetable, type BusTimetablePack } from '../sched/buses';
 import { feedEnd, serviceDays, serviceRuns, weekdayOf } from '../sched/time';
 import type { BusState } from '../model/types';
@@ -135,8 +136,10 @@ it.skipIf(!r92)('reserves Bay E even when the view filters out the departing bus
 });
 
 it.skipIf(!pack).each([['Friday', 4], ['Saturday', 5], ['Sunday', 6]] as const)(
-  'clears bus footprints at Lindbergh on %s', (day, weekday) => {
+  'clears bus footprints at Lindbergh on %s', async (day, weekday) => {
   const timetable = new BusTimetable(pack!);
+  const jobs: Build<void>[] = [];
+  const sliced = new BusTimetable(pack!, job => jobs.push(job));
   const buses = makeBuses();
   const end = Math.max(...pack!.timetable.timetables.map(table => feedEnd(table.services)));
   const back = (weekdayOf(end) - weekday + 7) % 7;
@@ -145,17 +148,25 @@ it.skipIf(!pack).each([['Friday', 4], ['Saturday', 5], ['Sunday', 6]] as const)(
   const midnight = serviceMidnight(localDate);
   const nextDay = new Date(Date.parse(localDate) + 86_400_000).toISOString().slice(0, 10);
   const seconds = (serviceMidnight(nextDay) - midnight) / 1000;
+  sliced.prepareBays(new Date(midnight), buses.bayGeometry);
+  const planning = jobs.shift()!;
+  while (!planning.next().done) {
+    for (let n = 0; n < 150; n++) if (planning.next().done) break;
+    await Promise.resolve();
+  }
   const hidden = new Map<string, number>();
   const initialDelay = new Map<string, number>();
   const shownWaiting = new Set<string>();
   const intervals = new Map<string, number>();
-  let reappearances = 0, stationPairs = 0, otherPairs = 0, standingSeconds = 0;
+  let reappearances = 0, stationPairs = 0, otherPairs = 0, standingSeconds = 0, slicedMismatches = 0;
   try {
     for (let second = 0; second < seconds; second++) {
       const date = new Date(midnight + second * 1000);
       const visible = (lon: number, lat: number) => buses.coversTimetablePoint(...project(lon, lat));
       const raw = timetable.at(date, undefined, visible);
-      const fixes = timetable.at(date, undefined, visible, buses.bayGeometry);
+      const fixes = sliced.at(date, undefined, visible, buses.bayGeometry);
+      const unsliced = timetable.at(date, undefined, visible, buses.bayGeometry);
+      if (fixes.length !== unsliced.length || fixes.some((bus, i) => bus.id !== unsliced[i].id)) slicedMismatches++;
       buses.update(fixes, second * 1000);
       const drawn = new Set(buses.positions.map(bus => bus.id));
       if (buses.positions.some(bus => bus.report.timetable?.bay)) standingSeconds++;
@@ -187,6 +198,8 @@ it.skipIf(!pack).each([['Friday', 4], ['Saturday', 5], ['Sunday', 6]] as const)(
       maxDelaySeconds: Math.max(0, ...delays), neverShownWaits: initialDelay.size - delays.length,
       hiddenSeconds: [...hidden.values()].reduce((sum, n) => sum + n, 0),
       maxHiddenSecondsPerTrip: Math.max(0, ...hidden.values()) });
+    expect(jobs).toHaveLength(0);
+    expect(slicedMismatches).toBe(0);
     expect(standingSeconds).toBeGreaterThan(3600);
     expect(stationPairs).toBe(0);
     expect(reappearances).toBe(0);

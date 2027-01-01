@@ -62,7 +62,7 @@ export class BayWindows {
   private windows = new Map<string, Window>();
 
   constructor(schedule: Schedule, tables: Table[], stops: Stop[], private readonly geometry: BayGeometry,
-    private readonly run: RunBayWork) {
+    private readonly run: RunBayWork, private readonly signal?: AbortSignal) {
     this.bays = stops.flatMap(stop => {
       const pose = geometry.pose(stop.lon, stop.lat, 0, true);
       return pose ? [{ stop, pose }] : [];
@@ -83,6 +83,7 @@ export class BayWindows {
       // The snap allowance plus a bus footprint fits inside this coarse search.
       const pad = 0.0006;
       for (let i = 1; i < path.cum.length; i++) {
+        if (i % 32 === 0) yield 'bus bay path';
         const x = path.coords[2 * i], y = path.coords[2 * i + 1];
         const a = path.coords[2 * i - 2], b = path.coords[2 * i - 1];
         if (!bays.some(({ stop }) => stop.lon >= Math.min(a, x) - pad && stop.lon <= Math.max(a, x) + pad &&
@@ -90,7 +91,7 @@ export class BayWindows {
         const start = path.cum[i - 1], end = path.cum[i];
         const steps = Math.max(1, Math.ceil((end - start) / 0.5));
         for (let step = 0; step < steps; step++) {
-          if (step % 32 === 0) yield 'bus bay path';
+          yield 'bus bay path';
           const lo = start + (end - start) * step / steps;
           const hi = start + (end - start) * (step + 1) / steps;
           const { lon, lat, heading } = pointAt(path, (lo + hi) / 2);
@@ -145,9 +146,9 @@ export class BayWindows {
     return passages;
   }
 
-  private *build(ymd: number): Build<Map<string, Window>> {
+  private *build(targetDay: number): Build<Map<string, Window> | undefined> {
     const windows = new Map<string, Window>();
-    const midnight = Date.UTC(Math.floor(ymd / 10000), Math.floor(ymd / 100) % 100 - 1, ymd % 100);
+    const midnight = Date.UTC(Math.floor(targetDay / 10000), Math.floor(targetDay / 100) % 100 - 1, targetDay % 100);
     const blockers: Window[][] = this.bays.map(() => []);
     const waits: Wait[] = [];
     for (let offset = -2; offset <= 1; offset++) {
@@ -157,8 +158,9 @@ export class BayWindows {
       for (const { table, end, patterns, waits: inferred } of this.tables) {
         const source = projectedSource(service, end);
         const runs = table.services.map(s => ymd > end ? serviceRunsRegular(s, source) : serviceRuns(s, source));
-        for (const [index, [pi, si, start]] of table.trips.entries()) {
-          if (index % 128 === 0) yield 'bus bay service';
+        for (const [pi, si, start] of table.trips) {
+          if (this.requestedDay !== targetDay || this.signal?.aborted) return;
+          yield 'bus bay service';
           if (!runs[si]) continue;
           const time = start + 86400 * offset;
           for (const { bay, window: [a, b] } of patterns[pi]) blockers[bay].push([time + a, time + b]);
@@ -170,6 +172,7 @@ export class BayWindows {
     }
     waits.sort((a, b) => a.window[0] - b.window[0] || a.id.localeCompare(b.id));
     for (const { bay, window, id } of waits) {
+      if (this.requestedDay !== targetDay || this.signal?.aborted) return;
       const visible = longest(window, blockers[bay]);
       windows.set(id, visible);
       if (visible[0] < visible[1]) {
@@ -184,12 +187,15 @@ export class BayWindows {
 
   private *prepare(): Build<void> {
     try {
-      yield* this.compile;
-      while (this.requestedDay !== this.day) {
+      for (const step of this.compile) {
+        if (this.signal?.aborted) return;
+        yield step;
+      }
+      while (!this.signal?.aborted && this.requestedDay !== this.day) {
         const day = this.requestedDay;
         const windows = yield* this.build(day);
         // A scrub while planning must never publish the obsolete service day.
-        if (day !== this.requestedDay) continue;
+        if (!windows || day !== this.requestedDay || this.signal?.aborted) continue;
         this.day = day;
         this.windows = windows;
       }
@@ -198,17 +204,24 @@ export class BayWindows {
     }
   }
 
-  ready(day: ServiceDay) {
+  requestDay(day: ServiceDay) {
+    if (this.signal?.aborted) return;
     this.requestedDay = day.ymd;
     if (this.day !== day.ymd && !this.working) {
       this.working = true;
       this.run(this.prepare());
     }
-    return this.day === day.ymd;
   }
 
-  shows(day: ServiceDay, id: string) {
+  shows(day: ServiceDay, id: string, priority: boolean) {
+    if (this.signal?.aborted || !this.day) return false;
     const window = this.windows.get(id);
-    return !window || (day.secs >= window[0] && day.secs < window[1]);
+    if (day.ymd === this.day) return priority || !window || (day.secs >= window[0] && day.secs < window[1]);
+    // Trip IDs include their service date. A previous map covers adjacent days,
+    // but a distant scrub cannot use it to admit any wait missing from the map.
+    if (!window) return false;
+    const utc = (ymd: number) => Date.UTC(Math.floor(ymd / 10000), Math.floor(ymd / 100) % 100 - 1, ymd % 100);
+    const elapsed = day.secs + (utc(day.ymd) - utc(this.day)) / 1000;
+    return priority || (elapsed >= window[0] && elapsed < window[1]);
   }
 }

@@ -96,6 +96,8 @@ it('keeps published buses visible while the requested service day is prepared', 
     table.at(new Date(`2027-01-${day}T01:02:30-05:00`), priority, undefined, geometry).map(bus => bus.id);
   const first = 'marta:bus:trip:0-90000-20261231';
   const published = 'marta:bus:trip:0-90060-20261231';
+  table.prepareBays(new Date('2027-01-01T01:02:00-05:00'), geometry);
+  expect(work).toHaveLength(1);
   expect(owners('01', first)).toEqual([published]);
   expect(owners('01')).toEqual([published]);
   expect(work).toHaveLength(1);
@@ -103,11 +105,36 @@ it('keeps published buses visible while the requested service day is prepared', 
   expect(owners('01')).toEqual([first, published]);
 
   // Start a new service day, then scrub back before publishing its plan.
-  expect(owners('02')).toEqual(['marta:bus:trip:0-90060-20270101']);
+  expect(owners('02')).toEqual(['marta:bus:trip:0-90000-20270101', 'marta:bus:trip:0-90060-20270101']);
   expect(owners('01')).toEqual([first, published]);
   runSync(work.shift()!);
   expect(owners('01')).toEqual([first, published]);
   expect(work).toHaveLength(0);
+});
+
+it('discards unfinished bay work when the strip is disposed', () => {
+  const fixture = structuredClone(pack);
+  fixture.timetable.timetables[0].patterns[0].layoverFrom = 140;
+  const jobs: Build<void>[] = [];
+  const table = new BusTimetable(fixture, job => jobs.push(job));
+  const clock = new Date('2027-01-01T01:02:30-05:00');
+  const geometry = {
+    pose: (_lon: number, _lat: number, _heading: number, standing: boolean) =>
+      standing ? { x: 0, z: 0, a: 0 } : null,
+    overlaps: () => true,
+  };
+  const leaving = new AbortController();
+  table.prepareBays(clock, geometry, leaving.signal);
+  const job = jobs.shift()!;
+  expect(job.next().done).toBe(false);
+  leaving.abort();
+  expect(job.next().done).toBe(true);
+  expect(table.at(clock, undefined, undefined, geometry, leaving.signal)).toEqual([]);
+
+  const returning = new AbortController();
+  expect(table.at(clock, undefined, undefined, geometry, returning.signal)).toEqual([]);
+  runSync(jobs.shift()!);
+  expect(table.at(clock, undefined, undefined, geometry, returning.signal)).toHaveLength(1);
 });
 
 it('filters before building bus reports using the drawn bay and the priority trip', () => {
