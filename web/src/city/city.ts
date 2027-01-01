@@ -1,5 +1,6 @@
 import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
+import { warmPaperPasses } from './tiles/paper-warm';
 import { loadingGround } from './tiles/loading-ground';
 import { brookwoodPreset, insideR16, StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
@@ -529,6 +530,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? (await import('./tiles/bridge')).dormant(__CITY_STRIP_PIN__, __CITY_STRIP_MASK__, quality, options.signal)
     : undefined;
   if (__CITY_STRIP__ && bridge && mosaic) mosaic.bridge = bridge;
+  const warmPaper = __CITY_STRIP__ && bridge && low && options.whiteModel === 'paper' &&
+    !perfOverrides.prewarmOff && !options.follow?.active && !options.selected?.();
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
@@ -1251,6 +1254,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         world.group.add(platforms.group);
       }
     });
+    // Fill the schedule's service-day and terminal caches between boot stages.
+    // The frame still samples the current clock and live feed for every pose.
+    if (__CITY_STRIP__ && warmPaper) await build('train schedule', () => { options.trains(); });
     const deckLights = grid && slabApplies(grid.manifest);
     await build('lights', () => world.buildLights(terrain?.board, terrain && onSlab(grid!.manifest, terrain.groundAt),
       terrain ? (x,z) => inConnectorLanes(x,z) || (!!deckLights && underSouthRamp(x,z)) : undefined));
@@ -2687,6 +2693,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (gtao) gtao.enabled = !perfOverrides.nopass.has('gtao');
     if (aoBlend) aoBlend.enabled = !perfOverrides.nopass.has('gtao');
   }
+  if (__CITY_STRIP__ && warmPaper && !perfOverrides.postOff) {
+    warmPaperPasses(renderer, composer, tilt > 0.01 && !perfOverrides.nopass.has('tilt') ? [ink, hts] : [ink]);
+  }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
   resize();
@@ -3583,7 +3592,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.followId = options.follow?.vehicle?.kind === 'train' ? options.follow.vehicle.id : null;
-    trains.update(states, atm.dark);
+    // The paper frame conceals the entire train group. Allow the first
+    // CQ400 geometry build on the next update, before any colour frame.
+    if (!(__CITY_STRIP__ && warmPaper && !firstFrame && whiteModel?.phase === 'white' &&
+        !options.follow?.active && !options.selected?.())) trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
     trains.surfaceCars += streetcar.update(states, atm.dark);
     if (brookwood) {
