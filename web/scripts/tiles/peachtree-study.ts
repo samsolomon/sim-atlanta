@@ -23,12 +23,29 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   const indices=new Uint16Array(3*triangles);
   const colour=new Color(), size=sheet.width;
   const pixels=night ? sheet.getContext('2d')!.getImageData(0,0,size,size).data : null;
+  // The station approach crosses the steep shoulder of the upper road.
+  // Grade the bus lane between its own endpoints instead of copying that
+  // shoulder into the tunnel. Match the full width at both surface joins.
+  const bus=pack.ramps.length===2;
+  const profile=bus ? [...pack.ramps[0],...pack.ramps[1].slice().reverse()].map(([x,z])=>
+    ({x,z,y:area.groundAt(x,z)!})) : [];
+  function busGrade(x:number,z:number,ground:number) {
+    for (let i=1;i<profile.length;i++) {
+      const a=profile[i-1], b=profile[i], dx=b.x-a.x, dz=b.z-a.z;
+      const t=((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz);
+      if (t>1 && i<profile.length-1) continue;
+      const mix=Math.max(0,Math.min(1,i===1 ? t*4 : i===profile.length-1 ? (1-t)*4 : 1));
+      return ground+mix*(a.y+(b.y-a.y)*t-ground);
+    }
+    return ground;
+  }
   for (let i=0;i<count;i++) {
     const u=word(5*i)/50, v=word(5*i+2)/50, layer=raw.charCodeAt(5*i+4);
     const x=left+u, z=top+v, y=area.groundAt(x,z);
     if (y==null || layer>=heights.length) throw Error('Peachtree outside sharp terrain');
     const depth=(pack.depths[i]??0)/100;
-    positions.set([x,y+heights[layer]-depth,z],3*i);
+    const floor=bus && layer!==6 ? busGrade(x,z,y) : y;
+    positions.set([x,floor+heights[layer]-depth,z],3*i);
     normals[3*i+1]=127;
     colour.set(surfaces[layer]).multiplyScalar(layer>=9 ? 1 : 1-.55*(depth/5)**3);
     if (pixels && layer<11) {
@@ -39,11 +56,11 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
       colour.g*=1+15.6*glow;
       colour.b*=1+2.5*glow;
     }
-    if (night && (layer===5 || layer===7 || layer===11 || layer===14 || layer===15)) {
+    if (night && (layer===5 || layer===8 || layer===7 || layer===11 || layer===14 || layer===15)) {
       let intensity=layer===15 ? 55 : 0;
       for (const ramp of pack.ramps) {
         const [a,b]=ramp.at(-1)!;
-        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/87)*(layer===5 ? 88 : 8));
+        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/87)*(layer===5 ? (bus ? 48 : 88) : layer===8 ? 22 : 8));
       }
       colour.r*=1+night*intensity;
       colour.g*=1+night*intensity*.56;
