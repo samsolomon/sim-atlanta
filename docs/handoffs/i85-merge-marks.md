@@ -15,4 +15,4 @@ High only. Two rows of I-85's lane dashes were missing at City (2712, −7178), 
 
 To repack: `mainline_pack.py KIT-LOW PIERS INPUT i85`, then `i85_feet.py … --seat`, then `lane_table.py`. Use the kit outputs of the bake 3 road stage. GA 400's pack must come out unchanged.
 
-Not covered: thinner cracks, and about ten wide spots under a metre long. High's two heaviest squares stand at 10,299 of 10,300 triangles, so there is no room for them.
+Not covered: thinner cracks, and about ten wide spots under a metre long. High's two heaviest squares stand at 10,299 of 10,300 triangles, so there is no room for them. `i85-road.md` lists where savings could come from.
