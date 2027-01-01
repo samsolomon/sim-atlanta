@@ -36,12 +36,19 @@ export function fanLines() {
 // first clear cross sections south of the junction. Their shared node
 // and the NR point use the through road tangent, as in the pocket.
 const leadCut=7, curveCut=1;
+// At lead point 7 the ballast shoulders still overlap. Keep both roads
+// on the common grade up to the same z, where both wall pairs are clear.
+const [lx,lz]=armourWorld(northLead[leadCut]);
+const [sx,sz]=armourWorld(northLead[leadCut-1]);
+const returnCut=armourWorld(returnLeg[curveCut]);
+const fraction=(returnCut[1]-lz)/(sz-lz);
+const split:P2=[lx+fraction*(sx-lx),returnCut[1]];
 export function northTurnout(nr:P2[]) {
   const approach=northLead.slice(leadCut).reverse().map(armourWorld);
   const join=nr.find(([x,z])=>Math.hypot(x-approach[0][0],z-approach[0][1])<.02);
   if(!join) throw Error('Missing Armour turnout on NR');
   approach[0]=join;
-  return [approach,[approach[approach.length-2],armourWorld(returnLeg[curveCut])]];
+  return [[...approach,split],[approach[approach.length-2],returnCut]];
 }
 
 const padHead=landOriginY+249.6+.24+.07;
@@ -115,15 +122,16 @@ export function drawFan(body:Builder, high:boolean, north=true) {
       const f=s/line.length;
       return y+(armourRailhead(line,line.length)-bed(line.at(line.length).z)-.07)*f*f;
     }
+    const cut=line===lead ? leadCut : curveCut;
+    const end=line===lead ? split : returnCut;
+    const start=line===lead ? line.pts[leadCut] : line.pts[0];
     function edge(s:number, offset:number, lift:number) {
-      const p=line.at(s);
-      const cut=line===lead ? leadCut : curveCut;
       if(s===line.cum[cut]){
-        const other=line.pts[line===lead ? cut+1 : cut-1];
-        const scale=Math.hypot(1,(other[0]-p.x)/(other[1]-p.z));
+        const scale=Math.hypot(1,(end[0]-start[0])/(end[1]-start[1]));
         const side=line===lead ? -1 : 1;
-        return [p.x+side*offset*scale,bed(p.z)+.07+lift,p.z];
+        return [end[0]+side*offset*scale,bed(end[1])+.07+lift,end[1]];
       }
+      const p=line.at(s);
       return [p.x+p.nx*offset,top(s)+lift,p.z+p.nz*offset];
     }
     function band(a:number,b:number,c:number,w:number,y:number,colour:string) {
