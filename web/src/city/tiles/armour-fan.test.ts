@@ -179,8 +179,7 @@ it.each(['low','high'] as const)('lights the embedded yard roofs including the m
       for(let k=start*3;k<end*3;k++) {
         const i=index!.getX(k);
         if(color.getX(i)>day[i]*2) {
-          if(tier==='low' && set!==way.yardSets[0])
-            expect(way.mesh.geometry.attributes.normal.getY(i)).toBeGreaterThan(.99);
+          expect(way.mesh.geometry.attributes.normal.getY(i),set.id).toBeGreaterThan(.99);
           lit++;
         }
       }
