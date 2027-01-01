@@ -1,3 +1,4 @@
+import { runSync } from '../../core/slice';
 import { trackColours, simplifyRings, type RailDraw } from './buckhead-bores';
 import type { P2 } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
@@ -178,10 +179,15 @@ function supportAt(z: number) {
 
 // One bit per cap. A cap is safe only when both feet clear the road and rail.
 export function goldSupportMask(clear: PierClear) {
+  return runSync(goldSupportSteps(clear));
+}
+
+export function* goldSupportSteps(clear: PierClear) {
   let mask = 0;
   for (const [i,z] of supports.entries()) {
     const {feet,dx,dz} = supportAt(z);
     if (feet.every(({u,v})=>clear(u,v,dx,dz,.65,.8))) mask |= 1 << i;
+    if (i % 4 === 3) yield 'Gold supports';
   }
   return mask;
 }

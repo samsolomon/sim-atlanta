@@ -225,6 +225,64 @@ function packedFixture(land = new Uint8Array(13), detail = false) {
   return {...f, url, png, drawImage, getImageData, createRadialGradient};
 }
 
+it.each([false, true])('keeps the packed atlas private through the last rail section, cancel = %s', async cancel => {
+  const {host, pin, get} = packedFixture();
+  const rt = new StripRuntime(pin, host, 'low', get);
+  vi.stubGlobal('location', { search: '' });
+  const owner = new AbortController(), frame = deferred<FrameRequestCallback>();
+  const closed = vi.fn(), finish = vi.fn();
+  const now = vi.spyOn(performance, 'now');
+  try {
+    await rt.bounds();
+    const indices = rt.selection.total();
+    const work = rt.base(owner.signal, undefined, function* () {
+      const start = performance.now();
+      vi.stubGlobal('requestAnimationFrame', frame.resolve);
+      now.mockReturnValue(start + 20);
+      try {
+        yield 'supports';
+        finish();
+      } finally { closed(); }
+    });
+    const resume = await frame.promise;
+    expect(rt.atlas).toBeFalsy();
+    expect(host.upload).not.toHaveBeenCalled();
+    expect(rt.selection.total().bytes).toBeGreaterThan(indices.bytes);
+    if (cancel) owner.abort();
+    resume(performance.now());
+    if (cancel) {
+      await expect(work).rejects.toThrow();
+      await vi.waitFor(() => expect(rt.selection.total()).toEqual(indices));
+      expect(finish).not.toHaveBeenCalled();
+      expect(host.upload).not.toHaveBeenCalled();
+      expect(rt.atlas).toBeFalsy();
+    } else {
+      await work;
+      expect(finish).toHaveBeenCalledOnce();
+      expect(host.upload).toHaveBeenCalledOnce();
+      expect(rt.atlas).toBeTruthy();
+    }
+    expect(closed).toHaveBeenCalledOnce();
+  } finally { now.mockRestore(); rt.dispose(); }
+});
+
+it('honours the unsliced comparison for packed rail sections', async () => {
+  const {host, pin, get} = packedFixture();
+  const rt = new StripRuntime(pin, host, 'low', get);
+  vi.stubGlobal('location', { search: '?slice=0' });
+  const now = vi.spyOn(performance, 'now');
+  const frame = vi.fn();
+  try {
+    await rt.base(undefined, undefined, function* () {
+      vi.stubGlobal('requestAnimationFrame', frame);
+      now.mockReturnValue(performance.now() + 20);
+      yield 'supports';
+    });
+    expect(frame).not.toHaveBeenCalled();
+    expect(host.upload).toHaveBeenCalledOnce();
+  } finally { now.mockRestore(); rt.dispose(); }
+});
+
 it("draws a row's own far ground beside rows on the shared one", async () => {
   const {host,root,pin,get,files,store,put} = packedFixture();
   const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
@@ -980,7 +1038,7 @@ it('passes Low pier approvals from the packed atlas callback into the Gold deck'
   const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
   // This fixture has no road packet. The pinned test checks the actual
   // footprints. Here give the packed callback every approval.
-  const approval = vi.spyOn(clearance,'goldClearance').mockReturnValue(0xfffff);
+  const approval = vi.spyOn(clearance,'goldClearanceSteps').mockImplementation(function* () { return 0xfffff; });
   try {
     await bridge.prepare();
     expect(approval).toHaveBeenCalledTimes(1);

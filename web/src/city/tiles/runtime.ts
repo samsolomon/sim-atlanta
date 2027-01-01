@@ -1,3 +1,4 @@
+import { nextFrame, runBudgeted, runSync, sliceBudget, type Build } from '../../core/slice';
 // #region lab-models
 import { placeLabModels, replaceLabShells } from './lab-models';
 declare const __CITY_LAB_MODELS__: boolean;
@@ -296,7 +297,7 @@ export class StripRuntime {
     this.selection.release(id);
   };
 
-  async base(owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, beforeUpload?: (atlas: Atlas)=>void) {
+  async base(owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, beforeUpload?: (atlas: Atlas)=>Build<void>) {
     const { strip } = await this.indices();
     if (this.parents) return;
     if (this.host.packing) return this.select(0, 0, true, owner, reserve, false, beforeUpload);
@@ -328,7 +329,7 @@ export class StripRuntime {
     }, owner);
   }
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>Build<void>): Promise<void> {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
@@ -497,7 +498,20 @@ export class StripRuntime {
           };
           group.add(atlas.road.mesh);
         }
-        if (atlas) beforeUpload?.(atlas);
+        if (atlas && beforeUpload) {
+          // The opening ticket owns both the road arrays and the unpublished
+          // way until the last support is seated. Abort closes the generator.
+          const build = beforeUpload(atlas);
+          const budget = sliceBudget();
+          try {
+            if (!budget) runSync(build);
+            else await runBudgeted(build, {
+              budgetMs: rest => Math.min(8, budget(rest)),
+              nextFrame: async () => { await nextFrame(); signal.throwIfAborted(); },
+            });
+          } finally { build.return(); }
+          signal.throwIfAborted();
+        }
         await this.host.upload(group, signal);
         const measured = { ...resident, draws: resident.draws-saved,
           triangles: resident.triangles - (atlas?.skyline.omittedTriangles ?? 0) };
