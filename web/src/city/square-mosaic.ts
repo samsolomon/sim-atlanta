@@ -270,11 +270,11 @@ export class SquareMosaic {
   // Consecutive sections can keep building true across a mount. Offer the
   // next far poll one turn, never a backlog of turns saved during a drag.
   private farTurn = false;
-  sectionMounted() { this.farTurn = true; }
-  takeFarTurn(following: boolean, dragging: boolean, stillMs: number) {
+  wideOpening(target: Point, opening: Point | undefined | null, covered: boolean, following: boolean, dragging: boolean, stillMs: number) {
     const turn = this.farTurn;
     this.farTurn = false;
-    return turn && !following && !dragging && stillMs >= 1000;
+    return (turn && !following && !dragging && stillMs >= 1000) ||
+      (!!opening && this.atDirectOpening(target, opening, covered, following));
   }
   atDirectOpening(target: Point, opening: Point, covered: boolean, following: boolean) {
     return covered && !following && !this.touched && !!this.direct && this.direct !== 'r16' &&
@@ -633,7 +633,7 @@ export class SquareMosaic {
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
         mounted(added, reached ? p : undefined);
-        if (__CITY_STRIP__ && added.size) this.sectionMounted();
+        if (__CITY_STRIP__ && added.size) this.farTurn = true;
         // A fling may stop several rows past this parent. Continue from the
         // newest position without queuing any move back to an earlier one.
         const t = this.lastTarget;

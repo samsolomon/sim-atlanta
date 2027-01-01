@@ -2200,13 +2200,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const rows = ['r16', ...square.eastRows] as const;
     const boards = rows.map(id => ({ id, bounds: square.boardBounds[id] }));
     const all = perfOverrides.eastFarAll;
-    const following = !!options.follow?.active;
-    const settled = __CITY_STRIP__ && mosaic.takeFarTurn(following, sliceInput.dragging, performance.now() - sliceInput.inputAt);
     return { orbitM: all ? 0 : orbitM, visible: all ? [...rows] : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
       built: rows.filter(id => mosaic.areas.has(id)), busy: mosaic.building,
-      // A direct link has its paper backing and the requested board. Recheck
-      // the camera at dispatch so an input during backfill cancels this priority.
-      wideOpening: settled || (__CITY_STRIP__ && !!opening && mosaic.atDirectOpening(own, opening, directCover, following)),
+      // Recheck motion at dispatch, including glides after input ends.
+      wideOpening: __CITY_STRIP__ && mosaic.wideOpening(own, opening, directCover,
+        !!options.follow?.active, sliceInput.dragging, performance.now() - sliceInput.inputAt),
       colour: firstFrame && (!whiteModel || whiteModel.phase === 'done') };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
