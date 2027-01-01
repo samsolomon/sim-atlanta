@@ -1,3 +1,4 @@
+import { terminalClearance } from './atlanta-terminal';
 import { breathe } from '../../core/slice';
 import { FAR_CROWN_SHADES, farCrown } from '../../landscape/far-crown';
 import { cellRandom } from '../../vignette/geom';
@@ -57,7 +58,7 @@ export class CrownReplay {
     for (let p=0; p<this.data.byteLength; p+=6) {
       const u = this.data.getUint16(p,true)/10-1000, v = this.data.getUint16(p+2,true)/10-11300;
       const r = this.data.getUint8(p+4)/10;
-      if (u+r>x && u-r<right && v+r>z && v-r<bottom) indices.push(p/6);
+      if (u+r>x && u-r<right && v+r>z && v-r<bottom && !terminalClearance(u,v,r)) indices.push(p/6);
     }
     this.count += indices.length;
     if (indices.length>2048 || this.count>18000) throw Error('Strip crown budget');

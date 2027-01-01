@@ -1,3 +1,4 @@
+import { paintTerminal } from './atlanta-terminal';
 import { paintArmour } from './armour-ground';
 import { paintCut } from './north-crossings';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorSpace } from 'three';
@@ -16,7 +17,7 @@ export function layout(setting: Packing, corners = false) {
   const width = setting === 'mixed' ? 864 : setting === 'uniform' ? 768 : 1152;
   const height = setting === 'mixed' ? 576 : width;
   const patches = corners && setting==='mixed';
-  return { width, height:height+(patches ? 40 : 0), patches, cell(row: Row) {
+  return { low: setting!=='high', width, height:height+(patches ? 40 : 0), patches, cell(row: Row) {
     const col = (row.coverage[0]+1000)/800, line = (row.coverage[1]+11300)/800;
     if (setting === 'mixed') {
       // A nine-by-six grid. Six double-size join cells fill the upper left.
@@ -69,7 +70,7 @@ function surface(width: number, height: number, read = false, night: Night = { v
 
 // Packet UVs are addresses in the original 65535 m board, north at the top.
 // Match the study's half-texel inset and extend its last interior road pixel.
-export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night, armourYard=false) {
+export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night, armourYard=false, low=false) {
   const size = bitmap.width;
   const slot = surface(size,size,false,night);
   const {ctx,map} = slot;
@@ -83,6 +84,7 @@ export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night, armourY
     ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
   }
   paintRim(ctx,row,0,0,size);
+  paintTerminal(ctx,row.coverage,0,0,size,low);
   map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
   map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
   return { material: slot.material, release: slot.release };
@@ -123,6 +125,7 @@ export class Atlas {
     if(this.armourYard) paintArmour(this.sheet.ctx,row.coverage,x,y,size);
     paintCut(this.sheet.ctx,row,x,y,size);
     paintRim(this.sheet.ctx,row,x,y,size);
+    paintTerminal(this.sheet.ctx,row.coverage,x,y,size,this.plan.low);
   }
   add(row: Row, land: BufferGeometry, bitmap: ImageBitmap) {
     this.drawBase(row,bitmap);

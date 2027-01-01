@@ -1,3 +1,4 @@
+import { drawTerminalRails, terminalTriangles } from './atlanta-terminal';
 import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
@@ -28,7 +29,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
   const railAllowance = armour?.pilot ? (armour.tier==='high' ? 1782 : 314) : 0;
-  const limit = wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
+  const limit = (ledger ? terminalTriangles[ledger.tier] : 0) + wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
   const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
@@ -220,6 +221,25 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
+  // Stay in the resident prefix even when R16 owns the southern suffix.
+  const terminalStart=vertices;
+  // Low also receives its first ground revision before the first draw.
+  // The two rails advance in parallel. On each straight chord reuse
+  // the previous far pair (d,c) as the next near pair (a,b). A bend
+  // starts fresh because its lateral offsets have changed.
+  const ends=[-1,-1];
+  if (ledger) drawTerminalRails((a,b,c,d,colour,edge,join)=>{
+    quad(a,b,c,d,colour);
+    if (edge===undefined) return;
+    if (join) {
+      const last=ends[edge], base=vertices-4;
+      for (const field of [positions,normals,colours.array]) field.copyWithin(3*base,3*(base+2),3*vertices);
+      indices.set([last+1,last,base,last+1,base,base+1],count-6);
+      vertices-=2;
+    }
+    ends[edge]=vertices-2;
+  },high ? high.ground : ()=>-78.3,!!high);
+  const terminalEnd=vertices;
   // Only weld static freight. Moving sleepers, yard trains and lamps
   // must never share a vertex with it. Match the packed attributes exactly.
   const freightStart = vertices;
@@ -314,6 +334,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   // sleeper writes alongside the yard and lamp range without growing a list.
   function markRange(attr: BufferAttribute, start: number, length: number) {
     const end = start + length;
+    if (attr.updateRanges.some(r => r.start <= start && r.start + r.count >= end)) return;
     const pending = attr.updateRanges.find(r => r.start + r.count === end);
     if (pending) {
       pending.start = Math.min(pending.start, start);
@@ -393,6 +414,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for (const name of ['position','normal','color']) {
       const attr = g.getAttribute(name) as BufferAttribute;
       attr.clearUpdateRanges();
+      // An empty list means a full upload only until the next partial write.
+      // Keep the entire restore pending through reclaim and culled frames.
+      attr.addUpdateRange(0,attr.array.length);
       attr.needsUpdate = true;
     }
     ledger!.release(approachTicket);
@@ -514,9 +538,24 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     }
     submit();
   }
+  let terminalRevision = -1;
+  function updateTerminal(generation:number, ground:GroundAt) {
+    if (terminalStart===terminalEnd || terminalRevision===generation) return;
+    terminalRevision=generation;
+    const p=g.getAttribute('position') as BufferAttribute;
+    // The same profile seats the deck, ties and rails. Replay only the
+    // heights into their contiguous resident range when terrain swaps.
+    let i=terminalStart;
+    drawTerminalRails((a,b,c,d,_colour,_edge,join)=>{
+      if (!join) { p.setY(i++,a[1]); p.setY(i++,b[1]); }
+      p.setY(i++,c[1]); p.setY(i++,d[1]);
+    },ground,!!high);
+    markRange(p,terminalStart*3,(terminalEnd-terminalStart)*3);
+    p.needsUpdate=true;
+  }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, yardBatch, stations, ribbon, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, yardBatch, stations, ribbon, night, updateTerminal, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){if(on) releaseApproach(); r16=on; submit();},
