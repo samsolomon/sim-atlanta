@@ -164,6 +164,8 @@ export class CityBuses {
       if (run.direction === -1) heading += Math.PI;
       const angle = want === null ? 0 : want - heading;
       if (run.direction && Math.cos(angle) < 0) continue;
+      // GTFS supplies the path tangent. A perpendicular street cannot carry that sample.
+      if (b.timetable && !bay && Math.abs(Math.cos(angle)) < 0.5) continue;
       const score = d + 15 * Math.abs(Math.sin(angle));
       if (best && score >= best.score - 0.001) continue;
       if (Math.cos(angle) < 0) heading += Math.PI;

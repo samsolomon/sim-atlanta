@@ -58,6 +58,16 @@ describe('CityBuses', () => {
     expect(b.positions.map(p => p.id)).toEqual(['live']);
   });
 
+  it('omits a timetable sample when the only nearby street is perpendicular to the trip', () => {
+    const run: TransportRun = { kind: 'ground', cls: 'primary', pts: [[-100, 0], [100, 0]] };
+    const b = new CityBuses({ runs: [run], groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds });
+    const sample = fix('turn', 40, 3, t, 0);
+    expect(b.snap(sample)).not.toBeNull();
+    expect(b.snap({ ...sample, at: null, timetable: {} })).toBeNull();
+    expect(b.snap({ ...fix('turn', 40, 3, t, 90), at: null, timetable: {} })).not.toBeNull();
+    b.dispose();
+  });
+
   it('places Lindbergh dwell fixes on the painted north loop', () => {
     const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
       bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });

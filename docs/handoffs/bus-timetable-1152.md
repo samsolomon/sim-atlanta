@@ -22,12 +22,12 @@ the web type check and release CI passed at implementation head `bf8f382fe`. The
 and inferred service, timetable cards, berth snapping, instance limits and
 return to live.
 
-## Verification with the R88 release overlay
+## Verification with the R89 release overlay
 
-The camera-test build of `a91892135` replayed R88 release data from
-`3a2f94fef`, road pin `c6285d53`, the refreshed scene bakes and the new
+The camera-test build of `f094388fa` replayed R89 release data from
+`ccc7e3472`, road pin `c6285d53`, the refreshed scene bakes and the new
 2,390,550-byte bus pack (457,808 bytes gzip). The data build, 32 Rust tests,
-29 focused web tests, type check and three scene bakes passed.
+46 focused web tests, type check and three scene bakes passed.
 
 [Low daylight](../log/bus-timetable-1152/low-day.webp) and
 [High daylight](../log/bus-timetable-1152/high-day.webp) show the
@@ -49,7 +49,15 @@ detached, so its costs are a separate sample.
 | High timetable | Mounted | 1 | 2,814,904 | 91 | 2,188,025 | 212 | 98 |
 | High live | Detached | 1 | 1,304,451 | 80 | 1,326,659 | 158 | 97 |
 
-Head CI and coordinator approval are pending. Simultaneous live and
+The browser sampled all five published berths: A, C, D, E and F. At
+Five Points, Route 23 made the GTFS turns onto successive streets. At a
+nearby unsupported stretch, the replay exposed a 180° change when the
+parallel street could be matched perpendicular to the GTFS tangent.
+Timetable fixes now require a street within 60° of that tangent. The
+existing live guard and stationary bay placement keep their behavior.
+
+Head CI, the base and head performance comparison, and coordinator
+approval are pending. Simultaneous live and
 timetable fleets belong to PR 2.
 
 ## Live guard replay
