@@ -34,7 +34,19 @@ The cap did not move, so the cars past the line come out of the other roads. Two
 - R16 unloaded: I-20 goes from 26.5 to 12.4 at the peak and from 6.8 to 1.6 at 03:00.
 - Only downtown loaded: the Connector goes from 114 to 97 before the strip loads, and to 82 after.
 
+## Checked on ba318acee
+
+- All web tests pass (4,431; 32 skipped), and so does `web/scripts/tiles/traffic-clipping.mjs`.
+- 200 frames on release 91's data: the followed car is there, solid and unchanged in each.
+- 96 programs with the switch on and off. Draws rise by 0 to 3 in five poses (0 at City (1000, -6900),
+  the pose near High's draw limit). The most triangles added in a pose is 7,348.
+- Codex reviewed it twice. All five findings were confirmed and fixed; the last two fixes have tests or a
+  type check but no third review.
+
 ## Limits
+
+- No picture shows R16 and East S1 both in their far forms with the line on screen: East S1 loads as the
+  camera gets that close. A test covers that case.
 
 - Cars past the line are sparse: about 17 over 4 km of two highways at the peak.
 - Other roads that cross near x 1820 (Buford-Spring and GA 13 ramps) still end there.
