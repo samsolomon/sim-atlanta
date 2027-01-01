@@ -1504,7 +1504,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (trafficOptions) await inTasks(fleetSteps('connector', quality));
   // High camera builds: highway cars that carry on past x 1820 into the strip (#1484).
   let through: import('./tiles/freeway-traffic').ThroughFleet | undefined;
-  const pastDowntown: import('./tiles/freeway-traffic').Drawn = { viaduct: () => false, strip: () => !!bridge?.ready, west: () => false, westBoard: () => false, westHeight: () => null };
+  const pastDowntown: import('./tiles/freeway-traffic').Drawn = { viaduct: () => false, strip: () => !!(bridge?.ready && bridge.runtime.atlas?.road), west: () => false, westBoard: () => false, westHeight: () => null };
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
       bridge && trafficOptions && !low && query.get('freewayTraffic') === '1') {
     const [{ throughFleet }, { westDeckHeight }] = await Promise.all([import('./tiles/freeway-traffic'), import('./i85-west')]);

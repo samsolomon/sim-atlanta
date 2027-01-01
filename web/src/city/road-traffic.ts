@@ -406,7 +406,7 @@ export function edgeFade(spans: readonly Span[], s: number, half: number) {
   let a = at, b = at;
   while (shown(spans[a - 1]) && spans[a].from - spans[a - 1].to < .01) a--;
   while (shown(spans[b + 1]) && spans[b + 1].from - spans[b].to < .01) b++;
-  return Math.min(1, spans[a].open ? 1 : (s - half - spans[a].from) / EDGE_FADE, spans[b].open ? 1 : (spans[b].to - s - half) / EDGE_FADE);
+  return Math.min(1, spans[a].open === 'from' ? 1 : (s - half - spans[a].from) / EDGE_FADE, spans[b].open === 'to' ? 1 : (spans[b].to - s - half) / EDGE_FADE);
 }
 
 /** A clock-seekable, illustrative layer. Source volumes describe typical demand.

@@ -18,10 +18,10 @@ const R16: Bounds = { minX: -1000, maxX: WEST, minZ: SEAM, maxZ: -5700 };
 const SEED = 97153;
 
 /**
- * A stretch of a lane, in metres along it. Without `drawn` it is downtown's road; `open` runs on past the map's edge.
+ * A stretch of a lane, in metres along it. Without `drawn` it is downtown's road; `open` is the end that runs on past the map's edge.
  * While `cached` holds, the layer's own road heights serve and `height` is not asked.
  */
-export interface Span { from: number; to: number; drawn?(): boolean; open?: boolean; cached?(): boolean; height?(s: number): number | null }
+export interface Span { from: number; to: number; drawn?(): boolean; open?: 'from' | 'to'; cached?(): boolean; height?(s: number): number | null }
 export interface ThroughCourse extends TrafficCourse { height(s: number): number }
 /** The fleet on one layer's boards: where each lane shows, and the most of these cars there at once. */
 export interface Through { fleet: ThroughFleet; spans: ReadonlyMap<TrafficCourse, Span[]>; cars: number }
@@ -107,7 +107,7 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
       } };
     parts.set(course, { meet, own: out ? [0, meet] : [meet, line.length],
       viaduct: { from: Math.min(meet, seam), to: Math.max(meet, seam), drawn: () => drawn.viaduct(), height: course.height },
-      strip: { from: out ? seam : 0, to: out ? line.length : seam, drawn: () => drawn.strip(), height: course.height, open: true } });
+      strip: { from: out ? seam : 0, to: out ? line.length : seam, drawn: () => drawn.strip(), height: course.height, open: out ? 'to' : 'from' } });
     return course;
   }));
   const courses = routes.flat();
@@ -150,8 +150,8 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
           cached: () => loaded && drawn.westBoard(),
           height: s => { const p = course.line.at(s); return drawn.westHeight(p.x, p.z, course.roads[Math.min(course.roads.length - 1, Math.floor(course.line.vertexAt(s)))]); } }));
         const list = [...inside(course.line, ...own, others), ...west, viaduct, strip].sort((a, b) => a.from - b.from);
-        if (list[0].from < .01) list[0].open = true;      // the lane's own ends keep the fade every lane has
-        if (list[list.length - 1].to > course.line.length - .01) list[list.length - 1].open = true;
+        if (list[0].from < .01) list[0].open = 'from';      // the lane's own ends keep the fade every lane has
+        if (list[list.length - 1].to > course.line.length - .01) list[list.length - 1].open = 'to';
         spans.set(course, list);
       }
       // They keep their distances, so one period shows every count there will be. Each 40 m is enough for it.

@@ -192,6 +192,13 @@ it('dissolves only where the next stretch is not drawn', () => {
   expect(edgeFade(spans(['downtown']), viaduct.from + 11.4, 2.4)).toBeCloseTo(.5);
   expect(edgeFade(spans(['downtown']), viaduct.from + 40, 2.4)).toBe(1);
   on.west = true;
+  // With the viaduct missing the strip's near end fades too, both ways.
+  on.viaduct = false;
+  for (const c of fleet.courses) {
+    const list = fleet.on([bounds.r16]).spans.get(c)!, out = c.fadeEndM === 0, strip = out ? list.at(-1)! : list[0];
+    expect(edgeFade(list, out ? strip.from + 11.4 : strip.to - 11.4, 2.4)).toBeCloseTo(.5);
+  }
+  on.viaduct = true;
   // And it drives off the map at the far edge, where the board clips it.
   expect(edgeFade(spans(['r16']), c.line.length - 3, 2.4)).toBe(1);
   const end = c.line.pts.at(-1)!;
