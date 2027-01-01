@@ -114,3 +114,17 @@ On unload, the road stays painted without a gap. The bridge markings still fade 
 [Station aerial](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9390926,4007846,-9390516,4008256&bboxSR=3857&imageSR=3857&size=1100,1100&format=jpg&f=image). Overture maps two bus-only legs. The earlier mask mistakenly cleared the straight leg as a duplicate. The return `c0a1bee0-4442-4e36-b6b9-3eede3797e34` now runs 261 m from the garage past the station to the western turn. The Lenox approach stays above it. The opposite leg `08daf240-f80d-4fce-8426-34a670f0d880` still has its 69.2 m covered section. Neither introduces an at-grade turn.
 
 [Phipps aerial](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9391485,4008735,-9391149,4009071&bboxSR=3857&imageSR=3857&size=1100,1100&format=jpg&f=image). The four rectangles marked two real underpasses. Overture puts the covered lengths of `1b5c0e64` and `d1d7e82d` at 57.1 and 57.9 m. The study replaces the rectangles with continuous lower pavement, four open approaches and retaining walls. The 75 m approaches and 5 m drop relative to local ground are estimates. The original terrain stays available to rail sampling and returns when the study unloads. The pilot affects only the High camera build. The release data, route data, Low view and public app are unchanged.
+
+### Mask inventory
+
+Intersect the November Overture vehicle centre lines, including unknown road class, with the union of both Lenox crop masks and the Peachtree cleanup polygons. Subtract all drawn asphalt triangles and approach pavement with 4 cm tolerance for quantisation. Of 50 ways touching the final masks, 47 have no uncovered centre line. The complete exception list follows.
+
+|Way|Masked outside asphalt|Reason|
+|---|---:|---|
+|8d3acfab Phipps Drive|4.26 m|Stop the two mouths at the walk on either side of surface link 7145ad52. Keep its kerbs continuous.|
+|56bba42c Monarch Drive|4.29 m|Same kerb stops on the paired drive. Neither service link should stripe across the surface road.|
+|08daf240 bus circuit|60.07 m|Inside the mapped 69.2 m tunnel only. Surface approaches remain visible.|
+
+The original bus return lost 248.06 m to the Lenox mask. Its remaining masked length outside modelled asphalt is zero. Removed mask overlap at Oak Valley 591ad18d (6.02 m), service link 766c0a7e (2.40 m) and unknown-class 5b4ce38a (7.04 m). The audit covers axes, so it cannot rule out edge pixels lost to filtering. The pilot also turns the walks out at dropped drives and discards clipped yellow islands smaller than 0.65 m².
+
+R89 base ccc7e3472 with camera-test mode and modelledRoads=1. The release comparison verified 644 data and strip files including c6285d53 and lenox-v1. Compare hood, north, Phipps, Piedmont, Stratford, Oak Valley, tower loop and Wright at 150 and 400 m, 14:00 and 22:00. Extra views look along the cuts from (2607, −10882, −47°, 66°) and (2570, −10882, 132°, 65°). The two extra views have no earlier match.

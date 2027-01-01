@@ -182,6 +182,9 @@ def layers(rows):
 
 def packet(shapes, cleanup, bores, opening, left, top):
     cuts, fill, depths = [], [], {}
+    # Do not project the top of a buried retaining wall through the
+    # surface street. Allow two quantisation steps at the portal joints.
+    exposed = shapes[4].boundary.intersection(opening.buffer(.04))
     # Clip to each drawn 5 m triangle before triangulation. Local 2 cm
     # coordinates share the exact diagonal across independently packed leaves.
     vertices, indices = {}, []
@@ -221,8 +224,8 @@ def packet(shapes, cleanup, bores, opening, left, top):
                     for face in sh.orient_polygons(sh.get_parts(pieces), exterior_cw=True):
                         fill.append([number, *[round((p-origin)*50) for xy in list(face.exterior.coords)[:3]
                                               for p, origin in zip(xy, (left, top))]])
-            if shapes[4].intersects(box):
-                for edge in sh.get_parts(sh.intersection(grid, shapes[4].boundary.intersection(box))):
+            if exposed.intersects(box):
+                for edge in sh.get_parts(sh.intersection(grid, exposed.intersection(box))):
                     if edge.geom_type != 'LineString':
                         continue
                     for a, b in zip(edge.coords, list(edge.coords)[1:]):
