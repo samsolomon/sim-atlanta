@@ -50,7 +50,7 @@ Selected and Follow figures are independent counterfactuals assuming the bus was
 | Piedmont Road Northeast | 88 / 83 / 74 | 274 / 238 / 221 | 733 |
 | Sidney Marcus Boulevard Northeast | 78 / 74 / 73 | 222 / 164 / 162 | 548 |
 
-For example, Saturday Route 23 trip `897-55200-20270109` goes missing on East Paces Ferry at 15:34:27 ET for 94 seconds before drawing again on East Paces Ferry. Each missing second is attributed to distance, with a road that passes the heading rule outside the 25 m match radius.
+For example, Saturday Route 23 trip `897-55200-20270109` goes missing on East Paces Ferry at 15:34:27 ET for 94 seconds before drawing again on East Paces Ferry. Each missing second is attributed to distance, with a road that passes the heading rule outside the 25 m match radius. A desktop replay on frozen R94 Low with camera `2995,-10151,0,42,400` confirmed that this unselected bus draws at 15:34:26, disappears at 15:35:00, and draws again at 15:36:02. The strip road stays in view throughout.
 
 ## Sidney Marcus source verification
 
