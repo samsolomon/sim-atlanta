@@ -43,6 +43,7 @@ LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second o
 APART = .04           # and a little more beside the other road
 SHIFT = .15           # how far off its road's line a lane line may run (sine): I-85's lanes move over by .113 where GA 400 joins
 CRACK, RUN = .012, 1  # a crack between pieces of road is covered where it is wider than this for so many metres
+HAIR = .002           # and from there on until it is this thin
 LAP, UNDER = .15, .05 # a strip of asphalt under the seam with the other road reaches this far each way, and lies this far down
 SEAM = (23, 24, 27)   # its colour: one step off the road's, so that the lanes' levels are never read from it
 EDGE = -6500          # the strip's south edge, which is also a square's edge
@@ -737,7 +738,8 @@ def seam(faces, other):
     gaps = drawn.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(drawn)
     # Only the cracks that stay wide for a metre or more: a shorter one is a dot, and each strip has its price.
     wide = [g for g in sh.get_parts(gaps.buffer(-CRACK/2)) if g.length/2 > RUN]
-    cracks = [gaps.intersection(g.buffer(CRACK, join_style='mitre')) for g in wide]
+    # Each with its narrowing ends: in the stills the ink still drew those.
+    cracks = [g.buffer(HAIR, join_style='mitre') for g in sh.get_parts(gaps.buffer(-HAIR/2)) if any(g.intersects(w) for w in wide)]
 
     def lowest(p):
         """The lowest road near a point: a step at the joint is up to 15 cm."""
