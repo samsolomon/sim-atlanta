@@ -1,3 +1,5 @@
+import { ARMOUR_YARD } from './places';
+
 /**
  * Search (docs/ui-controls-brief.md at c2008ecd, "Search keeps the view" and "Views in search").
  *
@@ -22,8 +24,10 @@ export const VIEWS: StagedView[] = [
   { id: 'connector-dusk', name: 'Downtown Connector at dusk', cam: '1170,-250,-15,68,800', at: '17:20' },
 ];
 
-/** Well-known places inside City's board, by their map position (OpenStreetMap). */
-export const LANDMARKS: { name: string; lon: number; lat: number }[] = [
+type SearchPlace = { name: string; lon: number; lat: number; id?: string; detail?: string };
+
+/** Well-known places inside City's boards, by their map position (OpenStreetMap). */
+export const LANDMARKS: SearchPlace[] = [
   { name: 'Georgia State Capitol', lon: -84.3880, lat: 33.7490 },
   { name: 'Atlanta City Hall', lon: -84.3906, lat: 33.7486 },
   { name: 'Centennial Olympic Park', lon: -84.3933, lat: 33.7603 },
@@ -37,10 +41,11 @@ export const LANDMARKS: { name: string; lon: number; lat: number }[] = [
   { name: 'Fox Theatre', lon: -84.3856, lat: 33.7726 },
   { name: 'Woodruff Arts Center', lon: -84.3855, lat: 33.7899 },
   { name: 'Piedmont Park', lon: -84.3738, lat: 33.7851 },
+  ARMOUR_YARD,
 ];
 
 export type Group = 'Views' | 'Stations' | 'Landmarks' | 'Places';
-export interface Hit { group: Group; name: string; lon: number; lat: number; view?: StagedView }
+export interface Hit extends SearchPlace { group: Group; view?: StagedView }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const matches = (name: string, q: string) => !q || q.split(' ').every((w) => norm(name).split(' ').some((n) => n.startsWith(w)));
@@ -52,13 +57,13 @@ const PER_GROUP: Record<Group, number> = { Views: 5, Stations: 5, Landmarks: 5, 
  * Empty text: the Views, then a few places, as the brief's empty state.
  */
 export function search(text: string, sources: {
-  stations: readonly { name: string; lon: number; lat: number }[];
+  stations: readonly SearchPlace[];
   places: (q: string) => readonly { name: string; lon: number; lat: number }[];
   viewAt: (v: StagedView) => { lon: number; lat: number };
 }): Hit[] {
   const q = norm(text);
   const out: Hit[] = [];
-  const add = (group: Group, items: readonly { name: string; lon: number; lat: number; view?: StagedView }[]) => {
+  const add = (group: Group, items: readonly (SearchPlace & { view?: StagedView })[]) => {
     const seen = new Set<string>();
     for (const it of items) {
       if (out.filter((h) => h.group === group).length >= PER_GROUP[group]) break;
