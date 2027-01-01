@@ -22,7 +22,7 @@ Inventory by unique segment ID prefix. The block follows the modelled arms, incl
 |---|---|---|
 |Lenox and East Paces Ferry|6404dd 3ec7ef f133bc cbfd0a|Four modelled crossings. Aerial evidence above for west and north.|
 |Lenox north|d6e721 c9e519|Both walks consolidated into the raised kerbs.|
-|Wright edge|0a1031 2b6495 33c83a 4f39ec 08becf 27962d d4c8c1 647131 2a9a49|Omit the next intersection’s crosswalks, returns and outer drive at the built edge. Keep those for the adjoining group.|
+|Wright edge|0a1031 2b6495 33c83a 4f39ec 08becf 27962d d4c8c1 647131 2a9a49|Omit the next intersection’s crosswalks, returns and outer drive at the built edge. The later Peachtree pass below connects both mouths.|
 |Lenox north access|1ea79d 6f185f|Model the U and the entrance. Omit interior parking spurs a99e1a d4d14e from this mesh.|
 |Tower|45cc8a f02c03 3e407e ad701c 74c23c 0ea53d|Model both loops, driveway and north neck up to the drive fork.|
 |Tower stairs|98fe15 6a445e 0afc2d 1ed997 8179ee|Omit separate private paths, steps and crossing stripes at the loop throat. Keep the original access paint beyond the loop.|
@@ -57,7 +57,7 @@ At 14:00 and 22:00, also check west `2951,-10130,5,35,150`, Oak `3160,-10255,5,3
 
 In the previous comparison the full local peak was 1,199,291 of 5.5 million triangles. Far uses one draw and the same widths. The graded daytime tops have 17,255 unique position, normal and paint combinations. Price two copies of 21 bytes per vertex and six per face. The crops add 2,618,700 bytes to either version. A diagnostic at 1,190 m suppressed the kerbs and markings in the same full buffers. The silhouette held but the daytime stripes visibly disappeared. Reject the hard switch. At df3075f44 the full road and its marks stay while both sharp leaves are resident. At the north camera (3053, −10193, 20°, 40°) the addition stayed at 23,269 triangles at 1,190, 1,199, 1,200, 1,201, 1,210 and 1,450 m at 14:00 and 22:00. Rail detail still retires independently. Check the eventual return to paint when sharp leaves unload separately. No visitor release until Sam reviews the connected Buckhead block. The Peachtree extension follows below.
 
-## Peachtree at Piedmont through Lenox
+## Peachtree at Piedmont through Lenox · first comparison
 
 High picture study at f7635f76c. From the repo root, supply the Overture 2026-11-18.0 downtown road GeoJSON used for the reserved strip. Generate the optional camera input outside the repo and pass its absolute filename to the camera build above.
 
@@ -76,7 +76,7 @@ The generator prints the selected link IDs. Follow the divided spine through bot
 |Lenox and Phipps|Keep the Phipps return and both northwest streets to the next junctions, split the two tunnel sections at their portals and continue southeast to the Wright end of the pilot.|
 |Service and pedestrian links|23 service links include dropped openings in the walk. Leave buried runs out of the surface. Stripe mapped crosswalks where they overlap asphalt. Independent footways and parking aisles beyond the selected links retain their paint.|
 
-The four indexed tiles cover 90 roadway links in 94 above-ground runs after removing four tunnel spans. Decoding the packed triangles and comparing their union with the source axes found zero missing runs longer than 0.10 m with 0.05 m tolerance. Exclude the existing deck rectangle from the through-road check only. All drive axes were checked there too. Use matched views to judge the joins.
+At f7635f76c the four indexed tiles covered 90 roadway links in 94 above-ground runs after removing four tunnel spans. Decoding the packed triangles and comparing their union with the source axes found zero missing runs longer than 0.10 m with 0.05 m tolerance. Exclude the existing deck rectangle from the through-road check only. All drive axes were checked there too. Use matched views to judge the joins.
 
 |Sharp leaf|Triangles|CPU and GPU bytes|
 |---|---:|---:|
@@ -86,8 +86,25 @@ The four indexed tiles cover 90 roadway links in 94 above-ground runs after remo
 |0/41/27|5,814|245,076|
 |All four|60,138|2,680,242|
 
-The total is 2.56 MiB and up to four draws, sharing the existing material. Each tile reserves its decode and night readback before attachment. The 792,356-byte JSON input is embedded for camera builds only. Its string and JS overhead are separate from the resident buffer figure. A visitor implementation needs streamed packets and checks on the phone. No CPU heap or frame timing claim.
+The previous total was 2.56 MiB and up to four draws, sharing the existing material. Each tile reserves its decode and night readback before attachment. The 792,356-byte JSON input is embedded for camera builds only. Its string and JS overhead are separate from the resident buffer figure. A visitor implementation needs streamed packets and checks on the phone. No CPU heap or frame timing claim.
 
 Compare High at 14:00 and 22:00 EST on 29 December 2026, 150 and 400 m. Use Piedmont (1869, −9988, 15°, 40°), Highland (2090, −10147, 10°, 40°), bridge (2240, −10420, 5°, 35°), Stratford (2335, −10533, 5°, 35°), Lenox (2740, −10748, 5°, 35°) and the side-road views. The bridge still reads as a lighter slab. Pale paint remains alongside some walks, including Highland. Wooddale joins the painted car park, and the east Highland vehicle ends meet a softer painted path. The Lenox northwest tunnel approaches are still visible on the underlying sheet. These transitions need picture review before extending the pilot.
 
 Across 52 matched High views, peak reservations were 1,260,222 of 5,500,000 triangles, 135,897,898 bytes (129.60 of 208 MiB) and 163 draws. 18 tests passed in the road study and north-detail suites. The study scripts passed strict TypeScript checking. West replay held Low at 1,487,149 triangles, 208 draws and 83 programs, and High at 2,533,977 triangles, 218 draws and 98 programs. This is camera evidence only. No visitor release or cap change. Sam reviews the whole block before the next rollout.
+
+## Peachtree review · High camera study
+
+At ffe3ff294 compare with 0fcbd3d15, both with the study enabled. Use the camera setup above at 150 and 400 m in daylight and at 22:00. The pack generator uses the same Overture reserve. Regenerate the optional file and rebuild the camera bundle. No visitor bake, route, traffic, tier limit or deploy change.
+
+|Check|View and result|
+|---|---|
+|Phipps|2585, −10872, 10°, 35°. The parallel strips are the buried Lenox directions 1b5c0e64 and d1d7e82d. Suppress their old paint between portals. End Phipps 8d3acfab and Monarch 56bba42c at the kerbs of surface link 7145ad52. Portal lips and shadows illustrate the entrances on the existing ground. They do not simulate tunnel depth.|
+|Opposing traffic|Piedmont south (1925, −9853, 8°, 35°) and Stratford (2335, −10533, 5°, 35°). Inferred yellow lines trace the space between opposed axes on shared asphalt or the centre of a single two-way approach. Keep them off raised medians and out of the major junctions and crosswalks.|
+|Decks|Peachtree (2240, −10420, 5°, 35°), Lenox (2017, −10897, 4°, 32°). Follow Midtown street-bridges.ts by applying PAL.asphalt only to the 39 PALE tread vertices in the pinned pack, including on context restore. Keep the concrete, walks, markings and Bynum path.|
+|Walks|Highland (2090, −10147, 10°, 40°) and Wright (2981, −10319, 10°, 35°). Mask the old casing on each active canvas while preserving lamp alpha. Keep the two independent Lenox crops clear of Peachtree restoration. Connect the Wright and garage mouths to the existing paint. The garage upper level stays outside the study.|
+|Unload|Highland, daytime and night. At 2,240 → 2,260 → 2,160 → 2,140 → 150 m the active Peachtree mesh count was 4 → 0 → 0 → 4 → 4. Overview uses paint. The loss of detail is visible.|
+|West|Brookwood (1000, −6400, 0°, 53°). Replay sampled 596 Low and 679 High frames. Neither tier held a Peachtree mesh or ticket. Low peaked at 1,487,149 triangles, 208 draws and 83 programs. High peaked at 2,533,977 triangles, 218 draws and 98 programs.|
+
+All four Peachtree leaves together now cost 64,080 triangles and 2,901,888 bytes for CPU and GPU buffers. Including saved sheet pixels, the largest observed Peachtree reservation was 10,512,580 bytes. Peak total reservations in the camera sample were 1,262,124 triangles, 163 draws and 139,815,592 bytes. The embedded camera input is 891,427 bytes separately. This study still needs streaming, independent release review and a phone pass before any production use.
+
+On unload, the road stays painted without a gap. The bridge markings still fade at the Stratford approach. At Wright the garage kerb projects slightly into the mouth and the side arms meet softer paint beyond the modelled edge.
