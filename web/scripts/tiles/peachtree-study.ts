@@ -7,8 +7,8 @@ type Pack = { mask:[number,number][][]; left:number; top:number; count:number; t
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
-const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow];
-const heights=[.03,.16,.048,0,.048];
+const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,'#121421','#aca696'];
+const heights=[.03,.16,.048,0,.048,.065,.21];
 
 function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   const {left,top,count,triangles,data}=pack;

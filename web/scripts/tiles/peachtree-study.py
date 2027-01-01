@@ -30,7 +30,7 @@ def network(rows):
         # returns beyond each terminal junction, through the next junction.
         if kind not in WIDTH:
             continue
-        if not (line.distance(spine) < 3 or
+        if not (line.distance(spine) < 3 or p['id'].startswith('56bba42c') or
                 name.startswith('Peachtree Road') and sh.box(1611, -10884, 2842, -9786).covers(line) or
                 name.startswith('Lenox Road') and sh.box(2430, -10992, 2981, -10319).covers(line) or
                 name.startswith('Piedmont Road') and sh.box(1754, -10259, 1949, -9802).covers(line) or
@@ -93,12 +93,26 @@ def layers(rows):
     drives = []
     # Lenox passes under Phipps. The two missing strips of pavement in
     # the surface model must not expose the old ground-level lane paint.
-    tunnels = []
+    tunnels, shadows, lips = [], [], []
     for p, line in rows:
         if p['id'][:8] in ('1b5c0e64', 'd1d7e82d'):
             for rule in p['road_flags']:
                 if 'is_tunnel' in rule['values']:
-                    tunnels.append(substring(line, *rule['between'], normalized=True).buffer(10))
+                    a, b = [v*line.length for v in rule['between']]
+                    tunnels.append(substring(line, a, b).buffer(10))
+                    # Give the mapped portals an illustrative recessed mouth
+                    # and concrete lip rather than ending the road in lawn.
+                    for at, direction in ((a, 1), (b, -1)):
+                        q = line.interpolate(at)
+                        u = line.interpolate(at+direction)
+                        dx, dz = u.x-q.x, u.y-q.y
+                        def slab(start, end, width):
+                            return sh.Polygon([(q.x+s*dx-t*dz, q.y+s*dz+t*dx)
+                                               for s,t in [(start,-width), (start,width),
+                                                           (end,width), (end,-width)]])
+                        shadows.append(slab(-3, .55, 5.5))
+                        lips.extend([slab(.5, 1.3, 7.9),
+                                     slab(-3, .5, 6.1).difference(slab(-4, 1, 5.5))])
     phipps = next(line for p, line in rows if p['id'].startswith('7145ad52'))
     kerbs = phipps.buffer(WIDTH['secondary']/2+2.4)
     runs = list(network(rows))
@@ -106,12 +120,12 @@ def layers(rows):
         kind = p['class']
         r = WIDTH[kind]/2
         surface = line.buffer(r, cap_style='flat', quad_segs=3)
-        if p['id'].startswith('8d3acfab'):
+        if p['id'].startswith(('8d3acfab', '56bba42c')):
             surface = surface.difference(kerbs)
-        streets.append(surface)
         if kind == 'service':
             drives.append(surface)
-        if kind != 'service':
+        else:
+            streets.append(surface)
             walks.append(line.buffer(r+2.4, cap_style='flat', quad_segs=3))
         single = (p['name'] or '').startswith('Piedmont Road') and line.bounds[3] <= -9996
         if r >= 5 and line.length > 30:
@@ -136,7 +150,10 @@ def layers(rows):
     dashes = sh.union_all(lines).difference(sh.union_all(clearance))
     marks = dashes.union(sh.union_all(crossings)).intersection(road)
     yellow = sh.union_all([axis.buffer(.16, cap_style='flat') for axis in separators(runs)])
-    yellow = yellow.intersection(road).difference(sh.union_all(clearance))
+    junctions = sh.union_all([sh.Point(x,z).buffer(radius) for x,z,radius in (
+        (1869,-9988,17), (2090,-10147,12), (2149,-10273,12),
+        (2334,-10535,10), (2735,-10749,18))])
+    yellow = yellow.intersection(road).difference(sh.union_all(clearance)).difference(junctions)
     marks = marks.difference(yellow.buffer(.25))
     # Suppress duplicate painted sidewalk casings and nearby mapped
     # footways. Keep the mouths of adjoining unmodelled vehicle roads.
@@ -155,7 +172,7 @@ def layers(rows):
     # for independent restoration at both the 512 and 1152 sheet sizes.
     duplicate = duplicate.difference(sh.box(2660, -10352, 3000, -9700))
     cleanup = duplicate.difference(sh.union_all(mouths)).union(sh.union_all(tunnels)).simplify(.24)
-    return [sh.set_precision(g, .02) for g in (road, walk, marks, yellow)], cleanup
+    return [sh.set_precision(g, .02) for g in (road, walk, marks, yellow, sh.union_all(shadows), sh.union_all(lips))], cleanup
 
 
 def packet(shapes, cleanup, left, top):
@@ -177,7 +194,7 @@ def packet(shapes, cleanup, left, top):
                 for b in range(z, z+50, 5):
                     cells.extend([[(a,b), (a,b+5), (a+5,b+5)], [(a,b), (a+5,b+5), (a+5,b)]])
             grid = sh.polygons(cells)
-            for layer, shape in zip((0, 1, 2, 4), shapes):
+            for layer, shape in zip((0, 1, 2, 4, 5, 6), shapes):
                 # Discard point and line contacts at the edge of the box.
                 part = shape.intersection(box).buffer(0)
                 if part.is_empty:

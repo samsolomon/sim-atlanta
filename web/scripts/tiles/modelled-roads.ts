@@ -79,12 +79,12 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   const crossings=new Set<Plan>();
   // A service loop shares the asphalt through the dropped kerb. Open
   // the walk on the signed side of each approach segment only.
-  function drive(axis:Plan[]) {
+  function drive(axis:Plan[], half=2.5) {
     let prev:Point[]|undefined;
     axis.forEach(([x,z],i)=>{
       const a=axis[Math.max(0,i-1)], b=axis[Math.min(axis.length-1,i+1)];
       const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
-      const row=[-2.5,2.5].map(w=>[x-w*Math.sin(angle),0,z+w*Math.cos(angle)]);
+      const row=[-half,half].map(w=>[x-w*Math.sin(angle),0,z+w*Math.cos(angle)]);
       if (prev) surface([prev[0],row[0],row[1],prev[1]],asphalt,.03);
       prev=row;
     });
@@ -262,6 +262,11 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   // Continue the walk cleanup across the Wright join to the edge of
   // this crop. Leave the painted side-street mouths open.
   clearPath([[2962,-10348],[2977,-10321],[2988,-10302]],10);
+  clearPath([[2975,-10347],[2985.35,-10329.02],[2992.39,-10317.52]],3.2);
+  // Take the two mouths across the old sheet casing, ending where
+  // the garage changes level and at the first Wright access.
+  drive([[2980.81,-10319.35],[2971.79,-10314.36],[2952.85,-10303.88]]);
+  drive([[2980.81,-10319.35],[2988.57,-10323.75],[3031.44,-10348.16]],3.5);
   clearPath([[3034,-10193],[3036,-10197],[3007,-10250],[2977,-10306]]);
   clearPath([[3034,-10193],[3017,-10185],[3007,-10179],[2983,-10164],[2962,-10148]]);
   clearPath([[3029,-10168],[3039,-10151],[3044,-10143],[3069,-10160]]);
