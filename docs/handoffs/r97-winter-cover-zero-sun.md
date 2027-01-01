@@ -106,15 +106,3 @@ on Low and 84 ms on High against 100 and 133 ms before.
 7. The 14.6 m step at the Morosgo to Piedmont turn remains (#1641), and the High phone tier
    is still unmeasured for the loading changes (#1646).
 8. The paving-colour change for the loading cover (#1655, #1649) is on main but not in R97.
-
-## Build log
-
-R97 shipped the fix for a winter loading cover that opened on summer green, cut the
-real-draw peak at sun zero from 219 to 225 to 145 to 150 on High by not redrawing a shadow
-map nobody can see, and sliced the last CPU geometry build that froze Brookwood for 700 ms
-(now 333 ms on the phone). What surprised us: the #1596 "late rows" theory for the winter
-evening spike was wrong in the end. Counting the actual WebGL calls showed a scratch depth
-camera drawing 12 colour and 12 depth calls, leaving 216, which the ledger cannot see; and
-the 12 of 13 mounted row we feared was a broken release turned out to be a 40-second sample
-window at 6× throttle. Both lessons are measurement ones: count calls, not objects, and check
-the harness window before the build.
