@@ -1,7 +1,7 @@
 import { streetProfile, throughLane } from '../terrain/street-profile';
 import { Line, type P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
-import type { TerrainCity } from '../terrain/transport-data';
+import { roadWidth, type TerrainCity } from '../terrain/transport-data';
 import type { TrafficCourse } from './road-traffic';
 import type { ResolvedRun } from './arterials';
 
@@ -9,8 +9,6 @@ import type { ResolvedRun } from './arterials';
  * endpoint fingerprints have already been checked by the data selector. */
 export interface ArterialCorridor {
   id: string;
-  /** Offset from the painted axis, positive to the right in driving order. */
-  travelOffset?: (road: VRoad) => number;
   runs: ReadonlyArray<Pick<ResolvedRun,
     'road' | 'from' | 'to' | 'allow' | 'aadt' | 'lanes' | 'speedMph' | 'truckShare'>>;
 }
@@ -21,6 +19,7 @@ interface ArterialTraversal {
   road: VRoad;
   reverse: boolean;
   offset: number;
+  travelOffset: number;
   dailyFlow: number;
   speedMps: number;
   truckShare: number;
@@ -40,8 +39,9 @@ function heading(a: P2, b: P2): P2 {
   return size ? [dx/size, dz/size] : [0,0];
 }
 
-function makeCourse(edges: Edge[], bounds: TerrainCity['bounds'], travelOffset?: ArterialCorridor['travelOffset']): TrafficCourse | undefined {
+function makeCourse(edges: Edge[], bounds: TerrainCity['bounds']): TrafficCourse | undefined {
   const axis: P2[] = [edges[0].pts[0]], roads: VRoad[] = [], offsets: number[] = [];
+  const travelOffsets: number[] = [];
   let seconds = 0, vehicles = 0, trucks = 0;
   for (const { traversal, pts } of edges) {
     // Node snapping may leave the original endpoints a few centimetres apart.
@@ -55,6 +55,7 @@ function makeCourse(edges: Edge[], bounds: TerrainCity['bounds'], travelOffset?:
       trucks += delta * traversal.dailyFlow * traversal.truckShare;
       roads.push(traversal.road);
       offsets.push(traversal.offset);
+      travelOffsets.push(traversal.travelOffset);
       axis.push(pts[i]);
     }
   }
@@ -62,7 +63,7 @@ function makeCourse(edges: Edge[], bounds: TerrainCity['bounds'], travelOffset?:
   const end = axis.length-1;
   if (closed) axis[0] = axis[end] = [(axis[0][0]+axis[end][0])/2,(axis[0][1]+axis[end][1])/2];
   // One shared offset vertex maintains continuity where the original road owner changes.
-  const lane = axis.map((p, i): P2 => {
+  const reference = axis.map((p, i): P2 => {
     const before = i ? axis[i-1] : closed ? axis[end-1] : p;
     const after = i < end ? axis[i+1] : closed ? axis[1] : p;
     const [ax,az] = heading(before,p), [bx,bz] = heading(p,after);
@@ -73,25 +74,25 @@ function makeCourse(edges: Edge[], bounds: TerrainCity['bounds'], travelOffset?:
   });
   // Keep stop chainages and the seeded deal on the original reference line.
   // Intersect adjacent parallel offsets so cars stay centred through bends.
-  const travelPts = travelOffset && axis.map(([x,z], i): P2 => {
+  const lane = axis.map(([x,z], i): P2 => {
     const a = i ? i-1 : closed ? end-1 : 0;
     const b = i < end ? i : closed ? 0 : end-1;
     const [ax,az] = heading(axis[a],axis[a+1]), [bx,bz] = heading(axis[b],axis[b+1]);
-    const width = (travelOffset(roads[a])+travelOffset(roads[b]))/2;
+    const width = (travelOffsets[a]+travelOffsets[b])/2;
     const scale = width / Math.max(1,1+ax*bx+az*bz);
     return [x-(az+bz)*scale,z+(ax+bx)*scale];
   });
-  const line = new Line(lane);
+  const line = new Line(reference);
   if (line.length < 20 || !vehicles) return;
   const atEdge = ([x,z]: P2) => x <= bounds.minX+2 || x >= bounds.maxX-2 || z <= bounds.minZ+2 || z >= bounds.maxZ-2;
   const speedMps = line.length / seconds;
-  return { line, travelPts, roads, speedMps, dailyFlow: vehicles / seconds, truckShare: trucks / vehicles, closed,
+  return { line, travelPts: lane, roads, speedMps, dailyFlow: vehicles / seconds, truckShare: trucks / vehicles, closed,
     offstageM: closed ? 0 : 3 * speedMps,
     fadeStartM: closed || atEdge(axis[0]) ? 0 : Math.min(12,line.length/4),
     fadeEndM: closed || atEdge(axis[end]) ? 0 : Math.min(12,line.length/4) };
 }
 
-function joinArterialRuns(traversals: ArterialTraversal[], bounds: TerrainCity['bounds'], travelOffset?: ArterialCorridor['travelOffset']) {
+function joinArterialRuns(traversals: ArterialTraversal[], bounds: TerrainCity['bounds']) {
   const edges: Edge[] = [];
   const outgoing = new Map<string, Edge[]>();
   for (const traversal of traversals) {
@@ -137,7 +138,7 @@ function joinArterialRuns(traversals: ArterialTraversal[], bounds: TerrainCity['
       visited.add(e);
       chain.push(e);
     }
-    const route = makeCourse(chain,bounds,travelOffset);
+    const route = makeCourse(chain,bounds);
     if (route) routes.push(route);
   }
   return routes;
@@ -165,10 +166,18 @@ export function arterialTrafficRoutes(corridors: readonly ArterialCorridor[], bo
         const lane = profile && throughLane(profile, direction);
         if (profile && !lane) continue;
         const offset = lane ? lane.offset * (reverse ? -1 : 1) : run.allow === 'both' ? 2 : 0;
-        traversals.push({road:run.road, from:reverse ? run.to : run.from, to:reverse ? run.from : run.to,
+        // Ground paint marks the axis on both one-way and two-way streets.
+        // Honour explicit lane profiles, including through-only restrictions.
+        const right = roadWidth(run.road)/4;
+        // At a one-way profile boundary, favour a through lane on the
+        // right instead of steering across the centre into the left lane.
+        const preferred = profile && run.allow !== 'both'
+          ? throughLane(profile, direction, reverse ? -right : right) : lane;
+        const travelOffset = preferred ? preferred.offset * (reverse ? -1 : 1) : right;
+        traversals.push({travelOffset, road:run.road, from:reverse ? run.to : run.from, to:reverse ? run.from : run.to,
           reverse, offset, dailyFlow, speedMps, truckShare});
       }
     }
-    return joinArterialRuns(traversals,bounds,corridor.travelOffset);
+    return joinArterialRuns(traversals,bounds);
   });
 }

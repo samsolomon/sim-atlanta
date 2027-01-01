@@ -84,10 +84,7 @@ export function groundCorridors(join = false): ArterialCorridor[] {
         add(part.id,pts);
       }
     }
-    // tile_surface.WIDTH and tile_paving.streets paint a yellow axis even
-    // on one-way carriageways. Model one travel lane in the right half.
-    const widths: Record<string,number> = {trunk:14,primary:13,secondary:11,tertiary:9};
-    return {id,runs,travelOffset: road => widths[road.cls]/4};
+    return {id,runs};
   });
 }
 
