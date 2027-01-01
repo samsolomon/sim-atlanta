@@ -1726,7 +1726,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
-  gateSunShadows(renderer.shadowMap, sun, camera, () => perf.shadowUpdate());
+  const installSunShadowGate = () => gateSunShadows(renderer.shadowMap, sun, camera, () => perf.shadowUpdate());
+  installSunShadowGate();
+  const onContextRestored = () => {
+    // Three installs a fresh WebGLShadowMap when the renderer's context is restored.
+    installSunShadowGate();
+    renderer.shadowMap.needsUpdate = true;
+  };
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
   if (__CITY_STRIP__ && bridge) bridge.runtime.treeView = {
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
@@ -4495,6 +4502,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       pauseRendering();
       stopWatchingHouses();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       glass?.dispose();
       ro.disconnect();
       stopPicking();
