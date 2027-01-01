@@ -233,6 +233,11 @@ export class SquareMosaic {
   }
   /** Only delay background work. The camera, Retry and Follow stay live. */
   priority?: ReadonlySet<Board>;
+  dependsOn(section: string) {
+    if (!this.priority) return false;
+    if (section === 'strip') return this.priority.size === 0;
+    return this.priority.has(section === 'north' || section === 'south' ? `${section}-band` : section as Board);
+  }
   private fullBoard = false;
   private fullNorth = false;
   readonly areas = new Map<Board, Area>();
@@ -454,7 +459,7 @@ export class SquareMosaic {
     if (this.priority && !this.seeking) {
       for (let i = requested.length - 1; i >= 0; i--) {
         const d = requested[i];
-        if (!this.priority.has(d === 'north' || d === 'south' ? `${d}-band` : d)) requested.splice(i, 1);
+        if (!this.dependsOn(d)) requested.splice(i, 1);
       }
     }
     // A prefetch that just failed waits before it is tried again.

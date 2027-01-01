@@ -625,6 +625,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const retryable = (key: string) => key !== 'brookwood-rail' &&
     !(__CITY_STRIP__ && key === 'strip' && openingStrip?.loading);
   function areaResult(key: string, note: string | null) {
+    // Keep the failed destination for Retry, but let unrelated rows fill.
+    if (note && retryable(key) && mosaic?.dependsOn(key)) finishPriority();
     if (mosaic) {
       if (note) areaFailures.set(key, note);
       else areaFailures.delete(key);
@@ -2867,8 +2869,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (offBoard) openingTarget = { x, z };
       setView(-bearing, tilt, Math.min(controls.maxDistance, shotDistance(shot, camera.aspect, low ? 'low' : 'high')), x, z);
       approachMosaic(x, z, offBoard);
-      // The rest of the board is requested at once, as a cam= link's is: deferring it until the shot's
-      // rows settled left areas mounting during the clock sweep (late shadow-depth compiles).
+      // Keep the full-board request live. Only the opening chain starts
+      // until the target mounts, fails or the visitor moves away.
       loadFullBoard(false);
     } else if (rectangle || !midtown) {
       loadFullBoard(false);
