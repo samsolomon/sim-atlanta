@@ -31,10 +31,11 @@ road and 0% of its road missed; 3 lamps spill and 4 miss by over a fifth.
   hash. High alone loads it, by a dynamic import.
 - The few lamps that fit badly are left out, by a stated threshold.
 
-**The strip-off rule.** The headlight program belongs to every High visitor. The raised capacity and the lamp
-shape (a material define) would be set only when the strip is on, so a strip-off visitor builds and runs what
-they do now. The few added lines of source are still in the City chunk; whether that is acceptable is for the
-coordinator.
+**The strip-off rule.** A strip-off build contains none of it: every added line sits behind the build constant
+`__CITY_STRIP__`, as `trace.ts` does. That covers the capacity (a constant-folded choice), the added shader text
+(a guarded string) and the dynamic import of the pool data and its per-frame call. No class method is added,
+since `add()` already takes a signed power, so no line is expected to be unguardable. **Not yet scanned:** there
+is no pools code. The `CHECK_STRIP_OFF=1` build must report zero leaks when there is, and the count goes in the PR.
 
 **Not measured.** How additive pools look beside the painted ground pools: the ground past the strip is not
 covered, so they should not double, but brightness needs matched stills.
