@@ -7,6 +7,7 @@ import { StripLandmark, type StripLandmarkSpec } from './strip-landmark';
 import type { Pin, Row } from './packets';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
+import { StripOpening } from './opening';
 import type { StreamHost } from '../stream/stream-city';
 import { reserveStreet, streetCost } from './street';
 import { cost, limits, Selection } from './selection';
@@ -832,12 +833,41 @@ it('waits for occupied R16 to clear before making room for the strip', async () 
   vi.useFakeTimers();
   try {
     const result = expect(d.makeRoom(cost(52_000_000),new AbortController().signal)).resolves.toBeUndefined();
-    await vi.advanceTimersByTimeAsync(15_050);
+    await vi.advanceTimersByTimeAsync(14_900);
     expect(host.unmount).not.toHaveBeenCalled();
     occupied = false;
     await vi.advanceTimersByTimeAsync(50);
     await result;
     expect(host.unmount).toHaveBeenCalledExactlyOnceWith('r16',true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('times out when a paused train holds R16 and retries after the train clears', async () => {
+  const {d,host,crossing,ledger} = scene();
+  let occupied = true;
+  host.mounted = () => new Map([['r16',{group:new Group()}]]);
+  host.canUnmount = () => !occupied;
+  crossing.waitingForRail = () => occupied;
+  ledger.charge('near/r16',cost(51_914_768));
+  host.unmount = vi.fn(id => d.leave(id));
+  const note = vi.fn(), publish = vi.fn();
+  const opening = new StripOpening({
+    ready:false, mask:[-1000,-11300,3500,-6500],
+    prepare:()=>d.makeRoom(cost(52_000_000),new AbortController().signal).finally(()=>d.finishOpening()),
+  },note,publish);
+  vi.useFakeTimers();
+  try {
+    const start = opening.start();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(start).resolves.toBe(false);
+    expect(note).toHaveBeenCalledWith(expect.stringContaining('Buckhead couldn’t load'));
+    expect(host.unmount).not.toHaveBeenCalled();
+    await expect(d.section('east-s1',async()=>true,'dropped')).resolves.toBe(true);
+    ledger.release('near/east-s1');
+    occupied = false;
+    await expect(opening.retry()).resolves.toBe(true);
+    expect(host.unmount).toHaveBeenCalledExactlyOnceWith('r16',true);
+    expect(publish).toHaveBeenCalledOnce();
   } finally { vi.useRealTimers(); }
 });
 

@@ -54,7 +54,7 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
   }
   if(id.endsWith('/city/square-mosaic.ts')){
     replace('if (!this.patches.has(id) && calls(id)) lastRow =','if (!independent(id) && !this.patches.has(id) && calls(id)) lastRow =');
-    replace('if (this.areas.has(this.stem(id)) && (now || this.headingFor(id)))','if ((independent(id)||this.areas.has(this.stem(id))) && (now || this.headingFor(id)))');
+    replace('if (this.canRequestRow(id) && (now || this.headingFor(id)))','if ((independent(id)||this.canRequestRow(id)) && (now || this.headingFor(id)))');
     replace('const parentIn = this.areas.has(southRows','const parentIn = tilesEnabled || this.areas.has(southRows');
     replace('private northBarred() { return','private northBarred() { return !tilesEnabled &&');
     // R16 needs the station's joined structures, but never a chain of intervening sections.

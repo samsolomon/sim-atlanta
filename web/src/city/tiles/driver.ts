@@ -55,19 +55,12 @@ export class Driver {
   // new ones while staging, then yield only as many as the checked peak needs.
   async makeRoom(extra: ReturnType<typeof cost>, signal: AbortSignal) {
     this.opening = true;
-    let deadline = performance.now()+15000;
-    let railWait: number | undefined;
+    const deadline = performance.now()+15000;
     while (!this.ledger.fits(extra)) {
       signal.throwIfAborted();
-      const now = performance.now();
+      if (performance.now() >= deadline) throw Error('Strip opening busy');
       const waitingForRail = this.host.mounted().has('r16') && this.ledger.charged('near/r16') &&
         this.crossing.waitingForRail?.();
-      if (waitingForRail) railWait ??= now;
-      else {
-        if (railWait !== undefined) deadline += now - railWait;
-        railWait = undefined;
-        if (now >= deadline) throw Error('Strip opening busy');
-      }
       if (!this.yielding.size) {
         const id = [...this.host.mounted().keys()].filter(id =>
           this.ledger.charged('near/'+id) && !this.active.has(id) && this.host.canUnmount!(id))
