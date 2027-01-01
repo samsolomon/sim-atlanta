@@ -43,7 +43,18 @@ export function busRuns(vd: TerrainCity, measured: boolean): TransportRun[] {
     : vd.roads.filter((r) => !r.tunnel).map(asRun);
 }
 
-export type BusRun = TransportRun & { direction?: 1 | -1; transitOnly?: boolean; berths?: boolean; singleLane?: boolean; liveOnly?: boolean };
+export type BusRun = TransportRun & {
+  direction?: 1 | -1;
+  transitOnly?: boolean;
+  berths?: boolean;
+  singleLane?: boolean;
+  liveOnly?: boolean;
+  timetableOnly?: boolean;
+  /** First segment reserved for timetable matching on a mixed-use run. */
+  timetableFromSegment?: number;
+  /** Covered interval, in metres along the run. */
+  covered?: readonly [start: number, end: number];
+};
 type RoadSegment = { run: BusRun; line: Line; i: number };
 type RoadSource = {
   bounds: BusBounds;
@@ -97,6 +108,7 @@ export class CityBuses {
   eye?: THREE.Vector3;
   triangleLimit = Infinity;
   private budgetHidden?: CityBuses['positions'][number];
+  private coveredBus?: CityBuses['positions'][number];
   // Keep bodies, their near shadows and their pools around the edge of the view.
   private readonly viewSphere = new THREE.Sphere(new THREE.Vector3(), 75);
   readonly mesh: THREE.InstancedMesh;
@@ -207,7 +219,9 @@ export class CityBuses {
       if (bay && !run.berths) continue;
       const a = run.pts[i], c = run.pts[i + 1];
       const d = segDist(x, z, a, c);
-      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && timetable)) continue;
+      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && timetable) ||
+          (!timetable && (run.timetableOnly ||
+            (run.timetableFromSegment !== undefined && i >= run.timetableFromSegment)))) continue;
       const len = line.cum[i + 1] - line.cum[i];
       const dx = c[0]-a[0], dz = c[1]-a[1];
       const t = Math.min(1, Math.max(0, ((x-a[0])*dx + (z-a[1])*dz) / (len*len)));
@@ -250,6 +264,7 @@ export class CityBuses {
     timetableGlideMs = 0, reuseSample = false, followingBus = false) {
     this.positions.length = 0;
     this.budgetHidden = undefined;
+    this.coveredBus = undefined;
     if (!reuseSample) this.unmappedTimetableId = undefined;
     if (!reuseSample && (fixes?.length || this.shown.size || this.rejected.size || this.pending.size)) {
       this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs, followingBus);
@@ -422,6 +437,14 @@ export class CityBuses {
     const eye = this.eye;
     for (const s of this.shown.values()) {
       const p = this.lerp(s, now);
+      const covered = p.run.covered;
+      if (covered && p.s >= covered[0] - BUS_LENGTH / 2 && p.s <= covered[1] + BUS_LENGTH / 2) {
+        s.contact = undefined;
+        if (s.id === priority) {
+          this.coveredBus = { id: s.id, x: p.x, y: 0, z: p.z, a: p.a, pitch: 0, report: s.report };
+        }
+        continue;
+      }
       const contact = this.contactPose(s, p, now);
       if (!contact) continue;
       const { y, pitch } = contact;
@@ -445,7 +468,10 @@ export class CityBuses {
       this.obj.rotation.set(pitch, p.a, 0, 'YXZ');
       this.obj.updateMatrix();
       this.mesh.setMatrixAt(i++, this.obj.matrix);
-      if (this.lights?.active && this.lights.inRange(p.x, y, p.z)) this.light(p.x, p.z, p.a, run);
+      // A ground-height pool must stop before reaching a covered approach.
+      const beforePortal = run.covered && p.s < run.covered[0] &&
+        p.s + BUS_LENGTH / 2 + POOL.bus.length >= run.covered[0];
+      if (!beforePortal && this.lights?.active && this.lights.inRange(p.x, y, p.z)) this.light(p.x, p.z, p.a, run);
     }
     this.mesh.count = i;
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -462,8 +488,9 @@ export class CityBuses {
       obbOverlap(car, { x: b.x, z: b.z, a: b.a, hl: BUS_LENGTH / 2 + 0.5, hw: BUS_WIDTH / 2 + 0.5 }));
   }
 
-  /** Selection and Follow also see a valid priority pose withheld by the triangle cap. */
+  /** Selection and Follow also see a priority pose under cover or withheld by the triangle cap. */
   trackedPosition(id: string | null | undefined) {
+    if (this.coveredBus?.id === id) return this.coveredBus;
     return this.budgetHidden?.id === id ? this.budgetHidden : this.positions.find(p => p.id === id);
   }
 
@@ -471,8 +498,9 @@ export class CityBuses {
     const position = this.trackedPosition(id);
     if (!position) return null;
     const { x, z, report } = position;
-    return { id, x, z, cars: position === this.budgetHidden ? [] : [{ x, z }],
-      tier: report.position.tier, hidden: null };
+    const covered = position === this.coveredBus;
+    return { id, x, z, cars: covered || position === this.budgetHidden ? [] : [{ x, z }],
+      tier: report.position.tier, hidden: covered ? 'covered' as const : null };
   }
 
   leftMappedRoads(id: string) {

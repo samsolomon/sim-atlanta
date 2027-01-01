@@ -8,6 +8,7 @@ import type { Tier } from './selection';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
 import { lindberghBusRoads, lindberghRoadHeight } from './lindbergh-bus-roads';
+import { lenoxBusRoad, lenoxInboundBusRoad } from './lenox-bus-roads';
 
 export const corridors = ['Peachtree Road','Piedmont Road','Roswell Road','West Paces Ferry Road',
   'Lenox Road','Sidney Marcus Boulevard'] as const;
@@ -400,15 +401,26 @@ export const busStreetBounds = {
 export function stripBusRoads(): import('../buses').BusRun[] {
   const runs: import('../buses').BusRun[] = [
     ...lindberghBusRoads,
+    lenoxBusRoad, lenoxInboundBusRoad,
     // The strip paints these at-grade Overture ways, but the HPMS traffic archive omits them.
     // East Paces Ferry Road NE, b8144f1b-5b10-43a9-8a12-ff99a8e8ac9d.
-    { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', pts: [
+    { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', timetableFromSegment: 20, pts: [
       [2760.45, -10031.75], [2760.97, -10022.59], [2762.02, -10004.08], [2763.41, -9979.76],
       [2765.77, -9960.52], [2770.82, -9949.05], [2774.61, -9945.81], [2783.96, -9942.3],
       [2797.31, -9941.4], [2806.55, -9944.73], [2816.82, -9953.63], [2859.93, -10012.37],
       [2909.78, -10079.37], [2932.62, -10110.55], [2947.68, -10125.54], [2951.81, -10129.65],
       [2972.7, -10147.81], [2990.94, -10160.54], [3011.32, -10172.25], [3037.86, -10185.55],
       [3053.01, -10193.14],
+      // eb07e132-2cb9-4272-a233-7181112e4836, toward the station access exit.
+      [3063.4, -10198.95], [3099.51, -10219.01], [3134.37, -10238.4], [3160.07, -10254.74],
+      [3177.12, -10267.02], [3185.59, -10273.09],
+      // 107af614-cfa7-4ea8-9689-c4684652d7b7, east of the station access.
+      [3190.69, -10276.45], [3206.03, -10286.75], [3238.46, -10307.86],
+      [3248.82, -10314.52], [3256.47, -10319.45], [3296.16, -10344.98],
+      [3334.64, -10369.74], [3341.62, -10374.23], [3373.76, -10394.92],
+      // 736ea233-d326-470c-8c38-dad93ff9a336, to the strip edge.
+      [3448.33, -10443.44], [3459.68, -10450.83], [3482.19, -10464.3],
+      [3488.15, -10468.26], [3496.31, -10474.32],
     ] },
     // Peachtree Road NE, southwestbound one-way link 50625efd-d987-4394-878a-9f2f35737bfb.
     { kind: 'ground', cls: 'trunk', name: 'Peachtree Road Northeast', direction: 1,

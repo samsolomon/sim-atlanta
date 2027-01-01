@@ -25,11 +25,105 @@ const makeBuses = () => new CityBuses({
   geometry: new BoxGeometry(), material: new MeshBasicMaterial(),
 });
 
+it.skipIf(!r92)('keeps Route 23 on the signed Lenox access through the covered station', () => {
+  const timetable = new BusTimetable(pack!);
+  const buses = makeBuses();
+  const start = Date.parse('2027-01-09T15:33:30-05:00');
+  const id = 'marta:bus:trip:897-55200-20270109';
+  const reportAt = (second: number) =>
+    timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+  function sample(second: number, priority = true) {
+    const report = reportAt(second);
+    buses.update([report], second * 1000, undefined, priority ? id : undefined);
+  }
+  try {
+    sample(90, false);
+    expect(buses.positions[0]?.id).toBe(id);
+    const entry = buses.positions[0].x;
+    sample(145, false);
+    expect(buses.positions).toHaveLength(0);
+    sample(146);
+    expect(buses.trackedPosition(id)?.report.id).toBe(id);
+    expect(buses.followPosition(id)).toMatchObject({ hidden: 'covered', cars: [] });
+    expect(buses.mesh.count).toBe(0);
+    const underCover = buses.followPosition(id)!.x;
+    expect(underCover).toBeGreaterThan(entry);
+    sample(160);
+    expect(buses.followPosition(id)?.x).toBeGreaterThan(underCover);
+    expect(buses.followPosition(id)?.hidden).toBe('covered');
+    sample(185, false);
+    expect(buses.positions[0]?.id).toBe(id);
+    expect(buses.positions[0]?.x).toBeGreaterThan(underCover);
+    expect(buses.followPosition(id)?.hidden).toBeNull();
+
+    const report = reportAt(100);
+    const forward = buses.snap(report);
+    expect(forward?.run.name).toBe('Lenox station bus access');
+    const reversed = { ...report, bearing: { ...report.bearing!, value: report.bearing!.value + 180 } };
+    expect(buses.snap(reversed)?.run).not.toBe(forward?.run);
+    expect(buses.snap({ ...report, timetable: undefined })?.run).not.toBe(forward?.run);
+  } finally {
+    buses.dispose();
+  }
+});
+
+it.skipIf(!r92)('keeps Route 17 on the separate inbound Lenox lane', () => {
+  const timetable = new BusTimetable(pack!);
+  const buses = makeBuses();
+  const start = Date.parse('2027-01-08T05:21:29-05:00');
+  const id = 'marta:bus:trip:707-17700-20270108';
+  try {
+    for (let second = 12; second <= 30; second++) {
+      const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+      const snap = buses.snap(report);
+      expect(snap?.run.name, `second ${second}`).toBe('Lenox station inbound bus access');
+      buses.update([report], second * 1000);
+      expect(buses.positions[0]?.id).toBe(id);
+    }
+  } finally {
+    buses.dispose();
+  }
+});
+
+it.skipIf(!r92)('keeps departing Route 17 drawn from the station to the east edge', () => {
+  const timetable = new BusTimetable(pack!);
+  const buses = makeBuses();
+  const start = Date.parse('2027-01-08T05:16:00-05:00');
+  const id = 'marta:bus:trip:720-18960-20270108';
+  try {
+    for (let second = 0; second <= 128; second++) {
+      const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+      buses.update([report], second * 1000);
+      expect(buses.positions[0]?.id, `second ${second}`).toBe(id);
+    }
+  } finally {
+    buses.dispose();
+  }
+});
+
 function serviceMidnight(ymd: string) {
   const morning = new Date(`${ymd}T05:00:00Z`);
   const [day] = serviceDays(morning, 'America/New_York');
   return +morning - day.secs * 1000;
 }
+
+it.skipIf(!r92)('keeps a live replay of the Route 23 Lenox position off public East Paces', () => {
+  const buses = makeBuses();
+  const trip = 'marta:bus:trip:897-55200-20270109';
+  const scheduled = new BusTimetable(pack!).at(new Date('2027-01-09T15:36:34-05:00'), trip)
+    .find(report => report.id === trip)!;
+  const live: BusState = {
+    ...scheduled, at: 1, timetable: undefined,
+    position: { ...scheduled.position, tier: 'live' },
+    bearing: { ...scheduled.bearing!, tier: 'live' },
+  };
+  try {
+    expect(buses.snap(scheduled)?.run.name).toBe('Lenox station bus access');
+    expect(buses.snap(live)).toBeNull();
+  } finally {
+    buses.dispose();
+  }
+});
 
 it('keeps a followed inferred wait when a published bus pulls into or out of its bay', () => {
   const buses = makeBuses();
