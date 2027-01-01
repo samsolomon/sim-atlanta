@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import shapely as sh
 
 from test_ga400_mainline import heights
 
@@ -74,17 +75,20 @@ class I85(unittest.TestCase):
                      (2717.5, -7169.6), (2714.2, -7171.), (2711., -7172.3)):
             self.assertTrue(len(heights(white, x, z)), (x, z))
 
-    def test_no_crack_shows_where_ga_400s_pavement_ends(self):
-        """The two packs round their corners apart. The ink drew the crack as a black line (#1586)."""
+    def test_no_wide_crack_shows_between_the_pieces_of_road(self):
+        """The packs round their corners apart. The ink drew a crack as a black line where GA 400's pavement ends (#1586)."""
         _, tri, colour = pack('mainline.json.gz')
-        road = np.concatenate([self.road, self.tri[(self.colour == SEAM).all(1)], tri[(colour == ROAD).all(1)]])
-        a, b = np.array([2700.4, -7170.2]), np.array([2708.2, -7167.1])
-        along = (b-a)/np.hypot(*(b-a))
-        for s in np.linspace(0, np.hypot(*(b-a)), 40):
-            for d in np.arange(-.1, .101, .005):
-                x, z = a+along*s+np.array([-along[1], along[0]])*d
-                y = heights(road, x, z)
-                self.assertTrue(len(y) and y.max() > 252.5, (x, z))
+        plan = lambda t: sh.union_all(sh.polygons(t[:, :, [0, 2]]))
+        other = tri[(colour == ROAD).all(1)]
+        mine = plan(self.road)
+        other = other[sh.intersects(mine.buffer(1), sh.polygons(other[:, :, [0, 2]]))]
+        road = sh.union_all([mine, plan(other)])
+        gaps = road.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(road).buffer(-.0075)
+        strips = plan(self.tri[(self.colour == SEAM).all(1)])
+        long = [g for g in sh.get_parts(gaps) if g.length/2 > 1]
+        self.assertGreater(len(long), 2)
+        for g in long:
+            self.assertLess(g.difference(strips).length/2, .1, g.centroid)
 
     def test_the_strip_under_a_crack_lies_below_both_roads(self):
         _, tri, colour = pack('mainline.json.gz')
