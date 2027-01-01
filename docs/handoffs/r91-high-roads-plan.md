@@ -13,6 +13,8 @@
 
 ## Evidence required before enabling
 
+- Keep the visitor switch off until Sam has reviewed matched day and night views of the Phipps and Lenox tunnel mouths from 150 m, 400 m and low along the road.
+
 - Compare candidate off/on on the same pin. Repeat Phipps, station, Wright and the 1,190–1,210 m switch. Pan across leaf boundaries and replay Highland 2,240 → 2,260 → 2,160 → 2,140 → 150 m. Force denial, delayed completion, corrupt data and context loss. Require intact paint, no floating cars, missing approaches, stale masks, visible marking jump or growing reservations over repeated cycles.
 - Run dusk and dawn while stationary and moving, including removal and re-entry during a light change. Check lamp pools, lines, shadows and underpass heights on day and night pairs. Use Low as the unchanged control.
 - Match the seasonal colour, wetness and visibility of adjacent painted roads on modelled roads, walks and cut walls. Capture matched High off/on pairs in rain, fog, storm, winter and summer. Include a pair framing both sides of the modelled-to-painted road edge. Reject a visible change in weather or season treatment at that boundary.
