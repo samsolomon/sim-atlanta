@@ -1,5 +1,6 @@
 import { WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { expect, it, vi } from 'vitest';
 import { warmPaperPasses } from './paper-warm';
@@ -13,7 +14,7 @@ it.each([false, true])('uses the offscreen buffers and restores the previous tar
     setRenderTarget: vi.fn(),
     render: vi.fn(() => { if (fail) throw Error('draw failed'); }),
   } as unknown as WebGLRenderer;
-  const pass = () => new ShaderPass({ uniforms: { tDiffuse: { value: null } } });
+  const pass = () => new ShaderPass(CopyShader);
   const ink = pass(), disabled = pass(), grade = pass();
   disabled.enabled = false;
   grade.renderToScreen = true;
