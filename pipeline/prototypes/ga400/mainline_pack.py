@@ -42,7 +42,7 @@ ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
 APART = .04           # and a little more beside the other road
 SHIFT = .15           # how far off its road's line a lane line may run (sine): I-85's lanes move over by .113 where GA 400 joins
-CRACK = .012          # a crack at the seam with the other road wider than this is covered
+CRACK, RUN = .012, 1  # a crack between pieces of road is covered where it is wider than this for so many metres
 LAP, UNDER = .15, .05 # a strip of asphalt under the seam with the other road reaches this far each way, and lies this far down
 SEAM = (23, 24, 27)   # its colour: one step off the road's, so that the lanes' levels are never read from it
 EDGE = -6500          # the strip's south edge, which is also a square's edge
@@ -727,23 +727,23 @@ def build(kit, columns, source, road='ga400'):
 
 
 def seam(faces, other):
-    """Asphalt just under the cracks at the joint with the other road. Each pack rounds its own corners, which parts the
-    two by up to 3 cm, and the ink draws that as a black line."""
+    """Asphalt just under the cracks around the joint with the other road. Rounding the corners parts the pieces by up to
+    3 cm, and the ink draws that as a black line."""
     level = lambda q: abs(np.cross(q[1]-q[0], q[2]-q[0])[1]) > 1e-4
-    flat = lambda q: sh.Polygon(q[:, [0, 2]])
     own = [q for q, col in faces if tuple(col) == ROAD and level(q)]
-    theirs = [q for q in other if level(q)]
-    ours, tree = sh.STRtree([flat(q) for q in own]), sh.STRtree([flat(q) for q in theirs])
-    drawn = sh.union_all([sh.Polygon(np.rint(q[:, [0, 2]]*40)/40).buffer(0) for q in own+theirs])
-    cracks = drawn.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(drawn).buffer(-CRACK/2)
-    sh.prepare(cracks)
-    beside = lambda p, reach, t, some: any(some[i][:, 1].min()-.15 < p[1] < some[i][:, 1].max()+.15
-                                           for i in t.query(sh.Point(p[0], p[2]), predicate='dwithin', distance=reach))
+    road = own+[q for q in other if level(q)]
+    flat = [sh.Polygon(np.rint(q[:, [0, 2]]*40)/40).buffer(0) for q in road]
+    tree, drawn = sh.STRtree(flat), sh.union_all(flat)
+    gaps = drawn.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(drawn)
+    # Only the cracks that stay wide for a metre or more: a shorter one is a dot, and each strip has its price.
+    wide = [g for g in sh.get_parts(gaps.buffer(-CRACK/2)) if g.length/2 > RUN]
+    cracks = [gaps.intersection(g.buffer(CRACK, join_style='mitre')) for g in wide]
+
     def lowest(p):
-        """The lower of the two roads near a point: a step at the joint is up to 15 cm."""
+        """The lowest road near a point: a step at the joint is up to 15 cm."""
         ys = [p[1]]
         for i in tree.query(sh.Point(p[0], p[2]), predicate='dwithin', distance=LAP+.05):
-            for t in (theirs[i][[0, 1, 2]], theirs[i][[0, 2, 3]]):
+            for t in (road[i][[0, 1, 2]], road[i][[0, 2, 3]]):
                 if level(t):
                     y = np.linalg.solve(np.c_[t[:, [0, 2]]-p[[0, 2]], np.ones(3)], t[:, 1])[2]
                     if abs(y-p[1]) < .15:
@@ -751,24 +751,31 @@ def seam(faces, other):
         return np.array([p[0], min(ys)-UNDER, p[2]])
 
     out = []
-    for q in own:
-        middle = q.mean(0)
-        for a, b in zip(q, np.roll(q, -1, 0)):
-            long = np.hypot(*(b-a)[[0, 2]])
-            if long < .3:
-                continue
-            n = np.array([-(b-a)[2], 0, (b-a)[0]])/long
-            n = n if n@(a-middle) > 0 else -n
-            at = np.linspace(0, 1, max(3, int(long/.5)+1))
-            touch = [beside(p+n*.1, .03, tree, theirs) and not beside(p+n*.1, .01, ours, own) for p in a+(b-a)*at[:, None]]
-            # One piece for each stretch where the other road lies alongside and has parted somewhere.
-            edge = np.flatnonzero(np.diff(np.r_[False, touch, False].astype(int)))
-            for i, j in zip(edge[::2], edge[1::2]-1):
-                u, v = (lowest(a+(b-a)*at[k]) for k in (i, j))
-                if i == j or not sh.dwithin(cracks, sh.LineString([u[[0, 2]], v[[0, 2]]]), .04):
+    for crack in cracks:
+        left = crack
+        # Along the edges beside it, the one that covers most first, until it is covered.
+        edges = [(a, b) for i in tree.query(crack, predicate='dwithin', distance=.02) if i < len(own) for a, b in zip(own[i], np.roll(own[i], -1, 0))]
+        while left.area > 1e-4:
+            best = None
+            for a, b in edges:
+                d = (b-a)[[0, 2]]
+                long = np.hypot(*d)
+                if long < .05:
                     continue
-                strip = np.array([u-n*LAP, v-n*LAP, v+n*LAP, u+n*LAP])
-                out.append((strip if np.cross(strip[1]-strip[0], strip[2]-strip[0])[1] > 0 else strip[::-1], SEAM))
+                d = d/long
+                near = left.intersection(sh.LineString([a[[0, 2]], b[[0, 2]]]).buffer(.05, cap_style='flat'))
+                if near.area < 1e-5:
+                    continue
+                on = (sh.get_coordinates(near)-a[[0, 2]])@d
+                u, v = (a+(b-a)*np.clip(t/long, 0, 1) for t in (on.min()-LAP, on.max()+LAP))
+                if best is None or near.area > best[0]:
+                    best = near.area, lowest(u), lowest(v), np.array([-d[1], 0, d[0]])*LAP
+            if best is None:
+                break
+            _, u, v, n = best
+            strip = np.array([u-n, v-n, v+n, u+n])
+            out.append((strip if np.cross(strip[1]-strip[0], strip[2]-strip[0])[1] > 0 else strip[::-1], SEAM))
+            left = left.difference(sh.Polygon(strip[:, [0, 2]]))
     return out
 
 
