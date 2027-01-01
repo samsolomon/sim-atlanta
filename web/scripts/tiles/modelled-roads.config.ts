@@ -16,7 +16,8 @@ export default defineConfig(env=>{
       }
       if (id.endsWith('/city/tiles/bridge.ts')) {
         edit('const mask = approachMask', 'let mask = approachMask');
-        edit('this.way?.approachDetail(mask,',`if (this.runtime.selection.tier==='high' && (mask&8) &&
+        edit('this.way?.approachDetail(mask,',`// Roads keep their markings while the two leaves are resident, even when Gold retires.
+        if (this.runtime.selection.tier==='high' &&
           this.runtime.railAreas.has('0/41/27') && this.runtime.railAreas.has('0/42/27') && new URLSearchParams(location.search).get('modelledRoads')==='1')
           // High has no freight-cell suffix. Include dusk in the detail
           // key so a stationary accelerated clock cannot keep noon colours.

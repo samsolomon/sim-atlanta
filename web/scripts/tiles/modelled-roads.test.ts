@@ -98,9 +98,9 @@ it('carries asphalt through both mapped service mouths and leaves the bend kerb 
     if (paint==='#d7d5c9' && a[2]>-10090 && a[2]<-10040) extraWhite++;
   });
   expect(extraWhite).toBe(0);
-  for (const [x,z] of [[3040,-10186.5],[3011.32,-10172.25],[2909.78,-10079.37],[2762.02,-10004.08],
+  for (const [x,z] of [[3069.48,-10177.42],[3059.32,-10171.02],[3040,-10186.5],[3011.32,-10172.25],[2909.78,-10079.37],[2762.02,-10004.08],
       [3099.51,-10219.01],[3134.37,-10238.4],[3160,-10255],[3184,-10272],
-      [3165,-10253],[3069.48,-10177.42],[3059.32,-10171.02],
+      [3165,-10253],
       [3011.62,-10204.63],[3020.84,-10206.42],[3004.07,-10204.84],
       [3104,-10064],[3108,-10062.38],[3101,-10022],[3105.23,-10024.9]]) {
     const covers=(t:number[][])=>{
@@ -110,6 +110,11 @@ it('carries asphalt through both mapped service mouths and leaves the bend kerb 
       });
       return cross.some(d=>Math.abs(d)>.0001) && (cross.every(d=>d>=0)||cross.every(d=>d<=0));
     };
+    if (x===3069.48 || x===3059.32) {
+      expect(walks.some(covers)).toBe(true);
+      expect(triangles.some(covers)).toBe(false);
+      continue;
+    }
     expect(triangles.some(covers)).toBe(true);
     // A drive under a continuous raised walk would also pass the asphalt check.
     expect(walks.some(covers), `walk over ${x},${z}`).toBe(false);

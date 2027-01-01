@@ -248,12 +248,13 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
     [2962.45,-10228.57],[2965.84,-10227.49],[3000.28,-10222.91]]);
   // The existing hood owns the central slab. Overlap only its buried
   // approach panels, where the ground rises through the tapered ends.
-  // Paint comparison only. The mapped 08daf240 crossing is grade
-  // separated. Keep this illustrative surface connection out of routing.
+  // 08daf240 runs under Lenox. The two portal endpoints are under cover.
   arm([n.south,[3062.4,-10177.5],[3066.4,-10170.8],[3074.18,-10158.45],
-    [3081.77,-10143.77],[3086,-10133.2]],4.5,false,[-3,3]);
+    [3081.77,-10143.77],[3086,-10133.2]],4.5,false);
   drive([[2961.69,-10071.47],[2957.22,-10081.87],[2953.26,-10092.52],[2954.75,-10103.92],
-    [2965.41,-10111.85],[3026.54,-10150.37],[3085.12,-10187.26],[3153.37,-10230.25],
+    [2965.41,-10111.85],[3026.54,-10150.37]]);
+  clearPath([[3026.54,-10150.37],[3085.12,-10187.26]],4.5);
+  drive([[3085.12,-10187.26],[3153.37,-10230.25],
     [3163.29,-10232.73],[3171.23,-10227.78],[3179.41,-10216.14],[3184.12,-10208.45],
     [3199,-10217],[3207,-10227],[3204,-10239],[3198,-10249.82]]);
   // Remove the duplicate straight service chord through the hood.
