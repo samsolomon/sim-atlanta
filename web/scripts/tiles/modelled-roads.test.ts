@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Color, Float16BufferAttribute } from 'three';
-import { appendRoads, drawLenoxRoads, roadSheet } from './modelled-roads';
+import { asphaltDecks, appendRoads, drawLenoxRoads, roadSheet } from './modelled-roads';
 import { PAL } from '../../src/vignette/world';
 
 it('follows the published diagonal across a crease and stays on the two Lenox leaves',()=>{
@@ -148,4 +148,12 @@ it('keeps the west crossing and prices the continuous far surface without vertic
   expect(far).toBeLessThan(full);
   expect(vertices.size).toBeLessThan(65536);
   console.log({full,far,positions:vertices.size});
+});
+
+it('uses asphalt only on the two road treads and preserves the path, sides, soffit and lines',()=>{
+  const other=[170,163,148,149,141,124,99,91,79,23,24,28];
+  const bytes=Uint8Array.from([108,103,91,...other,108,103,91]);
+  asphaltDecks(bytes);
+  const road=new Color(PAL.asphalt).toArray().map(v=>Math.round(v*255));
+  expect([...bytes]).toEqual([...road,...other,...road]);
 });

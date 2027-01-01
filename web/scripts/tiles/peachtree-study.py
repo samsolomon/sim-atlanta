@@ -52,6 +52,42 @@ def network(rows):
 WIDTH = dict(primary=13, secondary=11, tertiary=9, residential=7, unclassified=7, service=5, trunk=14)
 
 
+def separators(runs):
+    """Illustrative centre paint. Trace only one side of each paired axis."""
+    for props, line in runs:
+        name = props['name'] or ''
+        if not name or props['class'] == 'service' or line.length < 25:
+            continue
+        if any('is_link' in f['values'] for f in props['road_flags'] or []):
+            continue
+        peachtree = name.startswith('Peachtree Road')
+        piedmont = name.startswith('Piedmont Road')
+        if peachtree or piedmont:
+            # Piedmont north of the slip has one undivided two-way axis.
+            if piedmont and line.bounds[3] <= -9996:
+                yield substring(line, 3, line.length-3)
+                continue
+            axis = 0 if peachtree else 1
+            if line.coords[-1][axis] < line.coords[0][axis]:
+                continue
+            other = sh.union_all([g for p, g in runs if (p['name'] or '')[:9] == name[:9]
+                                  and g.coords[-1][axis] < g.coords[0][axis]])
+            points = []
+            for metre in range(math.ceil(line.length)+1):
+                a = line.interpolate(metre)
+                b = sh.shortest_line(a, other)
+                if b.length <= WIDTH[props['class']]+2.3:
+                    points.append(b.interpolate(.5, normalized=True).coords[0])
+                else:
+                    if len(points)>2:
+                        yield sh.LineString(points).simplify(.06)
+                    points = []
+            if len(points)>2:
+                yield sh.LineString(points).simplify(.06)
+        elif props['class'] != 'secondary':
+            yield substring(line, 6, line.length-6)
+
+
 def layers(rows):
     streets, walks, lines, crossings, clearance = [], [], [], [], []
     drives = []
@@ -77,10 +113,11 @@ def layers(rows):
             drives.append(surface)
         if kind != 'service':
             walks.append(line.buffer(r+2.4, cap_style='flat', quad_segs=3))
+        single = (p['name'] or '').startswith('Piedmont Road') and line.bounds[3] <= -9996
         if r >= 5 and line.length > 30:
             for i in range(11, int(line.length)-12, 10):
                 dash = substring(line, i, i+3.5)
-                for offset in ([-r/3, r/3] if r > 6 else [0]):
+                for offset in ([-r/3, r/3] if r > 6 or single else [0]):
                     lines.append(dash.offset_curve(offset).buffer(.115, cap_style='flat'))
     # The existing deck and arm packet already owns this portion of Peachtree.
     deck = sh.box(2150, -10510, 2325, -10302)
@@ -98,8 +135,27 @@ def layers(rows):
             crossings.append(substring(line, i-.21, i+.21).buffer(1.2, cap_style='flat'))
     dashes = sh.union_all(lines).difference(sh.union_all(clearance))
     marks = dashes.union(sh.union_all(crossings)).intersection(road)
-    cleanup = sh.union_all(tunnels)
-    return [sh.set_precision(g, .02) for g in (road, walk, marks)], cleanup
+    yellow = sh.union_all([axis.buffer(.16, cap_style='flat') for axis in separators(runs)])
+    yellow = yellow.intersection(road).difference(sh.union_all(clearance))
+    marks = marks.difference(yellow.buffer(.25))
+    # Suppress duplicate painted sidewalk casings and nearby mapped
+    # footways. Keep the mouths of adjoining unmodelled vehicle roads.
+    modelled = {p['id'] for p, _ in runs}
+    near = walk.buffer(6)
+    paths, mouths = [], []
+    for p, line in rows:
+        if p['id'] in modelled or not near.intersects(line):
+            continue
+        if p['class'] == 'footway' and p['subclass'] != 'crosswalk':
+            paths.append(line.buffer(2.7))
+        elif p['class'] in WIDTH:
+            mouths.append(line.buffer(WIDTH[p['class']]/2))
+    duplicate = walk.buffer(2.2).union(sh.union_all(paths).intersection(near))
+    # The Lenox study owns its own crop southeast of Wright. Leave room
+    # for independent restoration at both the 512 and 1152 sheet sizes.
+    duplicate = duplicate.difference(sh.box(2660, -10352, 3000, -9700))
+    cleanup = duplicate.difference(sh.union_all(mouths)).union(sh.union_all(tunnels)).simplify(.24)
+    return [sh.set_precision(g, .02) for g in (road, walk, marks, yellow)], cleanup
 
 
 def packet(shapes, cleanup, left, top):
@@ -121,7 +177,7 @@ def packet(shapes, cleanup, left, top):
                 for b in range(z, z+50, 5):
                     cells.extend([[(a,b), (a,b+5), (a+5,b+5)], [(a,b), (a+5,b+5), (a+5,b)]])
             grid = sh.polygons(cells)
-            for layer, shape in enumerate(shapes):
+            for layer, shape in zip((0, 1, 2, 4), shapes):
                 # Discard point and line contacts at the edge of the box.
                 part = shape.intersection(box).buffer(0)
                 if part.is_empty:

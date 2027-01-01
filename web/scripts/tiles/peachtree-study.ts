@@ -7,8 +7,8 @@ type Pack = { mask:[number,number][][]; left:number; top:number; count:number; t
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
-const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82'];
-const heights=[.03,.16,.048,0];
+const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow];
+const heights=[.03,.16,.048,0,.048];
 
 function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   const {left,top,count,triangles,data}=pack;
@@ -87,7 +87,12 @@ function maskSheet(pack:Pack,map:Texture,sheet:HTMLCanvasElement) {
     map.needsUpdate=true;
     return ()=>{
       if (sheet.width && sheet.height && map.image===sheet) {
-        ctx.putImageData(saved,x,y);
+        if (pack.left===2200 && pack.top===-10500) {
+          // Never overwrite Lenox's independent crop with a stale copy.
+          const cutX=Math.floor((sheet.width-1)*.58), cutY=Math.floor((sheet.width-1)*.19);
+          if (x<cutX) ctx.putImageData(saved,x,y,0,0,cutX-x,h);
+          if (y<cutY) ctx.putImageData(saved,x,y,0,0,w,cutY-y);
+        } else ctx.putImageData(saved,x,y);
         map.needsUpdate=true;
       }
     };

@@ -259,6 +259,9 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
     [3199,-10217],[3207,-10227],[3204,-10239],[3198,-10249.82]]);
   // Remove the duplicate straight service chord through the hood.
   clearPath([[3184.12,-10208.45],[2961.69,-10071.47]],4.5);
+  // Continue the walk cleanup across the Wright join to the edge of
+  // this crop. Leave the painted side-street mouths open.
+  clearPath([[2962,-10348],[2977,-10321],[2988,-10302]],10);
   clearPath([[3034,-10193],[3036,-10197],[3007,-10250],[2977,-10306]]);
   clearPath([[3034,-10193],[3017,-10185],[3007,-10179],[2983,-10164],[2962,-10148]]);
   clearPath([[3029,-10168],[3039,-10151],[3044,-10143],[3069,-10160]]);
@@ -364,4 +367,13 @@ export function appendRoads(ground:GroundAt, positions:Float32Array, normals:Int
       indices[count++]=vertex++;
     }
   },cover);
+}
+
+// decks.py reserves PALE for the upward road treads at Lenox and
+// Peachtree. Match Midtown's PAL.asphalt in the packet's linear RGB8.
+export function asphaltDecks(color:Uint8Array) {
+  const rgb=new Color(PAL.asphalt).toArray().map(v=>Math.round(v*255));
+  for (let i=0;i<color.length;i+=3)
+    if (color[i]===108 && color[i+1]===103 && color[i+2]===91)
+      color.set(rgb,i);
 }

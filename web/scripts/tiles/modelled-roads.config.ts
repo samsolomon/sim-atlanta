@@ -16,6 +16,17 @@ export default defineConfig(env=>{
         if (code.split(anchor).length!==2) throw Error('Check road study anchor '+anchor);
         code=code.replace(anchor,text);
       }
+      if (id.endsWith('/city/tiles/strip-road.ts')) {
+        // Both initial upload and context restore read a fresh colour copy.
+        edit('function read(spec: RoadPacket, data: ArrayBuffer)', 'function read(spec: RoadPacket, data: ArrayBuffer, study=false)');
+        edit('lanes(color,aStyle,aBase);','if (study) asphaltDecks(color);\n  lanes(color,aStyle,aBase);');
+        edit('readonly mesh: Mesh;', 'readonly mesh: Mesh; private studyDecks=false;');
+        edit('const fields = read(spec,data);', `this.studyDecks=tier==='high' &&
+          new URLSearchParams(location.search).get('modelledRoads')==='1';
+        const fields = read(spec,data,this.studyDecks);`);
+        edit('read(this.spec,data);','read(this.spec,data,this.studyDecks);');
+        return "import { asphaltDecks } from '../../../scripts/tiles/modelled-roads';\n"+code;
+      }
       if (id.endsWith('/city/tiles/bridge.ts')) {
         edit('const mask = approachMask', 'let mask = approachMask');
         edit('this.way?.approachDetail(mask,',`// Roads keep their markings while the two leaves are resident, even when Gold retires.
