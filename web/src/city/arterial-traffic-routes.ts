@@ -1,7 +1,7 @@
 import { streetProfile, throughLane } from '../terrain/street-profile';
 import { Line, type P2 } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
-import { roadWidth, type TerrainCity } from '../terrain/transport-data';
+import { travelLaneOffset, type TerrainCity } from '../terrain/transport-data';
 import type { TrafficCourse } from './road-traffic';
 import type { ResolvedRun } from './arterials';
 
@@ -166,14 +166,7 @@ export function arterialTrafficRoutes(corridors: readonly ArterialCorridor[], bo
         const lane = profile && throughLane(profile, direction);
         if (profile && !lane) continue;
         const offset = lane ? lane.offset * (reverse ? -1 : 1) : run.allow === 'both' ? 2 : 0;
-        // Ground paint marks the axis on both one-way and two-way streets.
-        // Honour explicit lane profiles, including through-only restrictions.
-        const right = roadWidth(run.road)/4;
-        // At a one-way profile boundary, favour a through lane on the
-        // right instead of steering across the centre into the left lane.
-        const preferred = profile && run.allow !== 'both'
-          ? throughLane(profile, direction, reverse ? -right : right) : lane;
-        const travelOffset = preferred ? preferred.offset * (reverse ? -1 : 1) : right;
+        const travelOffset = travelLaneOffset(run.road, reverse);
         traversals.push({travelOffset, road:run.road, from:reverse ? run.to : run.from, to:reverse ? run.from : run.to,
           reverse, offset, dailyFlow, speedMps, truckShare});
       }

@@ -1,4 +1,4 @@
-import { streetProfile } from './street-profile';
+import { streetProfile, throughLane } from './street-profile';
 import type { P2 } from '../vignette/geom';
 import type { VData } from '../vignette/world';
 import type { RowRailRun } from '../model/types';
@@ -138,6 +138,20 @@ export function roadWidth(road: RoadDimensions) {
   if (ansley && road.pts?.some(([x, z]) => inAnsleyStreets(x, z))) return ansley;
   if (road.cls === 'motorway' && road.sub === 'link') return 6.5;
   return widths[road.cls] ?? 4;
+}
+
+/** Centre a representative car or bus in the right half of the painted
+ * tread. On a profiled one-way prefer the nearest through lane to that
+ * centre. Two-way profiles keep the inner through lane in each direction. */
+export function travelLaneOffset(road: RoadDimensions, reverse: boolean) {
+  const right = roadWidth(road) / 4;
+  const profile = streetProfile(road);
+  if (!profile) return right;
+  const direction = reverse ? 'reverse' : 'forward';
+  const sign = reverse ? -1 : 1;
+  const target = profile.lanes.every(lane => lane.direction === direction) ? sign * right : 0;
+  const lane = throughLane(profile, direction, target);
+  return lane ? lane.offset * sign : right;
 }
 
 /** A deck's tread above its surveyed height, metres. */
