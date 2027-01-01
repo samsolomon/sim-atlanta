@@ -49,7 +49,8 @@ input); the transport bake ID changed from `1efaf678800d712c` to
     night check and not a ground audit.
 - **Desktop combined West gate**: Low 102,542,693 B, 1,494,623 triangles, 214
   draws, 83 programs; High 201,364,452 B, 2,537,073 triangles, 218 draws, 98
-  programs. Armour yard clearance 1,318 faces; `audit:ground` 13 of 13.
+  programs (the #1620 merge run). Armour yard clearance 1,318 faces and
+  `audit:ground` 13 of 13 (the #1631 final run).
 - **Coordinator's own views** on the release build: yard High and Low, creek High
   winter and Low July, clean at 60 fps.
 
@@ -57,9 +58,7 @@ input); the transport bake ID changed from `1efaf678800d712c` to
 
 1. The creek and banks fade out at the west, east and south edges of the paint;
    those are our cuts, not the land (#1628, west first).
-2. The ground bake did not change, so the grey-blue creek colours come from the
-   ground charts at run time, not a new bake.
-3. The single West pair above is the only A16 timing on R95.
+2. The single West pair above is the only A16 timing on R95.
 
 ## Still open
 
