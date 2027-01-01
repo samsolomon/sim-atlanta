@@ -311,6 +311,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   // sleeper writes alongside the yard and lamp range without growing a list.
   function markRange(attr: BufferAttribute, start: number, length: number) {
     const end = start + length;
+    if (attr.updateRanges.some(r => r.start <= start && r.start + r.count >= end)) return;
     const pending = attr.updateRanges.find(r => r.start + r.count === end);
     if (pending) {
       pending.start = Math.min(pending.start, start);
@@ -387,6 +388,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for (const name of ['position','normal','color']) {
       const attr = g.getAttribute(name) as BufferAttribute;
       attr.clearUpdateRanges();
+      // An empty list means a full upload only until the next partial write.
+      // Keep the entire restore pending through reclaim and culled frames.
+      attr.addUpdateRange(0,attr.array.length);
       attr.needsUpdate = true;
     }
     ledger!.release(approachTicket);

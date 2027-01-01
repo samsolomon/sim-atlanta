@@ -1,3 +1,4 @@
+import type { BufferAttribute } from 'three';
 import { expect, it } from 'vitest';
 import { northWay } from './north-way';
 import { Selection } from './selection';
@@ -20,6 +21,39 @@ it('leaves room before the High boot draw exhausts its 16-bit indices', () => {
       expect(p.getY(rail[0])).toBeCloseTo(-74.79);
       way.updateTerminal(2,()=>-90);
     }
+  } finally { way.dispose(); ledger.dispose(); }
+});
+
+it.each(['exit','reclaim'])('keeps the full High upload pending through a Terminal refresh after %s', reason => {
+  const ledger = new Selection('high');
+  const way = northWay({tier:'high'}, 'high', {ground:()=>-90, clear:()=>true}, ledger, 0, true);
+  try {
+    const far = way.mesh.geometry;
+    const p = far.getAttribute('position') as BufferAttribute;
+    p.clearUpdateRanges(); // Far was uploaded before the detail swap.
+    const version = p.version;
+    way.approachDetail(3,1,()=>-64);
+    expect(way.mesh.geometry).not.toBe(far);
+    way.poseArmour(50);
+    const near = way.mesh.geometry.getAttribute('position') as BufferAttribute;
+    const {start,count} = near.updateRanges[0];
+    const moved = near.array.slice(start,start+count);
+    expect(p.array.subarray(start,start+count)).not.toEqual(moved);
+
+    if (reason==='reclaim') way.releaseApproach();
+    way.approachDetail(0,2,()=>-75);
+    way.updateTerminal(2,()=>-75);
+    // A culled mesh can see another revision before Three consumes the ranges.
+    way.updateTerminal(3,()=>-76);
+    expect(way.mesh.geometry).toBe(far);
+    expect(p.array.subarray(start,start+count)).toEqual(moved);
+    expect(p.version).toBeGreaterThan(version);
+    expect(p.updateRanges).toEqual([{start:0,count:p.array.length}]);
+
+    p.clearUpdateRanges();
+    way.updateTerminal(4,()=>-77);
+    expect(p.updateRanges).toHaveLength(3);
+    expect(p.updateRanges.every(r=>r.start>=start+count)).toBe(true);
   } finally { way.dispose(); ledger.dispose(); }
 });
 
