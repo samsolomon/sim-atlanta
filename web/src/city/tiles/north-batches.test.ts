@@ -212,3 +212,48 @@ it.each([true,false])('submits each car once across a hood and clears the cut on
     expect(draw()).toEqual([[3,false]]);
   } finally { batches.dispose(); }
 });
+
+it('submits timetable cars first across fast advances and backward seeks past a full yard',()=>{
+  const root=new Mesh(), camera=new PerspectiveCamera();
+  const parked=Array.from({length:8},(_,i)=>({
+    matrices:Array.from({length:6},(_,j)=>new Matrix4().makeTranslation(100+i,0,-j*24)),
+  }));
+  const batches=new NorthBatches(root,{value:0},[],false,parked);
+  const view=new Frustum();
+  for(const p of view.planes)p.constant=1e6;
+  const distant=()=> (root.getObjectByName('North Line distant') as Mesh<import('three').InstancedBufferGeometry>).geometry;
+  try {
+    batches.begin();
+    batches.finish(camera,view,1);
+    expect(distant().instanceCount).toBe(48);
+    const plane=new Plane();
+    batches.connectBoard([plane]);
+    const material=(root.children[0] as Mesh).material;
+    expect(!Array.isArray(material) && material.clippingPlanes?.[0]).toBe(plane);
+    const cars=Array.from({length:120},(_,i)=>{
+      const car=new Mesh();
+      car.userData.trainId=String(Math.floor(i/6));
+      return car;
+    });
+    for(const t of [0,60,120,900,5,0]) {
+      batches.begin();
+      for(const [i,car] of cars.entries()) {
+        car.position.set(i,0,-1000-t);
+        batches.add(car,0,'#ffffff');
+      }
+      batches.finish(camera,view,1);
+      const g=distant();
+      expect(g.instanceCount).toBe(168);
+      expect(root.children).toHaveLength(1);
+      for(let i=0;i<120;i++) {
+        expect(g.attributes.railFrame.array[16*i+14]).toBe(-1000-t);
+        expect(g.attributes.railService.getW(i)).toBe(0);
+      }
+      for(let i=120;i<168;i++)expect(g.attributes.railService.getW(i)).toBe(i%6===0||i%6===5?2:3);
+    }
+    view.planes[0].set(new Vector3(-1,0,0),50);
+    batches.begin();
+    batches.finish(camera,view,1);
+    expect(distant().instanceCount).toBe(0);
+  } finally { batches.dispose(); }
+});

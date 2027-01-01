@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Color, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
+import { Frustum, Color, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
 import { armourLead } from '../north-profile-study';
@@ -13,7 +13,7 @@ import { RailArea } from './rail-area';
 import { northWay } from './north-way';
 import { bed, cross, mains } from './north-track';
 import { pickVehicle } from '../pick';
-import { armourCost } from './armour-draw';
+import { armourCost, armourGeometry } from './armour-draw';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
 
 const root = process.env.CITY_STRIP_ROOT;
@@ -123,12 +123,21 @@ it.each(['low','high'] as const)('holds the %s yard to its draw and buffer allow
   const bytes=(g:typeof base.mesh.geometry)=>Object.values(g.attributes)
     .reduce((n,attr)=>n+attr.array.buffer.byteLength,g.index!.array.buffer.byteLength);
   const {geometry:before}=base.mesh,{geometry:after}=yard.mesh;
-  const resident=2*(bytes(after)-bytes(before))+bytes(source);
-  const triangles=(after.index!.count-before.index!.count)/3;
+  let resident=2*(bytes(after)-bytes(before))+bytes(source);
+  let triangles=(after.index!.count-before.index!.count)/3;
+  if(tier==='high'){
+    const view=new Frustum();
+    for(const p of view.planes)p.constant=1e6;
+    yard.yardBatch!.finish(new PerspectiveCamera(),view,1);
+    const g=(yard.mesh.getObjectByName('North Line distant') as Mesh<import('three').InstancedBufferGeometry>).geometry;
+    expect(g.instanceCount).toBe(48);
+    triangles+=g.instanceCount*g.attributes.position.count/3;
+    resident+=2*(g.attributes.railFrame.array.byteLength+g.attributes.railService.array.byteLength-120*80);
+  }
   console.log(JSON.stringify({tier,resident,triangles,sets:yard.yardSets.length}));
   expect(yard.yardSets).toHaveLength(9);
   expect(after.groups).toHaveLength(0);
-  expect(yard.mesh.children).toHaveLength(0);
+  expect(yard.mesh.children).toHaveLength(tier==='high'?1:0);
   expect(yard.mesh.material.type).toBe(base.mesh.material.type);
   expect(triangles).toBeLessThanOrEqual(armourCost({tier}).triangles);
   expect(resident).toBeLessThanOrEqual(armourCost({tier}).bytes);
@@ -185,4 +194,25 @@ it.runIf(root)('checks the first approach against the staged sharp terrain',asyn
   area.dispose();
   g.dispose();
   expect(gap).toBeGreaterThan(-.03);
+});
+
+it('keeps two groups of dark windows and a stripe per Low side on 12 quads',()=>{
+  const stock=armourGeometry({tier:'low'});
+  try {
+    const g=stock.sets[1].cars[0];
+    expect(g.index!.count).toBe(72);
+    const {color,position}=g.attributes;
+    const count=(side:number,paint:string)=>{
+      const sample=new Color(paint);
+      let n=0;
+      for(let i=0;i<position.count;i++) {
+        if(position.getX(i)*side>0 && new Color().fromBufferAttribute(color,i).getHex()===sample.getHex()) n++;
+      }
+      return n;
+    };
+    for(const side of [-1,1]){
+      expect(count(side,'#1d232b')).toBe(8);
+      expect(count(side,'#2f6fc0')).toBe(4);
+    }
+  } finally {stock.releaseStatic(); stock.dispose();}
 });

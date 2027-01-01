@@ -657,10 +657,15 @@ export function cq400Material(line: string, role: { value: number }, night: { va
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vService = uRailBatch ? railService : vec4(uLine,uRole);
           if (uRailBatch) {
-            if (aKind == -1.0 && abs(railService.w) > 0.5) transformed = vec3(0.);
+            if (aKind == -1.0 && abs(railService.w) > 0.5 && railService.w < 2.5) transformed = vec3(0.);
             transformed = (railPart * vec4(transformed,1.)).xyz;
           }`);
+      sh.vertexShader = sh.vertexShader.replace('vKind = aKind;',
+        'vKind = vService.w > 1.5 ? (position.y > 3.4 ? -4.0 : 0.0) : aKind;');
       sh.fragmentShader = sh.fragmentShader
+        // Roles 2 and 3 denote unpowered parked cabs and middle cars.
+        // Only the roof takes reflected mast light, as on the Low shell.
+        .replace('float lead =', 'if (vService.w > 1.5) diffuseColor.rgb *= 1.0 - vKind * uNight * vec3(2.3,1.55,0.72);\nfloat lead =')
         .replace('uniform float uRole;', 'varying vec4 vService;')
         .replace('uniform vec3 uLine;', '')
         .replaceAll('uLine','vService.rgb').replaceAll('uRole','vService.w');

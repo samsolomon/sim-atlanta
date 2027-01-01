@@ -209,7 +209,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   if (stock) {
     for(const set of stock.sets) {
       const first=count/3;
-      for(const [i,matrix] of set.matrices.entries()) append(set.cars[i],matrix,false,!armour?.pilot);
+      for(const [i,car] of set.cars.entries()) append(car,set.matrices[i],false,!armour?.pilot);
       yardSets.push({id:set.id,matrices:set.matrices,faces:[first,count/3]});
     }
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
@@ -361,6 +361,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   g.setIndex(new BufferAttribute(indices.subarray(0,count),1));
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
+  // The yard can open before Brookwood connects the timetable.
+  const yardBatch = tier==='high' && yardSets.length>1
+    ? new NorthBatches(mesh,{value:0},[],false,yardSets.slice(1)) : undefined;
   let first = prefix * 3, r16 = false, lastX = Infinity, lastZ = Infinity;
   const far = {positions,normals,colours,indices,g,vertices,count};
   let form = 0, revision = -1;
@@ -508,9 +511,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, stations, ribbon, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, yardBatch, stations, ribbon, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){if(on) releaseApproach(); r16=on; submit();},
-    dispose(){releaseApproach();mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
+    dispose(){yardBatch?.dispose();releaseApproach();mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
 }

@@ -20,16 +20,14 @@ export function armourGeometry(options: ArmourOptions) {
   const distant=indexedArmourCar(false);
   const high=options.tier==='high';
   let shell: BufferGeometry | undefined;
-  if(!options.pilot) {
+  if(!options.pilot && !high) {
     const cars=new Builder();
     silhouette(cars,new Matrix4(),true);
     const raw=cars.geometry();
     shell=mergeVertices(raw);
     raw.dispose();
   }
-  const parked=(options.pilot ? [] : armourParked()).map(set=>({
-    ...set,geometry:shell ?? distant,cab:high ? distant : undefined,
-  }));
+  const parked=options.pilot ? [] : armourParked();
   const moving={id:armourShuntId,matrices:armourPair(options.pilot ? pilotLine : shuntLine,
     options.pilot ? rimMetres : armourShuntAt(0).metres),geometry:distant};
   const structure:{geometry: BufferGeometry; matrix:Matrix4; light:boolean}[]=[];
@@ -56,9 +54,10 @@ export function armourGeometry(options: ArmourOptions) {
     structure.push({geometry:mergeVertices(geometry),matrix:new Matrix4(),light:false});
     geometry.dispose();
   }
-  const sets=[{...moving,cab:undefined},...parked].map(set=>({
-    ...set, cars:set.matrices.map((_,i)=>set.cab && (i===0 || i===set.matrices.length-1) ? set.cab : set.geometry),
-  }));
+  // High parks in the distant batch. Keep the same pick and Follow matrices.
+  const sets=[{...moving,cars:moving.matrices.map(()=>distant)},...parked.map(set=>({
+    ...set,cars:shell ? set.matrices.map(()=>shell!) : [],
+  }))];
   const components=[...sets.flatMap(set=>set.cars),...structure.map(part=>part.geometry)];
   return {
     sets,moving,structure,
