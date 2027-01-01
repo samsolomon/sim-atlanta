@@ -431,3 +431,50 @@ it('publishes the camera row after S2 leaves on the full-board east walk', async
     vi.unstubAllGlobals();
   }
 });
+
+it('admits background work on a definitive failure and takes the claim back on Retry', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    const target = {x:2450,z:-1550};
+    const managed = ['east-s7','east-s8'] as const;
+    const driver = new Driver({
+      boards: managed.map(id=>({id,bounds:bounds[id],floor:'white'})),
+      eastRows: [...managed], low:true, camera:new PerspectiveCamera(),
+      fogFar:()=>5000, sceneGeometryMB:()=>0, inShadow:()=>false,
+      target:()=>target, standsOn:id=>id==='east-s7', needed:()=>false,
+      wanted:()=>false, eastSeen:()=>({orbitM:700,shares:new Map([['east-s8',.7]])}),
+      mounted:()=>new Map(managed.filter(id=>mosaic.patches.has(id)).map(id=>[id,{group:new Group()}])),
+      canUnmount:()=>false, unmount(){},
+    },{
+      pending:()=>undefined, failed:id=>mosaic.hasFailed(id), ready:()=>true,
+      unavailable:()=>false, yieldNorth:()=>false, retry:()=>mosaic.rerun(),
+      reclaim(){},resumeDetail(){},
+    },new Selection('low'));
+    vi.spyOn(driver,'validate').mockImplementation(()=>{});
+    mosaic.bridge = {driver,yielding:false} as NonNullable<SquareMosaic['bridge']>;
+    mosaic.eastGate = (id,point,record)=>driver.mayBuildEast(id,point,0,record);
+    mosaic.eastSeen = ()=> 'east-s8';
+    let fail = true;
+    const claims: (string|undefined)[] = [];
+    mosaic.beforeMount = async built => {
+      if (!built.has('east-s7')) return;
+      claims.push(driver.cameraClaim);
+      if (fail) throw Error('S7 request failed');
+    };
+    const failure = vi.fn();
+    mosaic.approach(target.x,target.z,'low',new AbortController().signal,()=>{},failure);
+    await mosaic.idle();
+    expect(failure).toHaveBeenCalledWith('east-s7');
+    expect(driver.cameraClaim).toBeUndefined();
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(mosaic.patches.has('east-s8')).toBe(true);
+    fail = false;
+    mosaic.retryFailed();
+    await mosaic.idle();
+    expect(mosaic.patches.has('east-s7')).toBe(true);
+    expect(claims).toEqual(['east-s7','east-s7']);
+    expect(driver.cameraClaim).toBeUndefined();
+  } finally { vi.unstubAllGlobals(); }
+});

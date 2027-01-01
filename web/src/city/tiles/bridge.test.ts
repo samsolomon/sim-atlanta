@@ -42,18 +42,17 @@ function eastSeam(triangles: number, north = 'east-s4', south = 'east-s5', seam 
   crossing.pending = () => undefined;
   ledger.charge('shared',cost(0,670980));
   ledger.charge('near/'+north,cost(0,triangles));
-  return {driver:new Driver(host,crossing,ledger),host,crossing,target,mounted};
+  return {driver:new Driver(host,crossing,ledger),host,crossing,target,mounted,ledger};
 }
 
-it('lets the refused manual row retry after its unneeded partner has far coverage',async()=>{
+it('lets a refused camera row retry after its unneeded partner yields to white during Follow',async()=>{
   const {driver,host,crossing,target,mounted} = eastSeam(474051);
   const build = vi.fn(async()=>true);
   await expect(driver.section('east-s5',build,'dropped')).rejects.toBe('dropped');
+  host.canUnmount = () => false;
   driver.tick(0);
-  crossing.ready = () => true;
+  host.canUnmount = () => true;
   crossing.following = () => true;
-  driver.tick(250);
-  crossing.following = () => false;
   host.needed = id => id === 'east-s4';
   driver.tick(500);
   expect(host.unmount).not.toHaveBeenCalled();
@@ -674,4 +673,119 @@ it('lends Low car triangles to the spring S1 reversal and restores them on relea
     driver.leave('east-s1');
     expect(ledger.total()).toEqual(full);
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('allows a smaller background row after 15 seconds when the camera row cannot make room', async () => {
+  const {host,crossing,ledger,east} = scene();
+  host.mounted = () => new Map();
+  crossing.pending = () => undefined;
+  host.canUnmount = () => false;
+  // The camera row fits in isolation, but an in-flight charge leaves room for
+  // the verified S1 peak only. Put the camera in S2 so its full peak is used.
+  host.boards = [...host.boards, {id:'east-s2',
+    bounds:{minX:1800,maxX:3500,minZ:-5700,maxZ:-4900},floor:'white'}];
+  host.eastRows = ['east-s1','east-s2'];
+  host.standsOn = id => id === 'east-s2';
+  host.target = () => ({...east,z:-5300});
+  ledger.charge('shared',cost(55_000_000,1_080_000,104));
+  const driver = new Driver(host,crossing,ledger,337793);
+  vi.stubGlobal('location',{search:''});
+  try {
+    const build = vi.fn(async () => true);
+    await expect(driver.section('east-s2',build,'dropped')).rejects.toBe('dropped');
+    driver.tick(0);
+    driver.tick(14_800);
+    await expect(driver.section('east-s1',build,'dropped')).rejects.toBe('dropped');
+    driver.tick(15_000);
+    await expect(driver.section('east-s1',build,'dropped')).resolves.toBe(true);
+    const retries = vi.mocked(crossing.retry).mock.calls.length;
+    ledger.release('shared');
+    driver.tick(15_200);
+    expect(crossing.retry).toHaveBeenCalledTimes(retries+1);
+    await expect(driver.section('east-s2',build,'dropped')).resolves.toBe(true);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('does not remount R16 and S1 during a slow pan along their shared edge', async () => {
+  const {host,crossing,ledger,east,west} = scene();
+  const target = {...west};
+  const mounted = new Map([['r16',{group:new Group()}]]);
+  const loads: string[] = [];
+  host.target = () => target;
+  host.mounted = () => mounted;
+  host.standsOn = (id,p=target) => id === (p.x < 1800 ? 'r16' : 'east-s1');
+  crossing.pending = () => undefined;
+  crossing.ready = () => true;
+  host.unmount = id => {
+    if (!driver.permits(id)) return;
+    mounted.delete(id);
+    driver.leave(id);
+  };
+  ledger.charge('pinned', cost(50_605_397,672_684,104));
+  ledger.charge('near/r16', cost(50_603_044,676_315,95));
+  const driver = new Driver(host,crossing,ledger,337793,true);
+  vi.stubGlobal('location',{search:''});
+  try {
+    const visit = async (x:number,t:number) => {
+      target.x = x;
+      target.z = east.z + t/250;
+      const id = x < 1800 ? 'r16' : 'east-s1';
+      const mount = async () => {
+        if (mounted.has(id)) return;
+        await driver.section(id,async () => {
+          mounted.set(id,{group:new Group()});
+          loads.push(id);
+        },'dropped').catch(error => { if (error !== 'dropped') throw error; });
+      };
+      await mount();
+      driver.tick(t);
+      await mount();
+    };
+    await visit(1841,0);
+    for (let i=1;i<=10;i++) await visit(i%2 ? 1797 : 1803,i*250);
+    expect(loads).toEqual(['east-s1']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('skips the protected R16 while a different row can yield for the camera', async () => {
+  const {driver,host,crossing,target,mounted,ledger} = eastSeam(100_000,'east-s2','east-s3',-4900);
+  host.boards = [{id:'r16',bounds:{minX:-1000,maxX:1800,minZ:-6500,maxZ:-5700},floor:'white'},...host.boards];
+  mounted.set('r16',{group:new Group()});
+  ledger.charge('near/r16', cost(50_603_044,300_000,95));
+  // The rail eligibility callback declines R16 before any fade is scheduled.
+  host.canUnmount = id => id !== 'r16';
+  crossing.following = () => true;
+  target.z = -4850;
+  await expect(driver.section('east-s3',async()=>true,'dropped')).rejects.toBe('dropped');
+  driver.tick(0);
+  expect(host.unmount).toHaveBeenCalledExactlyOnceWith('east-s2',true);
+  mounted.delete('east-s2');
+  driver.leave('east-s2');
+  await expect(driver.section('east-s3',async()=>true,'dropped')).resolves.toBe(true);
+  expect(mounted.has('r16')).toBe(true);
+});
+
+it.each([1,2,3,4,5,6,7])('bounds a blocked full-board claim at the S%i centre', async row => {
+  const {host,crossing,ledger} = scene();
+  const id = 'east-s'+row;
+  host.boards = [...host.boards.filter(board=>board.id!==id),{
+    id, bounds:{minX:1800,maxX:3500,minZ:0,maxZ:800}, floor:'white',
+  }];
+  host.target = () => ({x:2300,z:400});
+  host.standsOn = board => board === id;
+  host.mounted = () => new Map([['r16',{group:new Group()}]]);
+  host.canUnmount = () => false;
+  crossing.pending = () => undefined;
+  crossing.following = () => true;
+  // R91 fixed strip plus resident R16 from the full-board July ledger.
+  ledger.charge('pinned',cost(50_605_397,672_684,104));
+  ledger.charge('near/r16',cost(50_603_044,676_315,95));
+  const driver = new Driver(host,crossing,ledger);
+  await expect(driver.section(id,async()=>true,'dropped')).rejects.toBe('dropped');
+  driver.tick(0);
+  driver.tick(14_800);
+  expect(driver.cameraClaim).toBe(id);
+  driver.tick(15_000);
+  expect(driver.cameraClaim).toBeUndefined();
+  expect(host.unmount).not.toHaveBeenCalled();
 });

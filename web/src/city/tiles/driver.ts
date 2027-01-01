@@ -84,6 +84,8 @@ export class Driver {
   private lastYielded?: string;
   private claimEviction?: string;
   private lastClaim?: string;
+  private refusedClaimAt?: number;
+  private deferredClaim?: string;
   private refused = new Map<string, string>();
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
@@ -141,7 +143,7 @@ export class Driver {
   private refusedNeighbor(id: string, wanted: string[]) {
     if (!this.host.low || !this.refused.size || this.crossing.pending() || this.crossing.following?.() ||
         !wanted.includes(id) || this.host.standsOn!(id)) return;
-    const row = wanted.find(row => this.refused.has(row) && this.host.standsOn!(row));
+    const row = wanted.find(row => row !== this.deferredClaim && this.refused.has(row) && this.host.standsOn!(row));
     // Only a reversal needs a margin. A first short fling still gets detail.
     if (row && row === this.lastYielded && this.host.mounted().has(id)) {
       const {x,z} = this.host.target!();
@@ -180,6 +182,10 @@ export class Driver {
   /** The Low row under the orbit target owns admission until publication or failure.
    * Pinned dependencies can still build. Backfill can use this same hook. */
   get cameraClaim() {
+    const row = this.unmountedCameraRow();
+    return row === this.deferredClaim ? undefined : row;
+  }
+  private unmountedCameraRow() {
     if (!this.host.low) return;
     const target = this.host.target!();
     const row = this.host.boards.find(board => !board.pinned && this.host.standsOn!(board.id,target));
@@ -192,10 +198,10 @@ export class Driver {
   private canYieldFor(id: string, claim: string) {
     if (id === claim || !this.managed(id) || this.active.has(id) ||
         !this.host.canUnmount!(id) || this.host.standsOn!(id)) return false;
-    if (id !== 'r16' && (this.host.needed(id) || this.crossing.following?.() || !this.crossing.ready(id))) return false;
+    if (id !== 'r16' && this.host.needed(id)) return false;
     // After a swap, keep the newly mounted partner through a short reversal.
     const {x,z} = this.host.target!();
-    return claim !== this.lastYielded || eastRowUnder(this.rows,x,z,id,40) !== id;
+    return claim !== this.lastYielded || eastRowUnder(this.host.boards,x,z,id,40) !== id;
   }
   mayBuildEast(id: string | null, target: Point, now = performance.now(), record = true) {
     const east = this.onEast(target);
@@ -230,8 +236,8 @@ export class Driver {
     this.highEast?.cancel(id);
   }
   leave(id: string) {
-    if (this.host.low && this.host.eastRows?.includes(id))
-      this.lastYielded = this.claimEviction === id || this.refusedNeighbor(id,this.wanted(this.host.target!())) ? id : undefined;
+    if (this.host.low && (id === 'r16' || this.host.eastRows?.includes(id)))
+      this.lastYielded = this.claimEviction === id || (id === 'r16' && this.cameraClaim === 'east-s1') || this.refusedNeighbor(id,this.wanted(this.host.target!())) ? id : undefined;
     this.cancel(id);
     this.ledger.release('near/'+id);
     if (id === 'r16') this.crossing.resumeDetail();
@@ -269,9 +275,25 @@ export class Driver {
     if (this.opening || t - this.last < 200) return;
     this.last = t;
     const mounted = this.host.mounted();
+    const under = this.unmountedCameraRow();
+    if (under !== this.lastClaim) {
+      this.lastClaim = under;
+      this.refusedClaimAt = undefined;
+      this.deferredClaim = undefined;
+      this.crossing.retry();
+    }
+    if (under && this.refused.has(under)) {
+      this.refusedClaimAt ??= t;
+      if (this.deferredClaim !== under && t - this.refusedClaimAt >= 15_000) {
+        this.deferredClaim = under;
+        this.crossing.retry();
+      }
+      if (this.deferredClaim === under && this.ledger.fits(this.peak(under),true) && !this.blocked(under)) {
+        this.refused.delete(under);
+        this.crossing.retry();
+      }
+    }
     const claim = this.cameraClaim;
-    const claimChanged = this.lastClaim !== claim;
-    this.lastClaim = claim;
     if (claim) {
       if (this.refused.has(claim)) {
         if (!this.blocked(claim) && this.ledger.fits(this.peak(claim),true)) {
@@ -288,10 +310,9 @@ export class Driver {
             this.host.unmount(far.id,true);
           }
         }
-      } else if (claimChanged) this.crossing.retry();
+      }
       return;
     }
-    if (claimChanged) this.crossing.retry();
     if (mounted.has('east-s1') && this.returning()) this.deadline ??= t+15000;
     else this.deadline = undefined;
     const east = this.onEast();
