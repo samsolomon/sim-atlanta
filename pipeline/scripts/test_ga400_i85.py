@@ -2,6 +2,7 @@
 import csv
 import gzip
 import json
+import sys
 import unittest
 from pathlib import Path
 
@@ -9,6 +10,9 @@ import numpy as np
 import shapely as sh
 
 from test_ga400_mainline import heights
+
+sys.path[:0] = [str(Path(__file__).parent.parent/'prototypes/ga400')]
+from mainline_pack import MERGE, seam  # noqa: E402
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
 ROAD, UNDER, CONCRETE, WHITE, SEAM = (23, 24, 28), (99, 91, 79), (149, 141, 124), (218, 210, 190), (23, 24, 27)
@@ -74,6 +78,33 @@ class I85(unittest.TestCase):
         for x, z in ((2722.5, -7180.4), (2719.2, -7181.8), (2716., -7183.1),
                      (2717.5, -7169.6), (2714.2, -7171.), (2711., -7172.3)):
             self.assertTrue(len(heights(white, x, z)), (x, z))
+
+    def test_the_line_between_ga_400s_lanes_and_i_85_is_solid(self):
+        """An aerial shows it painted solid down the merge, and dashes from its end on."""
+        white = self.tri[(self.colour == WHITE).all(1)]
+        _, tri, colour = pack('mainline.json.gz')
+        road = np.concatenate([self.road, tri[(colour == ROAD).all(1)]])
+        for (x, z), (u, v) in zip(MERGE, MERGE[1:]):
+            for t in np.linspace(.001, .999, 60):
+                p = x+(u-x)*t, z+(v-z)*t
+                paint = heights(white, *p)
+                self.assertTrue(len(paint), p)
+                over = max(paint)-max(h for h in heights(road, *p) if abs(h-max(paint)) < 1)
+                self.assertTrue(.015 < over < .18, (p, over))           # the two roads step by up to 9 cm
+        d = (np.array(MERGE[0])-MERGE[1])/np.hypot(*np.subtract(MERGE[0], MERGE[1]))
+        # The dash beyond is half as wide, and beside the middle.
+        beyond = [any(len(heights(white, *(np.array(MERGE[0])+d*k+d[::-1]*(o, -o)))) for o in (-.2, -.1, 0, .1, .2)) for k in np.arange(.3, 9, .2)]
+        self.assertFalse(any(beyond[:20]))
+        self.assertTrue(any(beyond))
+
+    def test_a_crack_beside_a_lone_triangle(self):
+        """Where the number of lanes changes the kit leaves single triangles. seam() read their fourth corner."""
+        side = lambda *p: np.array(p, float)
+        left = side((0, 0, 0), (0, 0, 10), (5, 0, 10), (5, 0, 0))
+        right = side((5.025, 0, 0), (5.025, 0, 10), (9, 0, 10))
+        strips = seam([(left, ROAD), (right, ROAD)], [])
+        self.assertTrue(strips)
+        self.assertTrue(all(len(q) == 4 and q[:, 1].max() < 0 for q, _ in strips))
 
     def test_no_wide_crack_shows_between_the_pieces_of_road(self):
         """The packs round their corners apart. The ink drew a crack as a black line where GA 400's pavement ends (#1586)."""
