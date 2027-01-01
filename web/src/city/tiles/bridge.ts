@@ -128,14 +128,20 @@ export class Bridge implements StripHost {
   private coverWork?: Generator<void>;
 
   private *repaintCovers(version: number) {
-    for (const cover of this.covers.values()) {
+    for (const [id, cover] of this.covers) {
       const current = this.coverVersion;
       if (cover.stylePending) {
-        cover.full();
         cover.stylePending = false;
-        cover.version = current;
+        try {
+          cover.full();
+          cover.version = current;
+        } catch {
+          this.styles.delete(id);
+          this.paintFailed?.();
+        }
         yield;
-      } else if (cover.version !== current) {
+      }
+      if (cover.version !== current) {
         yield* cover.ground(this.coverWeather);
         cover.version = current;
       }
