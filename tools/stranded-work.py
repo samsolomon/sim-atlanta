@@ -73,8 +73,8 @@ class Repository:
         self.root = root
         self.git_path = executable("git")
         self.gh_path = executable("gh") if gh is None else None
-        if not self.git_path or (gh is None and not self.gh_path):
-            raise CheckError("git or gh executable is missing")
+        if not self.git_path:
+            raise CheckError("git executable is missing")
         self.gh_runner = gh
         self.deadline = time.monotonic() + CHECK_TIMEOUT
 
@@ -97,13 +97,15 @@ class Repository:
         except (OSError, subprocess.SubprocessError) as error:
             raise CheckError(f"{step} failed") from error
 
-    def github(self, kind, state, fields, *extra):
+    def github(self, kind, state, fields, *extra, limit_seconds=CALL_TIMEOUT):
         args = [kind, "list", "--repo", REPO, "--state", state, "--limit", str(LIST_LIMIT),
                 "--json", fields, *extra]
         step = f"gh {kind} list ({state})"
+        if self.gh_runner is None and not self.gh_path:
+            raise CheckError("gh executable is missing")
         try:
             rows = (self.gh_runner(args) if self.gh_runner else
-                    json.loads(command([self.gh_path, *args], timeout=self.timeout(step))))
+                    json.loads(command([self.gh_path, *args], timeout=min(limit_seconds, self.timeout(step)))))
         except subprocess.TimeoutExpired as error:
             raise CheckError(f"{step} timed out") from error
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -111,6 +113,30 @@ class Repository:
         if not isinstance(rows, list) or len(rows) >= LIST_LIMIT:
             raise CheckError(f"gh {kind} list did not return a complete list")
         return rows
+
+
+def merged_history(repo, tips):
+    """Return tips covered by merged PRs, using only ancestry available locally."""
+    rows = repo.github("pr", "merged", "headRefOid", limit_seconds=15)
+    heads = set()
+    for row in rows:
+        oid = row.get("headRefOid") if isinstance(row, dict) else None
+        if not isinstance(oid, str) or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", oid):
+            raise CheckError("gh merged PR list returned an invalid head")
+        heads.add(oid)
+    remaining = tips - heads
+    if not heads or not remaining:
+        return tips & heads
+    probe = "".join(f"{head}\n" for head in sorted(heads)).encode("ascii")
+    available = [row.split()[0] for row in repo.git(
+        "cat-file", "--batch-check=%(objectname) %(objecttype)", stdin=probe,
+    ).splitlines() if row.endswith(" commit")]
+    if not available:
+        return tips & heads
+    revisions = "".join(f"{tip}\n" for tip in sorted(remaining))
+    revisions += "".join(f"^{head}\n" for head in available)
+    unmerged = set(repo.git("rev-list", "--stdin", stdin=revisions.encode("ascii")).splitlines())
+    return tips - unmerged
 
 
 def label(name):
@@ -165,7 +191,7 @@ def orca_parent(orca, path):
     return None
 
 
-def unpushed(repo, trees, now, describe, visible):
+def unpushed(repo, trees, now, describe, visible, merged):
     checkouts = {(head, branch): path for path, branch, head in trees}
     local = []
     for row in repo.git("for-each-ref", "--format=%(objectname) %(refname)", "refs/heads").splitlines():
@@ -173,7 +199,7 @@ def unpushed(repo, trees, now, describe, visible):
         branch = ref.removeprefix("refs/heads/")
         local.append((head, branch, checkouts.get((head, branch))))
     local.extend((head, branch, path) for path, branch, head in trees if branch == "(detached)")
-    tips = {head for head, _, _ in local if head.strip("0")}
+    tips = {head for head, _, _ in local if head.strip("0")} - merged
     remote_tips = set(repo.git("for-each-ref", "--format=%(objectname)", "refs/remotes").splitlines())
     excluded = "".join(f"^{head}\n" for head in sorted(remote_tips)).encode("ascii")
     revisions = "".join(f"{head}\n" for head in sorted(tips)).encode("ascii") + excluded
@@ -182,7 +208,7 @@ def unpushed(repo, trees, now, describe, visible):
     )}
     found = []
     for head, branch, path in local:
-        if head not in commits:
+        if head in merged or head not in commits:
             continue
         category, name = (("detached_heads", worktree_label(path)) if branch == "(detached)"
                           else ("local_branches", branch))
@@ -240,12 +266,19 @@ def mentioned_in_issue(branch, remote, text):
     return re.search(rf"(?<![\w./#-]){prefix}{name}(?![\w/-]|\.[\w.-])|`{name}`", text)
 
 
-def remote_work(repo, now, describe, allowlist, visible):
+def remote_work(repo, now, describe, allowlist, visible, merged, warnings):
     refs = repo.git("for-each-ref", "--no-merged=" + MAIN,
                     "--format=%(symref)%09%(refname)%09%(objectname)%09%(committerdate:unix)", "refs/remotes")
     fields = "headRefName,headRefOid,isCrossRepository"
-    prs = repo.github("pr", "open", fields)
-    issues = repo.github("issue", "open", "title,body,comments")
+    def metadata(kind, state, fields):
+        try:
+            return repo.github(kind, state, fields, limit_seconds=10)
+        except CheckError as error:
+            warnings.append(f"Remote branch metadata unavailable ({error}); showing unverified candidates")
+            return []
+
+    prs = metadata("pr", "open", fields)
+    issues = metadata("issue", "open", "title,body,comments")
     open_branches = {pr["headRefName"] for pr in prs if not pr["isCrossRepository"]}
     open_heads = {(pr["headRefName"], pr["headRefOid"]) for pr in prs}
     mentions = "\n".join(text for issue in issues for text in (
@@ -253,7 +286,7 @@ def remote_work(repo, now, describe, allowlist, visible):
     ))
     closed = set()
     if allowlist:
-        closed = {issue["number"] for issue in repo.github("issue", "closed", "number")}
+        closed = {issue["number"] for issue in metadata("issue", "closed", "number")}
 
     parked = {}
     candidates = []
@@ -276,14 +309,9 @@ def remote_work(repo, now, describe, allowlist, visible):
             continue
         candidates.append((remote, branch, head, timestamp))
 
-    # List merged PRs in one paginated query. Each match uses the same branch and
-    # exact GitHub head OID as a per-branch `gh pr list --state merged --head` call.
-    merged = {(pr["headRefName"], pr["headRefOid"]) for pr in repo.github(
-        "pr", "merged", "headRefName,headRefOid",
-    )} if candidates else set()
     found = []
     for remote, branch, head, timestamp in candidates:
-        if (branch, head) in merged:
+        if head in merged:
             continue
         if any(line.startswith("+") for line in repo.git("cherry", MAIN, head).splitlines()):
             name = f"{remote}/{branch}"
@@ -322,15 +350,23 @@ def check(root, allowlist_path, now, gh, baseline, seed):
         return summary
 
     missing = [describe(branch, head, path=path) for path, branch, head in missing_trees]
-    commits = unpushed(repo, trees + missing_trees, now, describe, baseline.visible)
+    warnings = []
+    tips = set(repo.git("for-each-ref", "--format=%(objectname)", "refs/heads", "refs/remotes").splitlines())
+    tips.update(head for _, branch, head in trees + missing_trees if branch == "(detached)" and head.strip("0"))
+    try:
+        merged = merged_history(repo, tips)
+    except CheckError as error:
+        merged = set()
+        warnings.append(f"Merged PR check unavailable ({error}); retaining branch findings")
+    commits = unpushed(repo, trees + missing_trees, now, describe, baseline.visible, merged)
     files = stale_files(repo, trees, now, describe, baseline.visible)
-    branches, parked = remote_work(repo, now, describe, allowlist, baseline.visible)
+    branches, parked = remote_work(repo, now, describe, allowlist, baseline.visible, merged, warnings)
     groups = [("Missing or prunable worktrees", missing), ("Unpushed commits", commits), ("Stale files", files),
               ("Stale remote branches", branches), ("Parked", parked)]
     report = "\n\n".join(title + "\n" + "\n".join(f"  {item}" for item in items)
                          for title, items in groups if items)
     repo.timeout("report assembly")
-    return len(missing) + len(commits) + sum(item.count("\n") for item in files) + len(branches), report
+    return len(missing) + len(commits) + sum(item.count("\n") for item in files) + len(branches), report, warnings
 
 
 def record_run(path, record):
@@ -463,6 +499,10 @@ def status(path, now):
     print(summary)
     if isinstance(record.get("baseline"), str):
         print(record["baseline"])
+    if isinstance(record.get("warnings"), list):
+        for warning in record["warnings"]:
+            if isinstance(warning, str):
+                print(f"stranded work: {warning}", file=sys.stderr)
     return 2 if now - timestamp.timestamp() > 26 * HOUR else 0
 
 
@@ -489,17 +529,17 @@ def main(argv=None, *, root=ROOT, allowlist=ALLOWLIST, now=None, gh=None):
     if args.status:
         return status(path, now)
 
-    count, report, error = 0, "", None
+    count, report, error, warnings = 0, "", None, []
     baseline = Baseline(args.baseline.expanduser().resolve(), seed=args.seed_baseline,
                         force=args.force_seed, exclusions=args.exclude_branch)
     if baseline.path == path.resolve():
         print("stranded work: baseline and run log must use different paths", file=sys.stderr)
         return 2
     try:
-        count, report = check(root, allowlist, now, gh, baseline, args.seed_baseline)
-        if args.seed_baseline:
+        count, report, warnings = check(root, allowlist, now, gh, baseline, args.seed_baseline)
+        if args.seed_baseline and not warnings:
             baseline.write(now)
-        code = int(count > 0)
+        code = 2 if warnings else int(count > 0)
     except CheckError as failure:
         code, error = 2, str(failure)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -508,13 +548,15 @@ def main(argv=None, *, root=ROOT, allowlist=ALLOWLIST, now=None, gh=None):
     try:
         record_run(path, {"time": datetime.fromtimestamp(now, timezone.utc).isoformat(),
                           "exit_code": code, "findings": count, "report": report, "error": error,
-                          "baseline": summary})
+                          "baseline": summary, "warnings": warnings})
     except (OSError, ValueError):
         print("stranded work: could not write the run log", file=sys.stderr)
         code = 2
     if error:
         print(f"stranded work: {error}", file=sys.stderr)
-    if code == 1 and report:
+    for warning in warnings:
+        print(f"stranded work: {warning}", file=sys.stderr)
+    if report and count:
         print(report)
     print(summary)
     return code
