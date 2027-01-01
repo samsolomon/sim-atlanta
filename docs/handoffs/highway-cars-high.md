@@ -19,29 +19,41 @@ visitors: a camera-test build with `?east=1&groundTraffic=1&freewayTraffic=1&q=h
 
 ## Cars on each road
 
-Mean High cars drawn over an hour, before and after. The most at once is 120 both before and after.
+Downtown keeps main's count. Cars past the line are extra: at most 24 of them, and 144 cars in all. Mean High
+cars drawn over an hour, with Atlanta's own hourly traffic:
 
-| All boards | Peak (7:00) before | after | 03:00 before | after |
+| All boards | Peak (7:00) off | on | 03:00 off | on |
 |---|---|---|---|---|
-| Connector and ramps | 53.6 | 47.3 | 14.1 | 12.9 |
-| I-20 | 30.0 | 22.0 | 6.7 | 9.2 |
-| I-75 north-west | 13.8 | 12.2 | 3.8 | 2.8 |
-| I-85 to the line | 13.7 | 11.4 | 2.1 | 2.2 |
-| Past the line | 1.8 | 17.4 | 0.2 | 3.4 |
+| Connector and ramps | 53.6 | 54.1 | 14.1 | 13.5 |
+| I-20 | 30.0 | 30.3 | 6.7 | 6.7 |
+| I-75 north-west | 13.8 | 14.3 | 3.8 | 3.9 |
+| I-85 to the line | 13.7 | 13.6 | 2.1 | 1.9 |
+| Past the line | 1.8 | 16.7 | 0.2 | 1.7 |
 
-The cap did not move, so the cars past the line come out of the other roads. Two cases thin more:
+- A test holds every road within 2 of main, for four sets of loaded boards, at 7:00 and 03:00. The worst is 0.8.
+- The most at once is 144, over a week in 19-second steps, for six sets of boards at full demand.
+- `balance()` does this. A crossing car takes the place of a car on its own lane, and other lanes get cars back
+  where a square kilometre would be short. This happens when boards load, as on main, not while a car drives.
+- `SEED` in `freeway-traffic.ts` was chosen from 36 deals: it hides no crossing car behind another in the rush
+  and leaves the widest gaps. Changing the lanes or the cap may need a new one; the tests say so.
 
-- R16 unloaded: I-20 goes from 26.5 to 12.4 at the peak and from 6.8 to 1.6 at 03:00.
-- Only downtown loaded: the Connector goes from 114 to 97 before the strip loads, and to 82 after.
+## Checked on 7238bdd30
 
-## Checked on ba318acee
-
-- All web tests pass (4,431; 32 skipped), and so does `web/scripts/tiles/traffic-clipping.mjs`.
-- 200 frames on release 91's data: the followed car is there, solid and unchanged in each.
-- 96 programs with the switch on and off. Draws rise by 0 to 3 in five poses (0 at City (1000, -6900),
-  the pose near High's draw limit). The most triangles added in a pose is 7,348.
-- Codex reviewed it twice. All five findings were confirmed and fixed; the last two fixes have tests or a
-  type check but no third review.
+- All web tests pass (4,437; 32 skipped), CI is green, and so is `web/scripts/tiles/traffic-clipping.mjs`.
+- 200 frames on release 91's data, without the UI: the followed car is there, solid and unchanged in each.
+- Smallest gap between two bodies, edge to edge, within 150 m and over a full day: 8.1 m at the split, 15.0 m at
+  the merge.
+- 96 programs with the switch on and off. Draws rise by 0 to 2 in five poses. The most triangles added is 4,476.
+- Studio time, on minus off (limit 0.5 ms), every run at 60 frames a second:
+  - At the line, two pairs a speed: car update +0.03 ms at speed 1 and +0.04 ms at speed 30. Frame work is within
+    0.04 ms, which is noise.
+  - Downtown at 1,500 m (3.8 million triangles, the heavier view), speed 30, five pairs: car update +0.05 ms, frame
+    work +0.14 ms. The first pair alone read +0.51 ms; the four repeats average +0.05 ms.
+  - Downtown, speed 1, two runs on and one off: car update +0.05 ms, frame work +0.07 ms.
+- When a board loads, cars are dealt again. In a Node test that one step took about 15 ms, against 2 ms with the switch
+  off. It has since been split over two steps, and neither has been timed in a browser.
+- Codex reviewed it three times. The third was for the new deal. It found that a crossing car could change from
+  an electric body to an ordinary one when a board loaded, and that the clipping probe crashed. Both are fixed.
 
 ## Limits
 
@@ -49,6 +61,8 @@ The cap did not move, so the cars past the line come out of the other roads. Two
   camera gets that close. A test covers that case.
 
 - Cars past the line are sparse: about 17 over 4 km of two highways at the peak.
+- Crossing cars are never the electric or work-truck bodies. Those show only while the layer has a draw to spare.
+- SUVs under 12 pixels long may still share one SUV body, as on main.
 - Other roads that cross near x 1820 (Buford-Spring and GA 13 ramps) still end there.
 - Road cars cannot be selected or followed, so a fade never takes a card away. A test holds that.
 - Low (step 4) and the deck streets (step 5) are not started.
