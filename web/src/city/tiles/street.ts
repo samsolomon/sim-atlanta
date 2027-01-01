@@ -7,7 +7,7 @@ import { cost, type Selection, type Tier } from './selection';
 // Upgrade before sharp terrain competes for the remaining tree budget.
 export function streetCost(tier: Tier, near: boolean) {
   return tier === 'low'
-    ? cost(1024 ** 2, near ? 15_000 : 4_000, near ? 12 : 5)
+    ? cost(308_505, near ? 6_400 : 0, 6)
     : cost(3 * 1024 ** 2, 72_000, near ? 40 : 10);
 }
 
@@ -18,6 +18,8 @@ export function reserveStreet(ledger: Selection, near: boolean) {
 export interface StreetPlan {
   courses: TrafficCourse[];
   compactFleet?: boolean;
+  reserveMovement?: (course: TrafficCourse) => boolean;
+  triangleLimit?(): number;
   headsChanged?(active: readonly TrafficCourse[]): void;
   mastAt?(signal: CourseSignal): [number,number] | null;
   /** Independently dealt through courses drawn in this layer's passenger batches. */
@@ -42,7 +44,7 @@ export function streetPlan(layer: 'midtown' | 'connector', tier: Tier,
     inputs: Omit<StreetPlan,'seed' | 'ratio'>): StreetPlan {
   const arterial = layer === 'midtown';
   return { ...inputs, seed: arterial ? 61924 : 97153,
-    ratio: tier === 'low' ? (arterial ? .03 : .02) : (arterial ? .08 : .04) };
+    ratio: tier === 'low' ? .02 : (arterial ? .08 : .04) };
 }
 
 // Direction and lane shares are inferred by the route owner. AADT is the

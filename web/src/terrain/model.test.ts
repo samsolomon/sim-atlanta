@@ -115,3 +115,32 @@ it('keeps one independently hideable fragment when a landmark ring extends past 
     expect(ray.intersectObject(fragment)).toHaveLength(0);
   } finally { area.dispose(); }
 });
+
+it('omits only downward-facing trunk feet on the Low strip S2 return', async () => {
+  vi.resetModules();
+  vi.stubGlobal('__CITY_STRIP__', true);
+  const { createDowntownTerrain } = await import('./model');
+  const ctx = new Proxy({}, { get: () => () => {} });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  const bounds = { minX: 0, maxX: 40, minZ: 0, maxZ: 40 };
+  const grid = new GroundGrid({
+    version: 1, rows: 9, cols: 9, stepM: 5, bounds, scaleM: .1, offsetM: 0,
+    encoding: 'signed int16 little-endian', noData: -32768, vertical: { crs: 'EPSG:5703', sceneZeroNavd88M: 0 }, sha256: ''
+  }, new ArrayBuffer(162));
+  const crowns: [number, number, number, number][] = [[20, 20, 12, 4]];
+  for (const [row, quality] of [['east-s2','low'], ['east-s1','low'], ['east-s2','high']] as const) {
+    const area = createDowntownTerrain(grid, { bounds, roads: [], buildings: [], rail: [] }, crowns,
+      { quality, rollout: { row, lowCount: 1, allCrowns: crowns } });
+    try {
+      const trunk = area.scenery.children.find(o => (o as THREE.Mesh).geometry?.type === 'CylinderGeometry') as THREE.InstancedMesh;
+      expect(trunk.count).toBe(1);
+      const g = trunk.geometry, index = g.index!;
+      const end = Math.min(index.count, g.drawRange.count);
+      expect(index.count - end).toBe(row === 'east-s2' && quality === 'low' ? 15 : 0);
+      for (let i = end; i < index.count; i++) {
+        expect(g.attributes.position.getY(index.getX(i))).toBe(0);
+        expect(g.attributes.normal.getY(index.getX(i))).toBe(-1);
+      }
+    } finally { area.dispose(); }
+  }
+});

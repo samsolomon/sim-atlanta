@@ -1683,9 +1683,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
   const controls = new OrbitControls(camera, renderer.domElement);
-  // Buckhead High opens with through traffic. Camera comparisons can
-  // still disable the fleet. Low awaits separate admission.
-  if (__CITY_STRIP__ && bridge && trafficOptions && quality === 'high' &&
+  // Both tiers run through traffic. Only camera builds can disable it.
+  if (__CITY_STRIP__ && bridge && trafficOptions &&
       !(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '0')) {
     const { groundPlan, controlledSpots, edgeHeights } = await import('./tiles/ground-traffic');
     const join = typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '1';
@@ -1694,7 +1693,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       height: (x:number,z:number) => bridge.streetHeight.at(x,z,'ground'),
     };
     bridge.streets.midtown = groundPlan(quality, { target: () => controls.target, ...floor }, join);
-    bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
+    if (quality === 'low') bridge.streets.midtown.triangleLimit = () => bridge.runtime.selection.reservedTriangles('street');
+    else bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
       bridge && quality === 'high' && query.get('freewayTraffic') === '1') {

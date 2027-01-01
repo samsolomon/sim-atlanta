@@ -84,7 +84,10 @@ export function groundCorridors(join = false): ArterialCorridor[] {
         add(part.id,pts);
       }
     }
-    return {id,runs};
+    // tile_surface.WIDTH and tile_paving.streets paint a yellow axis even
+    // on one-way carriageways. Model one travel lane in the right half.
+    const widths: Record<string,number> = {trunk:14,primary:13,secondary:11,tertiary:9};
+    return {id,runs,travelOffset: road => widths[road.cls]/4};
   });
 }
 
@@ -262,6 +265,9 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
     }
   }
   return streetPlan('midtown',tier,{...source,bounds,courses:movements,compactFleet:tier === 'high',
+    // With 24 slots rounding skips Sidney Marcus. Borrow a second car
+    // from a multi-car street without changing the reported flow.
+    reserveMovement: tier === 'low' ? c => !!c.roads[0].name?.startsWith('Sidney Marcus Boulevard') : undefined,
     mastAt:sig=>masts.get(sig) ?? null,
     // Keep the original host trips and their timing. Hand over at the
     // bridge, before collision checks, even on a trip with a turn.

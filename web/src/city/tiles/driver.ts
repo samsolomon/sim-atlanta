@@ -186,7 +186,9 @@ export class Driver {
       // Geometry studies can bypass both the ground and attribute packing.
       const query = new URLSearchParams(location.search);
       if (query.get('ground')!=='old' && query.get('pack')!=='off')
-        return cost(50*2**20,816169,110);
+        // Use the exact byte peak signed by verifiedR16. The remaining
+        // 514,032 bytes of the rounded 50 MiB ticket can fund Low cars.
+        return cost(51_914_768,816169,110);
     }
     if (!high && id === 'east-s1' && this.freeS1 !== undefined &&
         !this.host.mounted().has('r16') && !this.active.has('r16') &&
@@ -236,7 +238,7 @@ export class Driver {
     const peak = this.peak(id);
     // Speculative S2 may wait on a live northern cell. Never evict that
     // cell on its behalf. A committed destination can use the cover now.
-    if (id === 'east-s2' && !this.ledger.fits(peak)) {
+    if (id === 'east-s2' && !this.ledger.fits(peak,true)) {
       if (!this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) && !this.host.needed(id)) {
         this.refused.set(id,this.state());
         throw dropped;

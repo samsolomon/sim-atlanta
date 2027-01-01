@@ -389,6 +389,14 @@ function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step
   const options = { cityFacades: true, terrain: 'flat' as const, clumps: quality === 'low' ? 3 : 8, lightMapMax: quality === 'low' ? 1024 : 2048,
     clumpScale: quality === 'low' ? CITY_LOW_CLUMP_SCALE : 1 };
   class TerrainScenery extends World {
+    // The last cylinder group is the downward-facing foot, seated at
+    // ground level. Keep all five sides and the top in both passes.
+    omitTrunkFeet() {
+      const geometry = this.trunks?.geometry;
+      const foot = geometry?.groups[2];
+      if (geometry && foot?.materialIndex === 2) geometry.setDrawRange(0, foot.start);
+    }
+
     override ground(x: number, z: number) { return sceneY(x, z)!; }
   }
   const world = new TerrainScenery(city, null, options);
@@ -818,6 +826,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     : rollout?.crownSize ?? null;
   const scenery = yield* buildScenery(sceneryCity, streetTrees, options.quality, grid.manifest.stepM, sceneryGround, options,
     replace, bd => homes.isHouse(bd.id), crownSize, rollout?.large);
+  if (strip && options.quality === 'low' && options.rollout?.row === 'east-s2') scenery.omitTrunkFeet();
   yield 'scenery';
   if (fifthPark) {
     const { box, base, raisedBed } = fifthPark.crownLight;
