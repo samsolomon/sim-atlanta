@@ -1624,9 +1624,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }, error => { if (!options.signal?.aborted) console.warn('City: arterial traffic failed', error); });
   };
   if (traffic) scene.add(traffic.group);
-  const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reducedPeople = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, reducedPeople);
+  let stripPeopleLoad: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
-    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople) : undefined;
+    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople, __CITY_STRIP__ && !!bridge) : undefined;
   if (figures) scene.add(figures.group);
   const cx = (b.minX + b.maxX) / 2;
   const cz = (b.minZ + b.maxZ) / 2;
@@ -3614,8 +3616,23 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
+    if (__CITY_STRIP__ && bridge?.ready && figures) {
+      const nearStrip = controls.target.z < bridge.mask[3] + 600;
+      if (!nearStrip && stripPeopleLoad === 'failed') stripPeopleLoad = 'idle';
+      if (nearStrip && stripPeopleLoad === 'idle') {
+        stripPeopleLoad = 'loading';
+        void import('./tiles/strip-people').then(({ StripPeople }) => {
+          if (cityDisposed || options.signal?.aborted) return;
+          figures.setStrip(new StripPeople(bridge, low, reducedPeople));
+          stripPeopleLoad = 'ready';
+        }).catch(error => {
+          stripPeopleLoad = 'failed';
+          if (!cityDisposed && !options.signal?.aborted) console.warn('City: strip people unavailable', error);
+        });
+      }
+    }
     parkPeople?.setSky(atm);
-    figures?.update(sceneTime, camera, container.clientHeight);
+    figures?.update(sceneTime, camera, container.clientHeight, atm, states);
     // Cars off screen (with a shadow-length margin) are not posed or height-sampled.
     if (trafficHeightsStale) {
       trafficHeightsStale = false;
