@@ -274,24 +274,19 @@ it('keeps the missing parent on Retry without admitting an unrelated row', async
   mosaic.requestFullBoard(false);
   mosaic.remember(1300,-6000);
   mosaic.priority = new Set(cameraChain(1300,-6000));
-  const failure = vi.fn((section: Section) => {
-    if (mosaic.dependsOn(section)) {
-      mosaic.priority = undefined;
-      queueMicrotask(() => mosaic.rerun());
-    }
-  });
+  const failure = vi.fn();
   let fail = true;
   mosaic.beforeMount = async built => {
     if (fail && built.has('midtown-central')) throw Error('missing parent');
   };
   mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},failure);
   await vi.waitFor(() => expect(failure).toHaveBeenCalledWith('midtown-central'));
-  await vi.waitFor(() => expect(asked).toContain('south'));
   expect(asked).not.toContain('brookwood-station');
   fail = false;
   mosaic.retryFailed();
   await vi.waitFor(() => expect(mosaic.areas.has('r16')).toBe(true));
   expect(asked.filter(id=>id==='midtown-central')).toHaveLength(2);
+  expect(asked).not.toContain('king');
 });
 
 it('retargets south during a delayed northern mount without moving back', async () => {

@@ -1773,6 +1773,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!strip && !chain.length) return;
     if (mosaic.priority && chain.length === mosaic.priority.size && chain.every(id => mosaic.priority!.has(id))) return;
     mosaic.priority = new Set(chain);
+    // A repeated search does not retry a failed dependency. Its notice is
+    // already up, so no second failure callback will release this hold.
+    for (const key of areaFailures.keys()) {
+      if (retryable(key) && mosaic.dependsOn(key)) { finishPriority(); return; }
+    }
     if (!priorityFiles || priorityFiles !== options.preload || !opening || x !== opening.x || z !== opening.z || priorityFiles.signal.aborted) {
       priorityFiles?.abort();
       priorityFiles = new AbortController();
