@@ -1,4 +1,4 @@
-import { Box3, Mesh, Raycaster, Triangle, Vector3 } from 'three';
+import { Box3, Color, Mesh, Raycaster, Triangle, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { shopRoads } from '../../models/landmarks/armour-shop-plan';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
@@ -9,7 +9,7 @@ import { Builder } from '../../vignette/geom';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { northLead, washRoad, extraStorage } from './armour-west';
 import { westSpineEnd } from '../../models/landmarks/armour-yard-plan';
-import { mains } from './north-track';
+import { bed, mains } from './north-track';
 import { drawFan, fanLines } from './armour-fan';
 import { armourLayout, armourWorld } from './armour-track';
 import { northWay } from './north-way';
@@ -31,6 +31,32 @@ it('joins both east roads to road three and keeps the mapped stops and two throu
   const expected=[...endPoints,...extraStorage.map(path=>armourWorld(path.at(-1)!)),
     armourWorld(washRoad.at(-1)!),armourWorld(westSpineEnd),armourWorld(lead[0]),nr];
   expect([...degree.keys()].filter(k=>degree.get(k)===1).sort()).toEqual(expected.map(p=>p.join()).sort());
+});
+
+it('keeps the piers off the creek and freight alignment and lands on the NR railhead',()=>{
+  const body=new Builder();
+  drawFan(body,false);
+  const pier=new Color('#a89f8e').toArray();
+  const rail=new Color('#d3c9b5').toArray();
+  const [nx,nz]=armourWorld(northLead.at(-1)!);
+  const sides=new Set<number>(), piers=new Set<number>();
+  for(let i=0;i<body.pos.length;i+=3) {
+    const x=body.pos[i], y=body.pos[i+1], z=body.pos[i+2];
+    if(pier.every((v,k)=>Math.abs(body.col[i+k]-v)<1e-6)) {
+      // OSM 601780185 from the GA 400 survey, either side of its bend.
+      const offset=x-1664.684;
+      const freightZ=-6834.884+offset*(offset<0 ? 3.335/24.573 : 49.482/326.963);
+      expect(Math.abs(z-freightZ)).toBeGreaterThan(9);
+      expect(Math.abs(z+6865)).toBeGreaterThan(15);
+      piers.add(Math.round(z/10));
+    }
+    if(Math.hypot(x-nx,z-nz)<1 && rail.every((v,k)=>Math.abs(body.col[i+k]-v)<1e-6)) {
+      expect(y).toBeCloseTo(bed(nz)+.07,3);
+      sides.add(Math.sign(x-nx));
+    }
+  }
+  expect(piers.size).toBe(4);
+  expect(sides).toEqual(new Set([-1,1]));
 });
 
 it('clears the whole CQ400 envelope at fourteen sills and under the control bridge',()=>{

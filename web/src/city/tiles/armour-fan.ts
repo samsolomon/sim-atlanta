@@ -59,7 +59,7 @@ export function drawFan(body:Builder, high:boolean, north=true) {
     const end=line.length-.48;
     drawArmourBuffer(body,line,end,false,armourRailhead(line,end),false);
   }
-  drawArmourBuffer(body,west,west.cum[1],true,armourRailhead(west,west.cum[1]),false);
+  drawArmourBuffer(body,west,.48,true,armourRailhead(west,.48),false);
   for(const line of paths) {
     const connection=line===lead || line===curve;
     if(connection && !north) continue;
@@ -104,7 +104,7 @@ export function drawFan(body:Builder, high:boolean, north=true) {
     }
     if(connection) {
       // The pier spacing is inferred. Leave the creek and freight crossing clear.
-      for(const z of [-6828,-6848,-6883,-6900]) {
+      for(const z of [-6811,-6848,-6883,-6900]) {
         const i=line.pts.findIndex((p,i)=>i>0 && (p[1]-z)*(line.pts[i-1][1]-z)<=0);
         if(i<1) continue;
         const s=line.cum[i-1]+(z-line.pts[i-1][1])/(line.pts[i][1]-line.pts[i-1][1])*(line.cum[i]-line.cum[i-1]);
