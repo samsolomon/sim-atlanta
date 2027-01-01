@@ -98,7 +98,7 @@ At ffe3ff294 compare with 0fcbd3d15, both with the study enabled. Use the camera
 
 |Check|View and result|
 |---|---|
-|Phipps|2585, −10872, 10°, 35°. The parallel strips are the buried Lenox directions 1b5c0e64 and d1d7e82d. Suppress their old paint between portals. End Phipps 8d3acfab and Monarch 56bba42c at the kerbs of surface link 7145ad52. The R89 follow-up below replaces the flat entrances with graded approaches.|
+|Phipps|2585, −10872, 10°, 35°. The parallel strips are the buried Lenox directions 1b5c0e64 and d1d7e82d. Suppress their old paint between portals. Connect Phipps 8d3acfab and Monarch 56bba42c across surface link 7145ad52. The R89 follow-up below replaces the flat entrances with graded approaches.|
 |Opposing traffic|Piedmont south (1925, −9853, 8°, 35°) and Stratford (2335, −10533, 5°, 35°). Inferred yellow lines trace the space between opposed axes on shared asphalt or the centre of a single two-way approach. Keep them off raised medians and out of the major junctions and crosswalks.|
 |Decks|Peachtree (2240, −10420, 5°, 35°), Lenox (2017, −10897, 4°, 32°). Follow Midtown street-bridges.ts by applying PAL.asphalt only to the 39 PALE tread vertices in the pinned pack, including on context restore. Keep the concrete, walks, markings and Bynum path.|
 |Walks|Highland (2090, −10147, 10°, 40°) and Wright (2981, −10319, 10°, 35°). Mask the old casing on each active canvas while preserving lamp alpha. Keep the two independent Lenox crops clear of Peachtree restoration. Connect the Wright and garage mouths to the existing paint. The garage upper level stays outside the study.|
@@ -117,14 +117,29 @@ On unload, the road stays painted without a gap. The bridge markings still fade 
 
 ### Mask inventory
 
-Intersect the November Overture vehicle centre lines, including unknown road class, with the union of both Lenox crop masks and the Peachtree cleanup polygons. Subtract all drawn asphalt triangles and approach pavement with 4 cm tolerance for quantisation. Of 50 ways touching the final masks, 47 have no uncovered centre line. The complete exception list follows.
+Intersect the November Overture vehicle centre lines, including unknown road class, with the union of both Lenox crop masks and the Peachtree cleanup polygons. Subtract all drawn asphalt triangles and approach pavement with 4 cm tolerance for quantisation. Of 50 ways touching the final masks, 49 have no uncovered centre line. The table shows both corrected drives and the only remaining exception.
 
 |Way|Masked outside asphalt|Reason|
 |---|---:|---|
-|8d3acfab Phipps Drive|4.26 m|Stop the two mouths at the walk on either side of surface link 7145ad52. Keep its kerbs continuous.|
-|56bba42c Monarch Drive|4.29 m|Same kerb stops on the paired drive. Neither service link should stripe across the surface road.|
+|8d3acfab Phipps Drive|0 m|Restored 4.26 m through the junction.|
+|56bba42c Monarch Drive|0 m|Restored 4.29 m through the junction.|
 |08daf240 bus circuit|60.07 m|Inside the mapped 69.2 m tunnel only. Surface approaches remain visible.|
 
 The original bus return lost 248.06 m to the Lenox mask. Its remaining masked length outside modelled asphalt is zero. Removed mask overlap at Oak Valley 591ad18d (6.02 m), service link 766c0a7e (2.40 m) and unknown-class 5b4ce38a (7.04 m). The audit covers axes, so it cannot rule out edge pixels lost to filtering. The pilot also turns the walks out at dropped drives and discards clipped yellow islands smaller than 0.65 m².
 
 R89 base ccc7e3472 with camera-test mode and modelledRoads=1. The release comparison verified 644 data and strip files including c6285d53 and lenox-v1. Compare hood, north, Phipps, Piedmont, Stratford, Oak Valley, tower loop and Wright at 150 and 400 m, 14:00 and 22:00. Extra views look along the cuts from (2607, −10882, −47°, 66°) and (2570, −10882, 132°, 65°). The two extra views have no earlier match.
+
+## Phipps surface junction · 1 January 2027
+
+High camera build 3853e6e0a against 4db677983 on R89 ccc7e3472, same 644 verified data and strip files, overlay c6285d53 with lenox-v1. Twelve pairs cover Phipps and both views along the bores at 150 and 400 m at 14:00 and 22:00. Strict study type checking, the camera build and 25 tests passed.
+
+The aerial above shows a full junction. The former kerb stops were wrong. Both drive axes now cross the centre street. The four zebra crossings and inbound stop bars use illustrative spacing. Yellow separates opposing centre traffic. The square shares asphalt because a crisp brick boundary would need a separate geometry split. The three surface IDs are absent from the R89 strip traffic paths. [Signal and traffic follow-up](https://github.com/samsolomon/sim-atlanta/issues/1517#issuecomment-8273616545).
+
+These views peaked at 1,173,220 reserved triangles, 127.94 MiB, 160 draws and 95 programs. These are local samples. The earlier West replay reached 218 draws and 98 programs without the Peachtree detail.
+
+### Visitor path · estimates only
+
+- R90 review target. Sam sees the block, then the coordinator decides whether to proceed. This draft alone enables no visitor roads.
+- R91 integration target. Move the camera-only hooks into a High feature gate, generate and pin road assets in the release pack, stream and charge per leaf including decode and saved paint, and retain the existing Low and denied-load paint.
+- R91 candidate target. Repeat capacity, West and phone checks on the integrated release. High limits are 5.5 million triangles, 208 MiB, 220 draws and 98 programs at West. Exercise removal and re-entry, refusal, context restore and twilight in both directions. Check paint, traffic height, lamp pools and memory after each switch. Day and night stills alone do not cover these transitions.
+- R91 earliest visitor estimate if all checks and release approval land together. Allow R92 or later if they need another pass. No release is booked.

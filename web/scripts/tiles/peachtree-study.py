@@ -180,7 +180,7 @@ def layers(rows):
     # surface drives below and beside the structure all the way to their ends.
     road = road.union(sh.union_all(drives))
     walk = sh.union_all(walks).difference(deck).difference(road)
-    # The four aerial-based crossings replace the incomplete mapped pair.
+    # The aerial shows four crossings. Avoid doubling mapped crossing 0b53b1a4.
     crossing_zone = square.buffer(4)
     for arm in arms:
         if arm.intersection(crossing_zone).difference(road.buffer(.04)).length > .01:
