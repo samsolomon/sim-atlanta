@@ -6,11 +6,16 @@ from io import BytesIO
 import numpy as np
 from PIL import Image
 
-from strip_pools import SPOTS, alpha
+from strip_pools import SPOTS, alpha, lamp_points
 from strip_road import CORNERS, paint_corners
 
 
 class JunctionPoolsTest(unittest.TestCase):
+    def test_the_ground_pools_take_seated_lamps(self):
+        lamps = json.loads(SPOTS.read_text())['lamps']
+        self.assertIn(4, {len(lamp) for lamp in lamps})
+        self.assertEqual(len(lamp_points(None, [])), len(lamps))
+
     def test_all_junctions_keep_lamp_pools(self):
         # Build the 800 and 500 m leaves around the actual junctions. Only a single
         # triangle is needed per leaf to exercise the chart rewrite.

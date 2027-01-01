@@ -22,7 +22,7 @@ SIZES = (192, 512, 800, 1152)
 
 def lamp_points(world, keys):
     """Every post that carries a lamp: the runtime street lamps and the baked side-street ones."""
-    points = [(x, z) for x, z, _ in json.loads(SPOTS.read_text())['lamps']]
+    points = [(x, z) for x, z, *_ in json.loads(SPOTS.read_text())['lamps']]
     for key in keys:
         cell = json.loads((world / (key.replace('/', '-') + '.json')).read_text())
         points += [(u, v) for u, _, v, _ in cell['lamps']]
