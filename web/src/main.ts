@@ -139,6 +139,7 @@ function updateFollowPanel() {
       : !clock.isRealTime() ? 'Follow ended · the clock moved off the present'
       : buses.current().some(bus => bus.id === selectedBus) ? 'Follow ended · bus no longer shown' : 'Follow ended · bus stopped reporting',
     outside: `Follow ended · ${noun} left the board`,
+    'off-road': 'Follow ended · the bus left the mapped bus roads',
   }[follow.phase];
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
   const html = followStatusHTML(text, follow, {
@@ -147,7 +148,7 @@ function updateFollowPanel() {
   });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
-  followAction.hidden = !!busUnavailable || follow.phase === 'lost' || follow.phase === 'outside';
+  followAction.hidden = !!busUnavailable || follow.phase === 'lost' || follow.phase === 'outside' || follow.phase === 'off-road';
   // Before City has drawn the vehicle (Follow in 3D, City still loading), the follow is pending.
   const action = pendingFollow ? 'Opening City…' : followLabel('city', follow.active, true)!;
   if (followAction.textContent !== action) followAction.textContent = action;

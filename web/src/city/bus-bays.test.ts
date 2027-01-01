@@ -115,6 +115,29 @@ it.skipIf(!r92)('keeps one Bay F owner at the actual January handoff', () => {
   }
 });
 
+it.skipIf(!r92)('ends the Route 39 hold at the missing eastbound Sidney Marcus snap', () => {
+  const timetable = new BusTimetable(pack!);
+  const buses = makeBuses();
+  const start = Date.parse('2027-01-08T17:00:00-05:00');
+  const id = 'marta:bus:trip:1010-61200-20270108';
+  const sample = (second: number) => {
+    const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+    buses.update([report], second * 1000, undefined, id);
+    return buses.positions.find(bus => bus.id === id);
+  };
+  try {
+    const last = sample(133);
+    expect(last?.x).toBeCloseTo(2266.602, 2);
+    expect(sample(134)?.x).toBe(last?.x);
+    expect(sample(135)?.x).toBe(last?.x);
+    expect(sample(136)).toBeUndefined();
+    expect(buses.leftMappedRoads(id)).toBe(true);
+    expect(sample(186)).toBeUndefined();
+  } finally {
+    buses.dispose();
+  }
+});
+
 it.skipIf(!r92)('reserves Bay E even when the view filters out the departing bus', () => {
   const timetable = new BusTimetable(pack!);
   const buses = makeBuses();

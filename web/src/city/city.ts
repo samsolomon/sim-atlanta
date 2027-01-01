@@ -1460,6 +1460,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const busStreets = busRuns(vd, !!(grid && vd.terrainTransport));
   const stripBusKit = __CITY_STRIP__ && bridge && await import('./tiles/ground-traffic');
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
+  const awaitingBusRoad = (x: number, z: number) => !!(__CITY_STRIP__ && bridge &&
+    (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z))));
   const buses = new CityBuses({
     runs: busStreets,
     // Use the snapped street for the body and both ends of the headlight
@@ -1469,6 +1471,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     origin: manifest.origin,
     bounds: b,
     joinZ: stripBusKit ? stripBusKit.busStreetBounds.seamZ : undefined,
+    timetableRoadPending: awaitingBusRoad,
   });
   const removeBusRoads = new WeakMap<SeamArea, () => void>();
   const busBounds = { ...b };
@@ -3656,12 +3659,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     let waitForBus = false;
     if (followed?.kind === 'bus' && !fix) {
       const report = busFixes?.find(bus => bus.id === followed.id);
-      if (report) {
+      if (report && buses.leftMappedRoads(report.id)) {
+        options.follow!.stop('off-road');
+      } else if (report) {
         const known = buses.waitingForRoad(report.id);
         const [x, z] = project(report.position.value.lon, report.position.value.lat);
-        const awaitingArea = __CITY_STRIP__ && bridge &&
-          (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z)));
-        const road = known ?? (awaitingArea ? { x, z } : undefined);
+        const road = known ?? (awaitingBusRoad(x, z) ? { x, z } : undefined);
         if (road) {
           if (busRoadWait?.id !== report.id) busRoadWait = { id: report.id, since: followWall };
           if (followWall-busRoadWait.since < 20_000) {
