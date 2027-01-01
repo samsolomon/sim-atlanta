@@ -37,11 +37,10 @@ it('keeps the piers off the creek and freight alignment and lands on the NR rail
   const body=new Builder();
   drawFan(body,false);
   const pier=new Color('#a89f8e').toArray();
-  const rail=new Color('#c0b7a9').toArray();
   const [nx,nz]=armourWorld(northLead.at(-1)!);
-  const sides=new Set<number>(), piers=new Set<number>();
+  const piers=new Set<number>();
   for(let i=0;i<body.pos.length;i+=3) {
-    const x=body.pos[i], y=body.pos[i+1], z=body.pos[i+2];
+    const x=body.pos[i], z=body.pos[i+2];
     if(pier.every((v,k)=>Math.abs(body.col[i+k]-v)<1e-6)) {
       // OSM 601780185 from the GA 400 survey, either side of its bend.
       const offset=x-1664.684;
@@ -50,14 +49,22 @@ it('keeps the piers off the creek and freight alignment and lands on the NR rail
       expect(Math.abs(z+6865)).toBeGreaterThan(15);
       piers.add(Math.round(z/10));
     }
-    if(Math.hypot(x-nx,z-nz)<1 && rail.every((v,k)=>Math.abs(body.col[i+k]-v)<1e-6)) {
-      expect(y).toBeCloseTo(bed(nz)+.07,3);
-      expect(Math.abs(Math.hypot(x-nx,z-nz)-TRACK_GAUGE/2)).toBeCloseTo(.045,4);
-      sides.add(Math.sign(x-nx));
-    }
   }
   expect(piers.size).toBe(4);
-  expect(sides).toEqual(new Set([-1,1]));
+  // The NR turnout now belongs to the main sweep. Test the assembled
+  // section on either side of the switch, including its shared crown.
+  const way=northWay({tier:'low'});
+  try {
+    const ray=new Raycaster(),down=new Vector3(0,-1,0);
+    ray.far=.06;
+    const tangent=mains[1].at(mains[1].cum[mains[1].pts.findIndex(([x,z])=>Math.hypot(x-nx,z-nz)<.02)]);
+    for(const dz of [-.25,0,.25]) for(const side of [-1,1]){
+      const z=nz+dz;
+      const x=nx+dz*tangent.dx/tangent.dz+side*TRACK_GAUGE/2/Math.abs(tangent.dz);
+      ray.set(new Vector3(x,bed(z)+.11,z),down);
+      expect(ray.intersectObject(way.mesh,false)[0]?.point.y).toBeCloseTo(bed(z)+.07,3);
+    }
+  } finally {way.dispose();}
 });
 
 it('clears the whole CQ400 envelope at fourteen sills and under the control bridge',()=>{
@@ -155,7 +162,7 @@ it.each(['low','high'] as const)('prices both northern bridges and their leads s
   expect(triangles).toBeGreaterThan(0);
 });
 
-it.each(['low','high'] as const)('lights every yard set at night including the moving pair on %s',tier=>{
+it.each(['low','high'] as const)('lights the embedded yard roofs including the moving pair on %s',tier=>{
   const way=northWay({tier});
   try {
     const {index,attributes:{color}}=way.mesh.geometry;
@@ -163,10 +170,18 @@ it.each(['low','high'] as const)('lights every yard set at night including the m
     way.night(1);
     for(const set of way.yardSets) {
       const [start,end]=set.faces;
+      if(tier==='high' && set!==way.yardSets[0]) {
+        expect(start).toBe(end);
+        expect(way.yardBatch).toBeDefined();
+        continue;
+      }
       let lit=0;
       for(let k=start*3;k<end*3;k++) {
         const i=index!.getX(k);
-        if(color.getX(i)>day[i]*2) lit++;
+        if(color.getX(i)>day[i]*2) {
+          expect(way.mesh.geometry.attributes.normal.getY(i),set.id).toBeGreaterThan(.99);
+          lit++;
+        }
       }
       expect(lit,set.id).toBeGreaterThan(0);
     }

@@ -1,3 +1,4 @@
+import { terminalTriangles } from './atlanta-terminal';
 import { stationFarAllowance, stationMount } from './station-mount';
 import { sites } from './buckhead-stations';
 import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3, type Material } from 'three';
@@ -32,7 +33,7 @@ import { trace } from './trace';
 // frame. Charge the complete buffer and leave the byte allocation alone.
 export function packedLowWayCost(shared: Cost, way: ReturnType<typeof northWay>) {
   const full = (way.mesh.geometry.index?.count ?? 0) / 3;
-  const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + (way.ribbon ? lowFreightTriangles : 0) + armourCost({tier:'low'}).triangles;
+  const reserved = terminalTriangles.low + wayTriangles + farApproachTriangles + stationFarAllowance.low + (way.ribbon ? lowFreightTriangles : 0) + armourCost({tier:'low'}).triangles;
   if (!Number.isSafeInteger(full) || full <= 0 || full > reserved)
     throw Error('Invalid joined Low rail index');
   return { ...shared, triangles:shared.triangles - reserved + full };
@@ -183,6 +184,8 @@ export class Bridge implements StripHost {
       const ribbon = tier === 'low' && protectedNs;
       const freight = runtime.packed && tier === 'high';
       const shared = sum([sharedCost(look,tier),
+        // Both copies of the indexed way and the retained Terminal survey.
+        runtime.packed ? cost(96*terminalTriangles[tier]+16384,terminalTriangles[tier]) : cost(0),
         // Full quad allocations, lamp stream and retained far index copies.
         runtime.packed ? cost(96*(farApproachTriangles + stationFarAllowance[tier]) +
           (tier==='low'?3920+1260:4080+1284),
@@ -360,6 +363,7 @@ export class Bridge implements StripHost {
     const mask = approachMask(x,z,distance,this.runtime.railAreas);
     this.way?.approachDetail(mask,this.streetHeight.revision,(u,v)=>this.streetHeight.at(u,v,'ground'),
       distance<=1200 && this.runtime.railAreas.size ? [x,z] : undefined);
+    this.way?.updateTerminal(this.streetHeight.revision,(u,v)=>this.streetHeight.at(u,v,'ground'));
   }
   reclaim() {
     this.way?.releaseApproach();
@@ -433,7 +437,7 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
   const wet = new WetMaterials();
   const runtime: StripRuntime = new StripRuntime(pin, { root, masses: material,
-    paint: (row,bitmap) => paintChild(row,bitmap,night,runtime.armourYard), night, packing: packing(tier,uniform),
+    paint: (row,bitmap) => paintChild(row,bitmap,night,runtime.armourYard,tier==='low'), night, packing: packing(tier,uniform),
     async upload(group, signal) {
       signal.throwIfAborted();
       wet.register(group);

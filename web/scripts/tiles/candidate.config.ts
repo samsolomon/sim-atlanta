@@ -3,13 +3,14 @@ import { defineConfig } from 'vite';
 import base from '../../vite.config';
 import { lightShapes, parkedGeometry, parks } from '../../src/city/parked-cars';
 import { encodeRoofBody } from '../../src/city/roof-body';
-import { verifiedR16 } from './r16-proof';
+import { checkR16 } from './r16-proof';
 import { verifiedBound } from './s1-proof';
 import { stripTiming } from './timing';
 import { requireWalls } from './walls';
 
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 
 // Embed the pin and its verified mask for pre-City Map carries. The scene
@@ -18,6 +19,8 @@ import { createHash } from 'node:crypto';
 export default defineConfig(env => {
   requireWalls(env.mode);
   const config = base(env);
+  const r16 = checkR16(pathToFileURL(resolve(config.publicDir, 'data') + '/'),
+    env.command === 'build' && env.mode === 'production');
   const root = process.env.CITY_STRIP_ROOT!;
   const source = JSON.parse(readFileSync(join(root,'pin.json'),'utf8'));
   const overlay = process.env.CITY_STRIP_ROAD === '1';
@@ -45,7 +48,7 @@ export default defineConfig(env => {
   const rollup = config.build!.rollupOptions!;
   return {
     ...config,
-    define: { ...config.define, __ROOF_BODIES__: bodies, __LOW_PAINT_PROOF__: JSON.stringify(paint), __R16_VERIFIED__: verifiedR16(new URL('../../public/data/', import.meta.url)),
+    define: { ...config.define, __ROOF_BODIES__: bodies, __LOW_PAINT_PROOF__: JSON.stringify(paint), __R16_VERIFIED__: r16,
       __S1_BOUND__: verifiedBound(new URL('../../public/data/', import.meta.url)), __CITY_STRIP__: true, __CITY_STRIP_PIN__: JSON.stringify(pin), __CITY_STRIP_MASK__: JSON.stringify(mask), __CITY_STRIP_TEST__: env.mode === 'camera-test' },
     plugins: [...config.plugins!, stripTiming()],
     // A separate runtime entry splits City's normal startup chunks. Only the

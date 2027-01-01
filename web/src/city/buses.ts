@@ -9,6 +9,7 @@ import { Line, segDist } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { BUS_FRONT_AXLE, BUS_LENGTH, BUS_REAR_AXLE, busGeometry, busMaterial } from '../vignette/xcelsior';
 import { POOL, type PoolSink } from './headlight-pools';
+import type { BayGeometry } from '../sched/bay-windows';
 
 type GroundAt = (x: number, z: number, run: TransportRun) => number | null;
 export type BusBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -21,6 +22,8 @@ const GLIDE_MS = 8000;
 const MAX_GLIDE_M = 150;
 const MAX = 64;
 const BUS_WIDTH = 2.6;
+const TIMETABLE_SNAP_HOLD_MS = 2_000;
+const TIMETABLE_SNAP_HOLD_M = 30;
 const CONTACT_MS = 250;
 // Two legal grades can differ by 0.30. Projecting across 0.15 m
 // adds at most 45 mm of error on a continuous road.
@@ -47,7 +50,7 @@ type RoadSource = {
   runs: BusRun[];
   surface?: GroundAt;
 };
-type BusRoads = RoadSource & { index: PlacementIndex<RoadSegment> };
+type BusRoads = RoadSource & { index: PlacementIndex<RoadSegment>; bayBounds?: BusBounds };
 const contains = (b: BusBounds, x: number, z: number) =>
   x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
 
@@ -55,7 +58,7 @@ interface Snap {
   x: number;
   z: number;
   a: number; // heading, atan2(dx, dz)
-  run: TransportRun;
+  run: BusRun;
   line: Line;
   s: number;
 }
@@ -106,6 +109,7 @@ export class CityBuses {
   /** Fixes that didn't snap (off the board, away from bus streets): id → report time. */
   private rejected = new Map<string, number>();
   private roads = new Set<BusRoads>();
+  private unmappedTimetableId?: string;
   private pending = new Map<string, { at: number; pose: Snap }>();
   private owners = new WeakMap<TransportRun, BusRoads>();
   private project: (lon: number, lat: number) => [number, number];
@@ -118,6 +122,7 @@ export class CityBuses {
     origin: { lon: number; lat: number };
     bounds: BusBounds;
     joinZ?: number;
+    timetableRoadPending?: (x: number, z: number) => boolean;
     geometry?: THREE.BufferGeometry;
     material?: THREE.Material;
   }) {
@@ -132,7 +137,15 @@ export class CityBuses {
 
   addRoads(source: RoadSource) {
     const index = new PlacementIndex<RoadSegment>();
-    const roads = { ...source, index };
+    const berthPoints = source.runs.filter(run => run.berths).flatMap(run => run.pts);
+    const reach = BUS_SNAP_M + BUS_LENGTH + 1;
+    const bayBounds = berthPoints.length ? {
+      minX: Math.min(...berthPoints.map(p => p[0])) - reach,
+      maxX: Math.max(...berthPoints.map(p => p[0])) + reach,
+      minZ: Math.min(...berthPoints.map(p => p[1])) - reach,
+      maxZ: Math.max(...berthPoints.map(p => p[1])) + reach,
+    } : undefined;
+    const roads = { ...source, index, bayBounds };
     this.roads.add(roads);
     this.rejected.clear();
     this.pending.clear();
@@ -170,20 +183,31 @@ export class CityBuses {
   snap(b: BusState): Snap | null {
     this.snaps++;
     const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
-    return this.match(x, z, b);
+    return this.match(x, z, !!b.timetable?.bay, b.bearing?.value, !!b.timetable);
   }
 
-  private match(x: number, z: number, b: BusState): Snap | null {
+  /** Points that can snap close enough to interact with the Lindbergh bays. */
+  nearTimetableBays(x: number, z: number) {
+    for (const { bayBounds } of this.roads) if (bayBounds && contains(bayBounds, x, z)) return true;
+    return false;
+  }
+
+  readonly bayGeometry: BayGeometry = {
+    pose: (lon, lat, heading, standing) => this.match(...this.project(lon, lat), standing, heading, true),
+    // Reserve half a metre of clearance, plus the path sampling allowance.
+    overlaps: (a, b) => busBodiesOverlap(a, b, 1),
+  };
+
+  private match(x: number, z: number, bay: boolean, heading: number | undefined, timetable: boolean): Snap | null {
     if (!this.covered(x, z, 4)) return null;
-    const bay = b.timetable?.bay;
-    const bearing = bay ? undefined : b.bearing?.value;
+    const bearing = bay ? undefined : heading;
     const want = bearing === undefined ? null : Math.PI - bearing * Math.PI / 180;
     let best: { score: number; pose: Snap } | undefined;
     for (const roads of this.roads) for (const { run, line, i } of roads.index.at(x, z)) {
       if (bay && !run.berths) continue;
       const a = run.pts[i], c = run.pts[i + 1];
       const d = segDist(x, z, a, c);
-      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && b.timetable)) continue;
+      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && timetable)) continue;
       const len = line.cum[i + 1] - line.cum[i];
       const dx = c[0]-a[0], dz = c[1]-a[1];
       const t = Math.min(1, Math.max(0, ((x-a[0])*dx + (z-a[1])*dz) / (len*len)));
@@ -192,7 +216,7 @@ export class CityBuses {
       const angle = want === null ? 0 : want - heading;
       if (run.direction && Math.cos(angle) < 0) continue;
       // GTFS supplies the path tangent. A perpendicular street cannot carry that sample.
-      if (b.timetable && !bay && Math.abs(Math.cos(angle)) < 0.5) continue;
+      if (timetable && !bay && Math.abs(Math.cos(angle)) < 0.5) continue;
       const score = d + 15 * Math.abs(Math.sin(angle));
       if (best && score >= best.score - 0.001) continue;
       if (Math.cos(angle) < 0) heading += Math.PI;
@@ -223,11 +247,12 @@ export class CityBuses {
   }
 
   update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string,
-    timetableGlideMs = 0, reuseSample = false) {
+    timetableGlideMs = 0, reuseSample = false, followingBus = false) {
     this.positions.length = 0;
     this.budgetHidden = undefined;
+    if (!reuseSample) this.unmappedTimetableId = undefined;
     if (!reuseSample && (fixes?.length || this.shown.size || this.rejected.size || this.pending.size)) {
-      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs);
+      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs, followingBus);
     }
     if (!this.shown.size) {
       this.mesh.count = 0;
@@ -237,8 +262,9 @@ export class CityBuses {
   }
 
   private accept(fixes: BusState[], now: number, observationNow: number | undefined, priority: string | undefined,
-    timetableGlideMs: number) {
+    timetableGlideMs: number, followingBus: boolean) {
     const seen = new Set<string>();
+    const bayTraffic: Shown[] = [];
     for (const b of fixes) {
       if (b.timetable) {
         const pose = this.snap(b);
@@ -249,18 +275,30 @@ export class CityBuses {
           const join = cur && this.crossesJoin(cur, pose) ? this.joinedStreet(cur, pose) : undefined;
           const glide = cur && cur.run === pose.run && Math.hypot(pose.x - cur.x, pose.z - cur.z) < MAX_GLIDE_M &&
             chordOnRun(cur, pose, pose.run);
-          this.shown.set(b.id, { id: b.id, report: b, at: 0, from: join || glide ? cur! : pose, to: pose,
-            t0: now, timetableGlideMs, join, contact: join || glide ? prev?.contact : undefined });
+          const sample = { id: b.id, report: b, at: 0, from: join || glide ? cur! : pose, to: pose,
+            t0: now, timetableGlideMs, join, contact: join || glide ? prev?.contact : undefined };
+          this.shown.set(b.id, sample);
+          if (this.nearTimetableBays(pose.x, pose.z) || (cur && this.nearTimetableBays(cur.x, cur.z))) {
+            bayTraffic.push(sample);
+          }
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
-          // Hold the pose through the gap. The scheduled stop and destination still advance.
-          if (prev?.report.timetable && now - prev.t0 <= BUS_MAX_AGE_MS &&
-              this.roads.has(this.owners.get(prev.to.run)!) && this.covered(x, z, 4)) {
+          const pendingRoad = followingBus && this.opts.timetableRoadPending?.(x, z);
+          const covered = this.covered(x, z, 4);
+          if (covered && prev?.report.timetable && this.roads.has(this.owners.get(prev.to.run)!)) {
             const held = this.lerp(prev, now);
-            this.shown.set(b.id, { ...prev, report: b, from: held, to: held, join: undefined });
-            seen.add(b.id);
+            const age = now - prev.t0;
+            const brief = age <= TIMETABLE_SNAP_HOLD_MS &&
+              Math.hypot(held.x - x, held.z - z) <= TIMETABLE_SNAP_HOLD_M;
+            if (brief || ((!followingBus || pendingRoad) && age <= BUS_MAX_AGE_MS)) {
+              const sample = { ...prev, report: b, from: held, to: held, join: undefined };
+              this.shown.set(b.id, sample);
+              if (this.nearTimetableBays(held.x, held.z)) bayTraffic.push(sample);
+              seen.add(b.id);
+            }
           }
+          if (followingBus && covered && !pendingRoad && !seen.has(b.id)) this.unmappedTimetableId = b.id;
         }
         continue;
       }
@@ -300,6 +338,29 @@ export class CityBuses {
       seen.add(b.id);
       const glide = cur && cur.run === p.run && Math.hypot(p.x - cur.x, p.z - cur.z) < MAX_GLIDE_M && chordOnRun(cur, p, p.run);
       this.shown.set(b.id, { id: b.id, report: b, at, from: join || glide ? cur! : p, to: p, t0: now, join, contact: join || glide ? prev?.contact : undefined });
+    }
+    if (bayTraffic.length > 1) {
+      const rank = (bus: Shown) => bus.id === priority ? -1 : Number(!!bus.report.timetable?.inferredLayover);
+      bayTraffic.sort((a, b) => rank(a) - rank(b));
+      const admitted: Shown[] = [];
+      for (const bus of bayTraffic) {
+        if (admitted.some(other => sharesBayRoad(bus, other) && busBodiesOverlap(bus.to, other.to, 0.5))) {
+          seen.delete(bus.id);
+        } else {
+          // The scheduled poses may have cleared before the previous render
+          // poses have. Keep the glide only if the whole chord clears.
+          for (const other of admitted) {
+            if (!sharesBayRoad(bus, other) || (bus.from === bus.to && other.from === other.to)) continue;
+            if (Math.hypot(bus.to.x - other.to.x, bus.to.z - other.to.z) >
+                Math.hypot(BUS_LENGTH + 0.5, BUS_WIDTH + 0.5) + glideReach(bus) + glideReach(other)) continue;
+            for (const sample of [bus, other]) {
+              sample.from = sample.to;
+              sample.join = undefined;
+            }
+          }
+          admitted.push(bus);
+        }
+      }
     }
     for (const id of this.shown.keys()) if (!seen.has(id)) this.shown.delete(id);
     if (this.rejected.size || this.pending.size) {
@@ -414,6 +475,10 @@ export class CityBuses {
       tier: report.position.tier, hidden: null };
   }
 
+  leftMappedRoads(id: string) {
+    return this.unmappedTimetableId === id;
+  }
+
   /** A known road can have a temporary gap in its published surface. */
   waitingForRoad(id: string) {
     return this.pending.get(id)?.pose ?? this.shown.get(id)?.to;
@@ -526,7 +591,25 @@ function smooth(t: number) {
   return t * t * (3 - 2 * t);
 }
 
+function sharesBayRoad(a: Shown, b: Shown) {
+  return a.report.timetable?.bay || b.report.timetable?.bay ||
+    ((a.to.run.berths || a.from.run.berths) && (b.to.run.berths || b.from.run.berths));
+}
+
+function glideReach(bus: Shown) {
+  return bus.join ? bus.join.length + BUS_SNAP_M : Math.hypot(bus.to.x - bus.from.x, bus.to.z - bus.from.z);
+}
+
 type Box = { x: number; z: number; a: number; hl: number; hw: number };
+
+type BusPose = Pick<Box, 'x' | 'z' | 'a'>;
+export function busBodiesOverlap(a: BusPose, b: BusPose, gap = 0) {
+  const hl = (BUS_LENGTH + gap) / 2, hw = (BUS_WIDTH + gap) / 2;
+  if (Math.abs(a.x - b.x) > BUS_LENGTH + BUS_WIDTH + gap ||
+      Math.abs(a.z - b.z) > BUS_LENGTH + BUS_WIDTH + gap) return false;
+  return obbOverlap({ ...a, hl, hw }, { ...b, hl, hw });
+}
+
 /** Separating-axis overlap of two rectangles (half length along heading, half width across). */
 function obbOverlap(p: Box, q: Box) {
   const axes = [p.a, p.a + Math.PI / 2, q.a, q.a + Math.PI / 2].map((a) => [Math.sin(a), Math.cos(a)]);

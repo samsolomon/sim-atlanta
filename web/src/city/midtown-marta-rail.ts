@@ -381,7 +381,7 @@ export function* createNorthLineSteps(
       through=way;
       cuts = nextCuts;
       board = [planes.get(lines[0])![0], ...cuts.edges, new THREE.Plane(new THREE.Vector3(0,1,0),1e6)];
-      batches=new way.NorthBatches(way.mesh,darkness,board,way.tier==='low');
+      batches=way.yardBatch?.connectBoard(board) ?? new way.NorthBatches(way.mesh,darkness,board,way.tier==='low');
       way.setR16(mounted);
       for (const track of tracks.flat()) {
         const { line } = track;
@@ -615,7 +615,7 @@ export function* createNorthLineSteps(
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
       });
     }
-    batches?.dispose();
+    if (batches !== through?.yardBatch) batches?.dispose();
     for (const proxy of proxies.values()) proxy.dispose();
     proxies.clear();
     prewarm.removeFromParent();
