@@ -58,7 +58,9 @@ try {
     const {drawArmourTrack}=await server.ssrLoadModule('/src/city/tiles/armour-track.ts');
     const {Builder}=await server.ssrLoadModule('/src/vignette/geom.ts');
     const body=new Builder();
+    const {drawFan}=await server.ssrLoadModule('/src/city/tiles/armour-fan.ts');
     drawArmourTrack(body,false,false);
+    drawFan(body,false);
     for(let i=0;i<body.pos.length;i+=9) {
       if(colour.every((x,k)=>Math.round(body.col[i+k]*255)===x))
         faces.push([0,3,6].map(k=>body.pos.slice(i+k,i+k+3).map(Math.fround)));

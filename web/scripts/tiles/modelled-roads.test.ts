@@ -183,3 +183,72 @@ it('cuts only the specified Phipps faces and preserves the shared sharp grid',as
     vi.unstubAllGlobals();
   }
 });
+
+it('uses the narrower Lenox bus tile stride for portal cuts',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {openApproaches}=await import('./peachtree-study');
+    const {railGrid}=await import('../../src/city/tiles/rail-grid.fixture');
+    const grid=railGrid(500,(x,z)=>100+2*x+4*z);
+    const original=new BufferGeometry();
+    original.setAttribute('position',new BufferAttribute(grid.p,3,true));
+    original.setIndex(new BufferAttribute(grid.index,1));
+    const cut=openApproaches(original,{cuts:[200],fill:[[200,0,250,0,375,125,375]]});
+    expect([...cut.attributes.position.array.slice(-9)]).toEqual([0,120,200,0,130,300,100,135,300]);
+    expect(original.attributes.position.count).toBe(101*161);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('fits the shared five-sided winter veil to each planted trunk',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {lidVeil}=await import('./peachtree-study');
+    const {Matrix4,MeshLambertMaterial}=await import('three');
+    const base=new MeshLambertMaterial();
+    const veil=lidVeil([[1,2,.9,0],[3,4,1.12,1.1]],{groundAt:()=>7},base);
+    const a=new Matrix4(),b=new Matrix4();
+    veil.getMatrixAt(0,a);
+    veil.getMatrixAt(1,b);
+    expect(veil.geometry.index!.count).toBe(30);
+    expect(veil.material.transparent).toBe(true);
+    expect(veil.material.opacity).toBe(.4);
+    expect(a.elements[13]).toBeLessThan(10);
+    expect(b.elements[13]).toBeLessThan(10);
+    expect(a.elements[5]).toBeLessThan(b.elements[5]);
+    expect(Math.abs(b.elements[2])).toBeGreaterThan(.5);
+    veil.geometry.dispose();
+    veil.material.dispose();
+    veil.dispose();
+    base.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('samples the bus lamp sheet using the short east span and full north span',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {sheetIndex}=await import('./peachtree-study');
+    const east={minX:3000,minZ:-10500,maxX:3500,maxZ:-9700};
+    expect(sheetIndex(east,1001,113,400)).toBe(226+500*1001);
+    expect(sheetIndex(east,1001,500,800)).toBe(1001**2-1);
+    expect(sheetIndex({...east,minX:2200,maxX:3000},1001,400,400)).toBe(500+500*1001);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('joins only the two Phipps through routes for both snap and traffic lines',async()=>{
+  const {studyParts,throughRoad}=await import('./phipps-study');
+  const {roads}=(await import('../../src/city/tiles/traffic-paths.json')).default;
+  expect([...studyParts(roads,false)]).toEqual(roads);
+  const joined=[...studyParts(roads,true)].filter(p=>throughRoad(p.id));
+  expect(joined).toHaveLength(2);
+  for(const road of joined) {
+    const key=road.id.slice(0,-1);
+    const original=roads.filter(p=>p.id.startsWith(key));
+    expect(road.points).toEqual(original.flatMap(p=>p.grade==='is_tunnel'?p.points.slice(1,-1):p.points));
+  }
+  expect(throughRoad(undefined)).toBe(false);
+  expect(roads.filter(p=>p.name==='Lenox Road Northeast' && !throughRoad(p.id)).length).toBeGreaterThan(0);
+});

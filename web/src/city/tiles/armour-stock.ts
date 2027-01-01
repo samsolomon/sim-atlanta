@@ -5,16 +5,22 @@ import type { Line } from '../../vignette/geom';
 import { armourLayout, armourRailhead } from './armour-track';
 
 export const armourPairLength = 2*CAR_LENGTH+CAR_GAP;
-export const LOW_PARKED_PAIRS = 4;
+
 const wheelBase = [-7.75,7] as const;
 const berthMargin = 8;
 
 export const armourShuntId = 'illustrative:yard:armour-shunt';
-export const armourParked = () => armourLayout().berths.map((line,i)=>({
-  id: 'illustrative:yard:armour-storage-'+(i+1),
-  line,
-  centre: line.length-armourPairLength/2-berthMargin-i*9,
-}));
+// Stagger six-car sets along the parallel storage runs, east of the final points.
+// Keep the siding free for the moving pair.
+const setbacks = [38,9,55,23,14,46,63,8];
+export const armourParked = () => armourLayout().berths.map((line,i)=>{
+  const end = line.length - setbacks[i] - CAR_LENGTH/2;
+  return {
+    id: 'illustrative:yard:armour-storage-'+(i+1),
+    matrices: Array.from({length:6},(_,j)=>
+      armourCarMatrix(line,end-(5-j)*(CAR_LENGTH+CAR_GAP),j<3 ? -1 : 1)),
+  };
+});
 
 export function armourCarModel(high: boolean) {
   return high ? cq400Geometry({cab:true,u0:0,u1:.5},LINE_COLORS.blue) : cq400DistantGeometry();

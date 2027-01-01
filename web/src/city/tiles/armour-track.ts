@@ -32,7 +32,7 @@ function createArmourLayout() {
   const first = approach.at(0);
   const siding = storageRoads.find(road=>road.way===429222734)!.points;
   const crossover = ladderLinks[1].slice().reverse();
-  const storage = [429222744,429222745,429222746].map(way=>storageRoads.find(road=>road.way===way)!);
+  const storage = [429222744,429222745,429222746,429222737,429222738,429222739,429222751].map(way=>storageRoads.find(road=>road.way===way)!);
   const shop = shopRoads[6];
   const fullSpine = [...near,...storageSpine];
   const sidingJoin = siding.findIndex(([u])=>u===crossover.at(-1)![0]);
@@ -41,7 +41,7 @@ function createArmourLayout() {
   const shopRoad = [...shop.passage,...shop.east];
   const shopEntry = shopRoad.at(-1)!;
   const ladder = shopLadder.slice(shopJoin,shopLadder.findIndex(([u])=>u===shopEntry[0])+1);
-  const serviceRoads = [fullSpine,siding,...storage.map(road=>road.points),crossover,ladderLinks[3],ladder,shopRoad];
+  const serviceRoads = [fullSpine,siding,...storage.slice(0,3).map(road=>road.points),crossover,ladderLinks[3],ladder,shopRoad];
 
   const south: P2[] = [[1407.99,-6441.03],[1426.03,-6473.14]];
   const pilotLine = new Line([...south,r16End.point,...lead.slice(1).map(armourWorld),...branch.slice(1).map(armourWorld)]);

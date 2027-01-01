@@ -430,7 +430,8 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const [material, windows] = buildingMaterials(night);
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
   const wet = new WetMaterials();
-  const runtime = new StripRuntime(pin, { root, masses: material, paint: (row,bitmap) => paintChild(row,bitmap,night), night, packing: packing(tier,uniform),
+  const runtime: StripRuntime = new StripRuntime(pin, { root, masses: material,
+    paint: (row,bitmap) => paintChild(row,bitmap,night,runtime.armourYard), night, packing: packing(tier,uniform),
     async upload(group, signal) {
       signal.throwIfAborted();
       wet.register(group);
