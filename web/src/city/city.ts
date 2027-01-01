@@ -3606,7 +3606,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Cars yield to both fleets when their combined draw would exceed the street room.
     buses.triangleLimit = timetableFleet ? streetBudget?.lowStreetTriangles() ?? Infinity : Infinity;
     buses.update(busFixes, ts, timetableFleet ? undefined : options.busObservationNow?.(), busPriority,
-      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses);
+      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses, busFollow?.kind === 'bus');
     streetBusTriangles = buses.drawnTriangles();
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.

@@ -198,7 +198,7 @@ describe('CityBuses', () => {
       const scheduled = { tier: 'scheduled' as const, source: 'test', asOf: '' };
       layer.update([{ ...sample, at: null, timetable: { nextStop: { value: stop, ...scheduled } },
         position: { ...sample.position, ...scheduled } }],
-        now, undefined, follow.vehicle?.id);
+        now, undefined, id, 0, false, follow.active);
       const drawn = layer.positions.find(bus => bus.id === id);
       if (layer.leftMappedRoads(id)) follow.stop('off-road');
       else follow.frame(drawn ? { id, x: drawn.x, z: drawn.z, cars: [drawn], hidden: null, tier: drawn.report.position.tier } : null,
@@ -231,6 +231,13 @@ describe('CityBuses', () => {
     update(-46, 15_000);
     expect(update(0, 15_250).drawn).toBeUndefined();
     expect(follow.phase).toBe('off-road');
+
+    follow.stop();
+    const selected = update(-46, 16_000);
+    const selectedHeld = update(0, 20_000, 'Selected stop after the gap');
+    expect(selectedHeld.drawn?.x).toBe(selected.drawn?.x);
+    expect(selectedHeld.card).toContain('Selected stop after the gap');
+    expect(layer.leftMappedRoads(id)).toBe(false);
     layer.dispose();
   });
 

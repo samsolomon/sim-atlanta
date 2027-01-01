@@ -122,7 +122,7 @@ it.skipIf(!r92)('ends the Route 39 hold at the missing eastbound Sidney Marcus s
   const id = 'marta:bus:trip:1010-61200-20270108';
   const sample = (second: number) => {
     const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
-    buses.update([report], second * 1000, undefined, id);
+    buses.update([report], second * 1000, undefined, id, 0, false, true);
     return buses.positions.find(bus => bus.id === id);
   };
   try {

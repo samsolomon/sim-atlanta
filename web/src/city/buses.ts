@@ -247,12 +247,12 @@ export class CityBuses {
   }
 
   update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string,
-    timetableGlideMs = 0, reuseSample = false) {
+    timetableGlideMs = 0, reuseSample = false, followingBus = false) {
     this.positions.length = 0;
     this.budgetHidden = undefined;
     if (!reuseSample) this.unmappedTimetableId = undefined;
     if (!reuseSample && (fixes?.length || this.shown.size || this.rejected.size || this.pending.size)) {
-      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs);
+      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs, followingBus);
     }
     if (!this.shown.size) {
       this.mesh.count = 0;
@@ -262,7 +262,7 @@ export class CityBuses {
   }
 
   private accept(fixes: BusState[], now: number, observationNow: number | undefined, priority: string | undefined,
-    timetableGlideMs: number) {
+    timetableGlideMs: number, followingBus: boolean) {
     const seen = new Set<string>();
     const bayTraffic: Shown[] = [];
     for (const b of fixes) {
@@ -284,21 +284,21 @@ export class CityBuses {
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
-          const pendingRoad = this.opts.timetableRoadPending?.(x, z);
+          const pendingRoad = followingBus && this.opts.timetableRoadPending?.(x, z);
           const covered = this.covered(x, z, 4);
           if (covered && prev?.report.timetable && this.roads.has(this.owners.get(prev.to.run)!)) {
             const held = this.lerp(prev, now);
             const age = now - prev.t0;
             const brief = age <= TIMETABLE_SNAP_HOLD_MS &&
               Math.hypot(held.x - x, held.z - z) <= TIMETABLE_SNAP_HOLD_M;
-            if (brief || (pendingRoad && age <= BUS_MAX_AGE_MS)) {
+            if (brief || ((!followingBus || pendingRoad) && age <= BUS_MAX_AGE_MS)) {
               const sample = { ...prev, report: b, from: held, to: held, join: undefined };
               this.shown.set(b.id, sample);
               if (this.nearTimetableBays(held.x, held.z)) bayTraffic.push(sample);
               seen.add(b.id);
             }
           }
-          if (covered && !pendingRoad && !seen.has(b.id)) this.unmappedTimetableId = b.id;
+          if (followingBus && covered && !pendingRoad && !seen.has(b.id)) this.unmappedTimetableId = b.id;
         }
         continue;
       }
