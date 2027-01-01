@@ -424,7 +424,7 @@ function renderTrainCard() {
 function renderBusCard() {
   const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus);
   const bus = drawn?.report ?? (clock.isRealTime() ? buses.current().find(b => b.id === selectedBus) : undefined);
-  if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40'), !!follow);
+  if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40', clock.isRealTime() && buses.timetableFallback()), !!follow);
   else if (follow?.ended && follow.ended.id === selectedBus) showCard('<h2>Bus no longer shown</h2><p class="sub">Tap another vehicle.</p>', true);
   else if (selectedBus && selectedBus === params.get('bus')) {
     if (clock.isRealTime() && !buses.firstPollComplete) return showCard('<h2>Checking bus location…</h2>');
