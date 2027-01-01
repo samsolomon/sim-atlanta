@@ -82,8 +82,20 @@ export function placeAt(lon: number, lat: number): string | null {
 const parkAreas = Object.entries(piedmont);
 const origin = { lon: -84.3916, lat: 33.7539 };
 
+// Frame the repair shop and adjoining storage tracks from the Armour Yard survey.
+export const ARMOUR_YARD = {
+  name: 'Armour Yard',
+  detail: 'MARTA rail maintenance facility',
+  lon: -84.36954,
+  lat: 33.81406,
+};
+
 export function cardPlaceAt(lon: number, lat: number) {
   const [x, z] = lonLatToScene(origin, lon, lat);
+  // Approximate footprint along the shop roads and storage fan.
+  const along = (x - 1863) * .9883464 + (z + 6691) * .1522215;
+  const across = -(x - 1863) * .1522215 + (z + 6691) * .9883464;
+  if (along >= -170 && along <= 370 && across >= -80 && across <= 80) return ARMOUR_YARD.name;
   if (x >= 1174 && x <= 2205 && z >= -4707 && z <= -3109) {
     for (const [name, polys] of parkAreas) if (contains(x, z, polys)) return name;
   }
