@@ -1,6 +1,6 @@
 # Lenox Road · connected High camera pilot · 31 December 2026
 
-Refs #1517. Roads owner. Branch `samsolomon/lenox-road-pilot-1517` on #1559. Picture review only. R87 excludes both. No visitor rollout.
+Refs #1517. Roads owner. Branch `samsolomon/lenox-road-pilot-1517` on R89 main after #1559. Picture review only. No visitor rollout.
 
 The model crosses both leaves of East Paces Ferry between the station access and Oak Valley, with Lenox Road from Wright to Ferncliff Court, the two Ferncliff arms and service access through the dropped walks. The hood owns the central slab. The built area ends at junctions. Small painted side streets meet at the kerb. No shoulder stripe or end fade. Widths and stripe patterns are inferred.
 
@@ -35,7 +35,7 @@ Inventory by unique segment ID prefix. The block follows the modelled arms, incl
 |Oak Valley crossing|997f5f 4ab715|Model the East Paces crossing. Omit the second crossing across the outside road at the built edge.|
 |East Paces walks|3db694 d66aa2 2b10ab|Fold the parallel walk and Path 400 into the two raised walks. Omit the separate cycle tread.|
 |Oak outer walks|053f99 de5db6 e3edff 802170 8a12d9 2a2319|Omit outer returns and under-station footpaths from the mesh. Clear pale tails by the station.|
-|Service underpass|08daf2 c0a1be|Keep both surface approaches up to the portals. Omit the buried link and duplicate chord, with continuous kerbs above.|
+|Service underpass|08daf2 c0a1be|Keep both surface approaches up to the portals. Keep the bus return c0a1be. Leave the covered section of 08daf2 below the upper street.|
 |Hood|dbd3f5 b96921 7a724c 3781e5|Model both street walks into the existing hood. Omit the duplicate station footpath spurs and clean the grass.|
 |Bend|7dcb28 99b360 69c568 3c3d28|Model both driveway mouths with the walk between. Omit separate crossing bars on the short driveway aprons.|
 |Ferncliff|c0ffbd 9a33be 9b3c83 3168b4|Four modelled crossings.|
@@ -98,7 +98,7 @@ At ffe3ff294 compare with 0fcbd3d15, both with the study enabled. Use the camera
 
 |Check|View and result|
 |---|---|
-|Phipps|2585, −10872, 10°, 35°. The parallel strips are the buried Lenox directions 1b5c0e64 and d1d7e82d. Suppress their old paint between portals. End Phipps 8d3acfab and Monarch 56bba42c at the kerbs of surface link 7145ad52. Portal lips and shadows illustrate the entrances on the existing ground. They do not simulate tunnel depth.|
+|Phipps|2585, −10872, 10°, 35°. The parallel strips are the buried Lenox directions 1b5c0e64 and d1d7e82d. Suppress their old paint between portals. End Phipps 8d3acfab and Monarch 56bba42c at the kerbs of surface link 7145ad52. The R89 follow-up below replaces the flat entrances with graded approaches.|
 |Opposing traffic|Piedmont south (1925, −9853, 8°, 35°) and Stratford (2335, −10533, 5°, 35°). Inferred yellow lines trace the space between opposed axes on shared asphalt or the centre of a single two-way approach. Keep them off raised medians and out of the major junctions and crosswalks.|
 |Decks|Peachtree (2240, −10420, 5°, 35°), Lenox (2017, −10897, 4°, 32°). Follow Midtown street-bridges.ts by applying PAL.asphalt only to the 39 PALE tread vertices in the pinned pack, including on context restore. Keep the concrete, walks, markings and Bynum path.|
 |Walks|Highland (2090, −10147, 10°, 40°) and Wright (2981, −10319, 10°, 35°). Mask the old casing on each active canvas while preserving lamp alpha. Keep the two independent Lenox crops clear of Peachtree restoration. Connect the Wright and garage mouths to the existing paint. The garage upper level stays outside the study.|
@@ -108,3 +108,9 @@ At ffe3ff294 compare with 0fcbd3d15, both with the study enabled. Use the camera
 All four Peachtree leaves together now cost 64,080 triangles and 2,901,888 bytes for CPU and GPU buffers. Including saved sheet pixels, the largest observed Peachtree reservation was 10,512,580 bytes. Peak total reservations in the camera sample were 1,262,124 triangles, 163 draws and 139,815,592 bytes. The embedded camera input is 891,427 bytes separately. This study still needs streaming, independent release review and a phone pass before any production use.
 
 On unload, the road stays painted without a gap. The bridge markings still fade at the Stratford approach. At Wright the garage kerb projects slightly into the mouth and the side arms meet softer paint beyond the modelled edge.
+
+## Lenox station and Phipps · High study on R89
+
+[Station aerial](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9390926,4007846,-9390516,4008256&bboxSR=3857&imageSR=3857&size=1100,1100&format=jpg&f=image). Overture maps two bus-only legs. The earlier mask mistakenly cleared the straight leg as a duplicate. The return `c0a1bee0-4442-4e36-b6b9-3eede3797e34` now runs 261 m from the garage past the station to the western turn. The Lenox approach stays above it. The opposite leg `08daf240-f80d-4fce-8426-34a670f0d880` still has its 69.2 m covered section. Neither introduces an at-grade turn.
+
+[Phipps aerial](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9391485,4008735,-9391149,4009071&bboxSR=3857&imageSR=3857&size=1100,1100&format=jpg&f=image). The four rectangles marked two real underpasses. Overture puts the covered lengths of `1b5c0e64` and `d1d7e82d` at 57.1 and 57.9 m. The study replaces the rectangles with continuous lower pavement, four open approaches and retaining walls. The 75 m approaches and 5 m drop relative to local ground are estimates. The original terrain stays available to rail sampling and returns when the study unloads. The pilot affects only the High camera build. The release data, route data, Low view and public app are unchanged.

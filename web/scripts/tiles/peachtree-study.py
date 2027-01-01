@@ -160,15 +160,15 @@ def layers(rows):
     # Suppress duplicate painted sidewalk casings and nearby mapped
     # footways. Keep the mouths of adjoining unmodelled vehicle roads.
     modelled = {p['id'] for p, _ in runs}
-    near = walk.buffer(6)
+    near = walk.buffer(6).union(sh.union_all(tunnels).buffer(6))
     paths, mouths = [], []
     for p, line in rows:
         if p['id'] in modelled or not near.intersects(line):
             continue
         if p['class'] == 'footway' and p['subclass'] != 'crosswalk':
             paths.append(line.buffer(2.7))
-        elif p['class'] in WIDTH:
-            mouths.append(line.buffer(WIDTH[p['class']]/2))
+        elif p["class"] in WIDTH or p["class"] == "unknown":
+            mouths.append(line.buffer(WIDTH.get(p["class"], 5)/2))
     duplicate = walk.buffer(2.2).union(sh.union_all(paths).intersection(near))
     # The Lenox study owns its own crop southeast of Wright. Leave room
     # for independent restoration at both the 512 and 1152 sheet sizes.
