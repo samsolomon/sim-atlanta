@@ -75,6 +75,8 @@ it('hands off the inferred terminal layover at an exclusive end', () => {
   expect(owners(end - 1)).toEqual([first]);
   expect(owners(end)).toEqual([second]);
   expect(owners(end + 1)).toEqual([second]);
+  // Priority bypasses the display window. The expired trip itself must be gone.
+  expect(table.at(new Date(end), first, undefined, geometry).map(bus => bus.id)).toEqual([second]);
 });
 
 it('filters before building bus reports using the drawn bay and the priority trip', () => {

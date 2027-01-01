@@ -25,3 +25,7 @@ Matched 1440 × 900 views at `cam=2036,-7720,40,54,200` showed four buses in fra
 The 1× Follow from 22:29:40 to 22:30:20 first showed the inferred Route 5 layover and then showed “Follow ended · timetable bus no longer shown” on the first observed transition at 22:30:00.415 ET. A subsequent wheel input moved the camera. The visual runs recorded zero console or request errors.
 
 At least one standing bus was drawn for 11.86 hours on Friday, 12.79 hours on Saturday and 13.84 hours on Sunday. The scan sampled at one-second intervals.
+
+At the matched Low Lindbergh pose, 180 warm frames per build measured combined timetable sampling, visibility, update and instance submission at 0.041 → 0.049 ms mean and 0.300 → 0.300 ms p95. The maximum warm sample was 0.400 ms on both builds against the 0.5 ms budget. Bus layer update and instance submission alone averaged 0.011 → 0.016 ms. Both builds submitted five bus instances with 70 linked programs. The snapshot's whole-frame counters were 31 → 30 draws and 221,179 → 226,009 triangles, so they do not establish unchanged scene-wide counts. No budget file or mesh changed.
+
+A 30× run starting at 17:14:55 sampled 121 rendered frames across about 60 simulated seconds. No in-frame bus bodies overlapped.
