@@ -365,6 +365,21 @@ describe('Cherokee while near boards are building', () => {
     } finally { far.dispose(); vi.unstubAllGlobals(); }
   });
 
+  it('dispatches a visible east row behind unbuilt R16 without starting R16 during backfill', () => {
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    const state = view({ visible: ['r16', 'east-s2'], built: [], busy: true,
+      colour: true, orbitM: 3500, wideOpening: true });
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: bounds,
+      view: () => state, mounted: id => state.built.includes(id), white() {} });
+    try {
+      expect(farRows(state, new Set())).toEqual(['r16', 'east-s2']);
+      far.tick(0);
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('east-s2.bin.gz'), expect.anything());
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('r16.bin.gz'), expect.anything());
+    } finally { far.dispose(); vi.unstubAllGlobals(); }
+  });
+
   it('lets only visible unbuilt S11 through a busy mosaic after colour', () => {
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetch);

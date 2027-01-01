@@ -1089,7 +1089,10 @@ export function createEastFar(o: {
         if (id === 'r16') preparing = retrying.finally(() => { preparing = undefined; });
         return;
       }
-      const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));
+      // R16 can sort first when the camera is north of the target. Leave it queued
+      // while busy and let the next visible east row start instead.
+      const waitR16 = view.busy && view.wideOpening && view.colour && view.orbitM >= 3000;
+      const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && (preparing || waitR16)));
       if (!row || loading || preparing) return;
       // A continuous chain of near builds otherwise holds visible I-20
       // behind Brookwood. Hidden standbys still wait their turn.
