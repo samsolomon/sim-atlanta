@@ -8,7 +8,7 @@ High only. Two rows of I-85's lane dashes were missing at City (2712, −7178), 
 **The solid line (both tiers).** GA 400's two joining lanes are divided from I-85 southbound by a solid white line, which ends near City (2714.7, −7179.1) and goes on as dashes. Read by eye from Esri World Imagery (source given as Nearmap, 2025-10-23) at 33.81846, −84.36224; not copied.
 
 - High: the kit broke the line into half-width dashes over its last 120 m. `merge_line()` lays the solid line over them, on the higher of the two roads. Its points are `MERGE`.
-- Low: plain I-85's edge line ran 12 m too far, to where the lane count changes. `i85_plain.py` covers that stretch with asphalt, all but the one dash that High draws (`PAINT_END`). `stations()` also drops three rows that its own limits do not need, which pays for it: 468 triangles, was 472.
+- Low: plain I-85's edge line ran 12 m too far, to where the lane count changes. `i85_plain.py` covers that stretch with asphalt, all but the one dash that High draws (`PAINT_END`). `stations()` also drops two rows that its own limits do not need, which pays for it: 468 triangles, was 472.
 - The plain road's pier feet are the committed ones. A fresh run on today's ground moves some by up to 2.3 m. That is a separate job.
 
 **To ship:** rebake the strip (`strip-bake.mjs`), rerun `strip_road.py`, take the new road pin, and rebuild the app with `CITY_STRIP_ROAD=1`. An existing pin keeps the old marks. #1542 needs the same rebuild, so do both at once.
