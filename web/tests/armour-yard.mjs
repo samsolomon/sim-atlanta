@@ -182,7 +182,8 @@ try {
           })()`);
           releaseCity();
           await until("window.stripTest?.cityView.quality==='high' && document.querySelector('#city-loading').hidden && !stripTest.cityView.pendingTarget()");
-          await until(`${card}.textContent.includes('Shunting in the yard') && stripTest.bridge.way?.yardSets.length >= 2`);
+          // Station search replaces the stock card as well as cancelling Follow.
+          await until(`${card}.textContent.includes('Lenox') && stripTest.bridge.way?.yardSets.length >= 2`);
           await sleep(750); // The yard card refreshes on the 500 ms app tick.
           const reopened = await evaluate("({following:stripTest.follow.active,target:stripTest.cityView.target()})");
           console.log(JSON.stringify({afterPlaceSearch:reopened}));
