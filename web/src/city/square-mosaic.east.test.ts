@@ -532,6 +532,32 @@ it('completes large visible foreground before distant gaps and offscreen backfil
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('paints North before the queued South build after touching a direct opening', async () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  let paint: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { paint = cb; return 1; });
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    mosaic.remember(328, -2322);
+    mosaic.priority = new Set(mosaic.directChain('midtown-south'));
+    mosaic.approach(328, -2322, 'low', new AbortController().signal, () => {
+      if (mosaic.areas.has('north-band')) {
+        mosaic.touched = true;
+        mosaic.finishPriority();
+      } else {
+        mosaic.extendVisible(new Map([['north-band', .23]]), { x: 2500, z: 300 });
+      }
+    }, () => {});
+    await vi.waitFor(() => expect(paint).toBeDefined());
+    expect(asked).toEqual(['midtown-south', 'north']);
+    paint!(0);
+    await mosaic.idle();
+    expect(asked).toContain('south');
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('moves the new camera row ahead of backfill without publishing the old target', async () => {
   vi.stubGlobal('__CITY_STRIP__',true);
   const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);

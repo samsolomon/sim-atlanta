@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nextFrame } from '../core/slice';
 import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type ReadyRows, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
@@ -616,6 +617,11 @@ export class SquareMosaic {
         const t = this.lastTarget;
         if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() ||
           this.awaitingEast() || this.unmountedAt(t.x, t.z)) this.latest?.();
+        // A drag releases the opening priority and queues South. Keep North's
+        // build turn through the paint so South cannot start in its mount frame.
+        if (__CITY_STRIP__ && direction === 'north' && this.direct && this.touched && !this.seeking && release) {
+          return nextFrame();
+        }
       }).catch(error => {
         if (error === dropped && !signal.aborted && this.dependsOn(direction)) this.finishPriority();
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
