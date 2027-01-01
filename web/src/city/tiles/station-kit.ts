@@ -150,9 +150,8 @@ export type Kit = ReturnType<typeof kit>;
 /** The island between two boarding lips. Its edges follow each track. */
 export function island(k: Kit, locate: ReturnType<typeof railLocator>, half: number, cuts: number[],
   paving: (u: number) => string, lights: number[] = [], litEdges = true) {
-  // A softer pool peaks at 1.6 under each lamp, with wider shoulders.
-  // Lindbergh peaks at 5.15 on darker tile. These pavers are pale.
-  const light = (u: number) => 1.6 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 1.9) ** 2);
+  // Pale paving needs a lower peak, with light carried between fixtures.
+  const light = (u: number) => 1.45 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 2.6) ** 2);
   const sorted = (n: number[]) => [...new Set([-half, ...n.filter(u => Math.abs(u) < half), half])].sort((a, b) => a - b);
   const stations = sorted(cuts).map(u => {
     const [a, b] = locate(u);

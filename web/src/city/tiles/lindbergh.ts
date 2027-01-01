@@ -36,7 +36,7 @@ export function drawLindbergh(quad:Face) {
       }
       const light=(z:number)=>{
         const distance=Math.min(...masts.map(v=>Math.abs(z-v)));
-        return .65+4.5/(1+(distance/3)**2);
+        return -(.08+2.5/(1+(distance/3.6)**2));
       };
       quad(p(a,0,floor),p(a,1,floor),p(b,1,floor),p(b,0,floor),tile,[light(a),light(a),light(b),light(b)]);
       for(const z of [a,b]) if(z===north || z===south)
@@ -49,16 +49,34 @@ export function drawLindbergh(quad:Face) {
     const z=localZ(x,u);
     return [x0+.976*x-.218*u,bed(z)+h,z];
   }
-  function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string,gain=0) {
+  function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string,caps:'both'|'top'|'bottom'|'none'='both') {
     const ring=[[-1,-1],[1,-1],[1,1],[-1,1]];
     const p=(i:number,t:number)=>point(x+ring[i%4][0]*w/2,u+ring[i%4][1]*l/2,y+t);
     for(let i=0;i<4;i++) quad(p(i,0),p(i+1,0),p(i+1,h),p(i,h),c);
-    for(const t of [0,h]) quad(p(0,t),p(1,t),p(2,t),p(3,t),c,gain);
+    if(caps==='both' || caps==='bottom') quad(p(0,0),p(1,0),p(2,0),p(3,0),c);
+    if(caps==='both' || caps==='top') quad(p(0,h),p(1,h),p(2,h),p(3,h),c);
   }
   const street=6.4;
-  slab(1,-29,32,140,street-.6,.6,stone,1.1);
+  const plazaMasts = [-52,-38,-24,-10,35];
+  const plazaEdges = [-15,-7,1,9,17];
+  const plazaCuts = [-58,-52,-45,-38,-31,-24,-17,-10,-4,28,35,41];
+  // Subdivide the existing deck within its footprint. The samples under
+  // the ten lamps stay in the shared rail draw and fade to the deck edges.
+  slab(1,-29,32,140,street-.6,.6,stone,'bottom');
+  const plazaLight = (x:number,u:number) => {
+    const distance = Math.hypot(Math.abs(Math.abs(x-1)-8), Math.min(...plazaMasts.map(m=>Math.abs(u-m))));
+    return -2.7 * Math.max(0,1-distance/6.5) ** 2;
+  };
+  quad(point(-15,-99,street),point(17,-99,street),point(17,-58,street),point(-15,-58,street),stone,[0,0,0,0]);
+  for (let j=1;j<plazaCuts.length;j++) for(let i=1;i<plazaEdges.length;i++) {
+    const a=plazaEdges[i-1], b=plazaEdges[i], u=plazaCuts[j-1], v=plazaCuts[j];
+    quad(point(a,u,street),point(b,u,street),point(b,v,street),point(a,v,street),stone,
+      [plazaLight(a,u),plazaLight(b,u),plazaLight(b,v),plazaLight(a,v)]);
+  }
   // Return the plaza edges to street level on both sides of
   // the cut. Step down before the northern pocket turnouts.
+  // The deck and fixture housings cover the post ends. Leave those
+  // internal faces out to pay for the extra deck samples.
   for(const s of [-1,1]) {
     const edge=1+s*16;
     slab(edge+s*3,13,6,224,-2,street+2,'#9a9487');
@@ -74,9 +92,9 @@ export function drawLindbergh(quad:Face) {
     }
     slab(1+s*11,-31,3.5,46,street,.4,'#aaa190');
     slab(1+s*11,-31,3,45,street+.4,.32,'#788252');
-    for(const z of [-52,-38,-24,-10,35]) {
+    for(const z of plazaMasts) {
       const x=1+s*8;
-      slab(x,z,.22,.22,street,3.5,metal);
+      slab(x,z,.22,.22,street,3.5,metal,'none');
       slab(x,z,1.45,.8,street+3.5,.18,metal);
       // Visible rim of the downward-facing lamp.
       const rim=(w:number,h:number)=>point(x+w,z+.41,street+h);
@@ -87,12 +105,12 @@ export function drawLindbergh(quad:Face) {
   }
   for(const z of [-59,-54,-8,-3,32,37]) slab(1,z,32,.35,street,.03,cream);
   for(const x of [0,11]) {
-    for(const u of [-88,-55,-20,15,38]) slab(x,u,.65,.65,floor,street-.6-floor,stone);
+    for(const u of [-88,-55,-20,15,38]) slab(x,u,.65,.65,floor,street-.6-floor,stone,'none');
     // South of the concourse both platforms are open to the sky.
     // Twin heads on a single mast, with a lit underside and rim.
     for(const u of posts) {
       const p=(w:number,v:number,h:number)=>point(x+w,u+v,h);
-      slab(x,u,.22,.22,floor,5,metal);
+      slab(x,u,.22,.22,floor,5,metal,'top');
       for(const side of [-1,1]) {
         const tip=side*1.28;
         quad(p(0,0,floor+4.82),p(tip*.42,0,floor+4.72),p(tip*.42,0,floor+4.88),p(0,0,floor+5),metal);
@@ -122,14 +140,14 @@ export function drawLindbergh(quad:Face) {
     }
     for(const s of [-1,1]) {
       const side=1+s*14;
-      quad(point(side,u-12,street),point(side,u+12,street),point(side,u+12,eave),point(side,u-12,eave),'#395468',2);
+      quad(point(side,u-12,street),point(side,u+12,street),point(side,u+12,eave),point(side,u-12,eave),'#395468',3);
       slab(side,u,.34,24,.1+street,1.1,stone);
       for(let v=-12;v<=12;v+=4) slab(side,u+v,.28,.22,street,5.55,metal);
       const end=u+s*12;
       slab(1,end+s*.95,13,1.9,street+2.5,.25,metal);
       for(let x=-4;x<=6;x+=2) {
         const p=(w:number,h:number)=>point(x+w,end+s*.18,street+h);
-        quad(p(-.93,0),p(.93,0),p(.93,2.5),p(-.93,2.5),'#233c48',2);
+        quad(p(-.93,0),p(.93,0),p(.93,2.5),p(-.93,2.5),'#233c48',3);
         const q=(w:number,h:number)=>point(x+w,end+s*.2,street+h);
         quad(q(-.83,.91),q(.83,.91),q(.83,1.04),q(-.83,1.04),cream);
       }
