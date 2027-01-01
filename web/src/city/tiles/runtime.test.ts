@@ -1174,8 +1174,8 @@ it.each(['indices','strip-base'])('ends stalled %s at 8 s and allows a slow manu
     expect(note).toHaveBeenCalledWith(expect.stringContaining('couldn’t load'));
     expect(publish).not.toHaveBeenCalled();
     drain.resolve();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(rt.selection.total()).toEqual(cost(0));
+    // The sibling look index is verified by native WebCrypto, which the fake clock does not drive: wait for it to settle.
+    await vi.waitFor(() => expect(rt.selection.total()).toEqual(cost(0)), { timeout: 5000 });
     const retry = gate.retry();
     await uploading.promise;
     await vi.advanceTimersByTimeAsync(9000);
