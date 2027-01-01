@@ -9,7 +9,8 @@ import { cityRoadHeight } from './road-height';
 import { streetcarTraffic } from './streetcar-traffic';
 
 const origin={lon:-84.3916,lat:33.7539};
-const rf={paths:[{id:'tram',routeId:'marta:route:STREETCAR',coords:[...sceneToLonLat(origin,0,0),...sceneToLonLat(origin,300,0)],cum:[0,300]}]} as unknown as RoutesFile;
+const route=(length:number)=>({paths:[{id:'tram',routeId:'marta:route:STREETCAR',coords:[...sceneToLonLat(origin,0,0),...sceneToLonLat(origin,length,0)],cum:[0,length]}]} as unknown as RoutesFile);
+const rf=route(300);
 const state=(s=60)=>({id:'t',routeId:'marta:route:STREETCAR',pathId:'tram',s:{value:s,tier:'scheduled'}} as TrainState);
 const course=(pts:[number,number][]):TrafficCourse=>({line:new Line(pts),roads:pts.slice(1).map(()=>({pts,cls:'secondary',name:'Test street',bridge:false,tunnel:false})),dailyFlow:10000,speedMps:10,truckShare:0});
 
@@ -147,4 +148,17 @@ it('shares rail heights through a yield but reads them again for the next arteri
   if(!changed.done)throw Error('Expected one course');
   expect(changed.value.size).toBe(0);
   expect(reads).toBe(once*2);
+});
+
+it('returns control after each 80 rail samples before checking streetcar conflicts',()=>{
+  let reads=0;
+  const bind=streetcarTraffic(route(950),origin,()=>[],()=>{reads++;return 0;},()=>0);
+  const work=bind.steps([course([[0,0],[300,0]])]);
+  expect(work.next().value).toBe('streetcar heights');
+  expect(reads).toBe(80);
+  expect(work.next().value).toBe('streetcar heights');
+  expect(reads).toBe(160);
+  expect(work.next().value).toBe('streetcar conflicts');
+  expect(reads).toBeGreaterThan(160);
+  expect(work.next().done).toBe(true);
 });
