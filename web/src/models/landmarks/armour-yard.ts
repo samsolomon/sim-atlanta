@@ -164,13 +164,18 @@ export function drawArmourFan(body: Builder, detail: YardDetail, drawSpine: (lin
   return { trains, night, stockStart };
 }
 
+export const armourMasts = [[124, -69, 15.2], [235, -65, 16.7], [336, -66, 15.4], [367, -11, 16.2]] as const;
+
 export function drawArmourMasts(body: Builder, lights: Builder) {
-  for (const [x, z, h] of [[124, -69, 15.2], [235, -65, 16.7], [336, -66, 15.4], [367, -11, 16.2]]) {
+  for (const [x, z, h] of armourMasts) {
     body.box(.34, h, .34, x, h / 2, z, '#9ea8a9');
     body.box(.28, .15, 2.52, x, h, z, '#687477');
     for (const sign of [-1, 1]) {
       const zLamp = z + sign * .78, lens = x + .335;
       body.box(.64, .48, .92, x, h - .18, zLamp, '#687477');
+      // The top reflector remains visible from an overhead camera.
+      lights.quad([x-.4,h+.08,zLamp-.56],[x-.4,h+.08,zLamp+.56],
+        [x+.4,h+.08,zLamp+.56],[x+.4,h+.08,zLamp-.56],'#f0f7ff');
       lights.quad([lens, h - .41, zLamp - .425], [lens, h - .41, zLamp + .425],
         [lens, h + .05, zLamp + .425], [lens, h + .05, zLamp - .425], '#f0f7ff');
     }

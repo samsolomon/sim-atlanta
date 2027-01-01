@@ -7,7 +7,7 @@ import type { CityBuses } from './buses';
 
 /** Freight carries its illustrative passage record so the card never infers it from names. */
 export interface FreightPick { kind: 'freight'; id: string; line?: string; railroad?: 'csx' | 'ns'; consist?: string; lead?: string }
-export interface YardPick { kind: 'yard'; id: string; moving: boolean }
+export interface YardPick { kind: 'yard'; id: string; moving: boolean; cars: number }
 export type VehicleSelection = { kind: 'train'; id: string } | { kind: 'bus'; id: string } | FreightPick | YardPick;
 type YardPicking = {
   mesh: THREE.Mesh;
@@ -63,7 +63,7 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
     for (const y of [2,3.4]) {
       a.set(0,y,-CAR_LENGTH/2).applyMatrix4(matrix);
       b.set(0,y,CAR_LENGTH/2).applyMatrix4(matrix);
-      consider({kind:'yard',id,moving:yard.armourMoving(id)},[]);
+      consider({kind:'yard',id,moving:yard.armourMoving(id),cars:matrices.length},[]);
     }
   }
   for (const bus of buses) {

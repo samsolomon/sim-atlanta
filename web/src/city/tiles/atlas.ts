@@ -1,4 +1,4 @@
-import { paintFanStudy } from './armour-fan-study';
+import { paintArmour } from './armour-ground';
 import { paintCut } from './north-crossings';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorSpace } from 'three';
 import { groundMaterial } from '../../terrain/model';
@@ -75,7 +75,7 @@ export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night) {
   const {ctx,map} = slot;
   const [x,z,right,bottom] = row.coverage;
   ctx.drawImage(bitmap,0,0);
-  paintFanStudy(ctx,row.coverage,0,0,size);
+  paintArmour(ctx,row.coverage,0,0,size);
   paintCut(ctx,row,0,0,size);
   // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
   if (bottom === -6500) {
@@ -120,7 +120,7 @@ export class Atlas {
     const {x,y,size} = this.plan.cell(row);
     this.sheet.ctx.clearRect(x,y,size,size);
     this.sheet.ctx.drawImage(bitmap,x,y,size,size);
-    paintFanStudy(this.sheet.ctx,row.coverage,x,y,size);
+    paintArmour(this.sheet.ctx,row.coverage,x,y,size);
     paintCut(this.sheet.ctx,row,x,y,size);
     paintRim(this.sheet.ctx,row,x,y,size);
   }

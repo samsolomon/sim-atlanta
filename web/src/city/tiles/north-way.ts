@@ -1,4 +1,3 @@
-import { fanStudy } from './armour-fan-study';
 import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
@@ -32,7 +31,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
   let normals = new Int8Array(positions.length);
-  let indices: Uint16Array | Uint32Array = new (high && fanStudy()==='high' ? Uint32Array : Uint16Array)(limit*3+(stock?.indices??0));
+  let indices: Uint16Array | Uint32Array = new Uint16Array(limit*3+(stock?.indices??0));
   let vertices = prefix * 2, count = prefix * 3;
   // Every sleeper uses the same six indices, including after a reversal.
   for (let i=0; i<vertices; i+=4) indices.set([i,i+1,i+2,i,i+2,i+3], i/4*6);
@@ -74,18 +73,26 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       normals[j+2]=Math.round(v.z);
     }
   }
-  function append(source:BufferGeometry,matrix:Matrix4,lit=false) {
+  function append(source:BufferGeometry,matrix:Matrix4,lit=false,parked=false) {
     const col=source.attributes.color, end=vertices+col.count, index=source.index!;
-    if (end>positions.length/3 || (indices instanceof Uint16Array && end>65535) || count+index.count>indices.length)
+    if (end>positions.length/3 || end>65535 || count+index.count>indices.length)
       throw Error('Armour Yard geometry allowance');
     writeAt(source,matrix,vertices);
     for(let i=0;i<col.count;i++) {
       const r=col.getX(i),g=col.getY(i),b=col.getZ(i);
       colours.setXYZ(vertices+i,r,g,b);
+      // Cool reflected mast light on parked roofs. Keep adjacent vertices
+      // of the same paint together in the existing night update.
+      if(parked && source.attributes.position.getY(i)>3.4) {
+        const last=lamps.at(-1);
+        if(last && last.gain===4 && last.length && last.i+last.length===vertices+i &&
+           last.r===r && last.g===g && last.b===b) last.length++;
+        else lamps.push({i:vertices+i,r,g,b,gain:4,length:1});
+      }
       if(lit) {
         // Cool yard floods read in the distance. The lower bay windows use
         // a gentler boost, so the shop retains its roof and door outlines.
-        const gain=source.attributes.position.getY(i)>13?46:14;
+        const height=source.attributes.position.getY(i); const gain=height>13 ? 125 : height<6 ? 52 : 14;
         lamps.push({i:vertices+i,r,g,b,gain,length:1});
       }
     }
@@ -196,7 +203,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   if (stock) {
     for(const set of stock.sets) {
       const first=count/3;
-      for(const matrix of set.matrices) append(set.geometry,matrix);
+      for(const [i,matrix] of set.matrices.entries()) append(set.cars[i],matrix,false,set.id!==armourShuntId);
       yardSets.push({id:set.id,matrices:set.matrices,faces:[first,count/3]});
     }
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
@@ -232,7 +239,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   const stations = ledger ? stationIds.map(id => {
     const {geometry,lamps: light} = stationGeometry(id,'far',ledger.tier);
     const first=count, n=geometry.attributes.position.count;
-    if (indices instanceof Uint16Array && vertices+n>65535) throw Error('Station vertex allowance');
+    if (vertices+n>65535) throw Error('Station vertex allowance');
     positions.set(geometry.attributes.position.array,3*vertices);
     normals.set(geometry.attributes.normal.array,3*vertices);
     colours.array.set(geometry.attributes.color.array,3*vertices);

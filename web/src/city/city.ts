@@ -3292,8 +3292,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!set || !way) return null;
       const cars=set.matrices.map(({elements:m})=>({x:m[12],z:m[14]}));
       if (way.armourEastbound(v.id)) cars.reverse();
-      // The shunt changes which car leads at each stop. Frame the pair through both reversals.
-      const centre = { x: (cars[0].x + cars[1].x) / 2, z: (cars[0].z + cars[1].z) / 2 };
+      // The middle pair frames the whole set and stays centred across shunt reversals.
+      const mid = cars.length / 2;
+      const centre = { x: (cars[mid-1].x + cars[mid].x) / 2, z: (cars[mid-1].z + cars[mid].z) / 2 };
       return {id:v.id,tier:'illustrative',...centre,cars,aim:[centre],hidden:null};
     }
     if (v.kind === 'train') {
@@ -4342,7 +4343,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     yardStock: (id:string) => {
       if (__CITY_STRIP__ && !bridge?.ready) return undefined;
       const way = __CITY_STRIP__ ? bridge?.way : undefined;
-      return way?.yardSets.some(set=>set.id===id) ? {kind:'yard',id,moving:way.armourMoving(id)} : null;
+      const set=way?.yardSets.find(set=>set.id===id);
+      return way && set ? {kind:'yard',id,moving:way.armourMoving(id),cars:set.matrices.length} : null;
     },
     stats: () => ({ roadVehicles: (traffic?.visibleCars ?? 0) + (arterials?.visibleCars ?? 0) + (midtownArterials?.visibleCars ?? 0), arterialCars: (arterials?.visibleCars ?? 0) + (midtownArterials?.visibleCars ?? 0), freightCars: (freight?.visibleCars ?? 0) + (brookwood?.freightCars ?? 0), surfaceCars: trains.surfaceCars, buses: buses.summary().count, fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, buildMs, stages }),
     revealed: whiteModel?.revealed ?? Promise.resolve(),

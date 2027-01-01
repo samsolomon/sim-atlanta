@@ -6,7 +6,7 @@ import { Builder } from '../../vignette/geom';
 import { armourLead } from '../north-profile-study';
 import { GroundGrid } from '../../terrain/grid';
 import { armourLayout, armourRailhead, drawArmourTrack } from './armour-track';
-import { LOW_PARKED_PAIRS, armourCarModel, armourPilotCars, indexedArmourCar } from './armour-stock';
+import { armourCarModel, armourPilotCars, indexedArmourCar } from './armour-stock';
 import { Reader } from './packets';
 import { geometry, shared } from './upload';
 import { RailArea } from './rail-area';
@@ -81,15 +81,17 @@ it.each(['low','high'] as const)('packs the %s pilot in the same draw and pays f
   full.dispose();
 });
 
-it('finds both drawn rails under the pilot wheels across the old rim',()=>{
-  const way=northWay({tier:'low',pilot:true}),ray=new Raycaster();
+it.each(['pilot','low','high'] as const)('finds rails across the R16 rim on %s',tier=>{
+  const pilot=tier==='pilot';
+  const line=pilot ? armourPilotLine : armourLayout().shuntLine;
+  const way=northWay({tier:tier==='high'?'high':'low',pilot}),ray=new Raycaster();
   const down=new Vector3(0,-1,0);
   ray.far=.065;
   const from=armourRimMetres-12,to=armourRimMetres+12;
   let worst=0;
   for(let s=from;s<=to;s+=.25) {
-    const {x,z,nx,nz}=armourPilotLine.at(s);
-    const y=armourRailhead(armourPilotLine,s);
+    const {x,z,nx,nz}=line.at(s);
+    const y=armourRailhead(line,s);
     for(const w of [-.7175,.7175]) {
       ray.set(new Vector3(x+w*nx,y+.04,z+w*nz),down);
       const hit=ray.intersectObject(way.mesh,false)[0];
@@ -101,7 +103,7 @@ it('finds both drawn rails under the pilot wheels across the old rim',()=>{
   way.dispose();
 });
 
-it('prices the four mapped storage roads and the existing shell',()=>{
+it('prices the original track batch and shell apart from the fan',()=>{
   const b=new Builder();
   drawArmourTrack(b,false,false);
   const shell=buildArmourShopShell(true,true);
@@ -124,7 +126,7 @@ it.each(['low','high'] as const)('holds the %s yard to its draw and buffer allow
   const resident=2*(bytes(after)-bytes(before))+bytes(source);
   const triangles=(after.index!.count-before.index!.count)/3;
   console.log(JSON.stringify({tier,resident,triangles,sets:yard.yardSets.length}));
-  expect(yard.yardSets).toHaveLength(1+(tier==='low'?LOW_PARKED_PAIRS:4));
+  expect(yard.yardSets).toHaveLength(9);
   expect(after.groups).toHaveLength(0);
   expect(yard.mesh.children).toHaveLength(0);
   expect(yard.mesh.material.type).toBe(base.mesh.material.type);

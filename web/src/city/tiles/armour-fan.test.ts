@@ -1,0 +1,62 @@
+import { Box3, Mesh, Raycaster, Triangle, Vector3 } from 'three';
+import { expect, it } from 'vitest';
+import { shopRoads } from '../../models/landmarks/armour-shop-plan';
+import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
+import { TRACK_GAUGE } from '../../terrain/track-bed';
+import { CAR_WIDTH } from '../../vignette/cq400';
+import { fanLines } from './armour-fan';
+import { armourLayout, armourWorld } from './armour-track';
+import { northWay } from './north-way';
+import { landOriginY } from './upload';
+
+it('joins both east roads to road three and keeps only the ten mapped stops',()=>{
+  const roads=[...armourLayout().serviceRoads.map(path=>path.map(armourWorld)), ...fanLines().map(line=>line.pts)];
+  const degree=new Map<string,number>();
+  for(const road of roads) for(let i=1;i<road.length;i++) {
+    for(const p of [road[i-1],road[i]]) degree.set(p.join(),(degree.get(p.join())??0)+1);
+  }
+  expect(degree.get(armourWorld(shopRoads[0].east.at(-1)!).join())).toBe(3);
+  expect(degree.get(armourWorld(shopRoads[2].east.at(-2)!).join())).toBe(3);
+  // Nine eastern ends, west tail and the R16 boundary.
+  expect([...degree.values()].filter(n=>n===1)).toHaveLength(11);
+});
+
+it('clears the whole CQ400 envelope at fourteen sills and under the control bridge',()=>{
+  const site=buildArmourShopShell(true,true);
+  const shell:Triangle[]=[];
+  for(const child of site.group.children) if(child instanceof Mesh) {
+    const g=child.geometry;
+    const vertex=(i:number)=>new Vector3().fromBufferAttribute(g.attributes.position,g.index?g.index.getX(i):i);
+    for(let i=0;i<(g.index?.count ?? g.attributes.position.count);i+=3)
+      shell.push(new Triangle(vertex(i),vertex(i+1),vertex(i+2)));
+    g.dispose();
+    child.material.dispose();
+  }
+  function clearance(x:number,z:number,half:number,depth:number,head:number) {
+    const envelope=new Box3(new Vector3(x-depth,.31,z-half),new Vector3(x+depth,.31+head,z+half));
+    expect(shell.some(t=>envelope.intersectsTriangle(t)),[x,z].join()).toBe(false);
+  }
+  for(const {passage} of shopRoads) for(const [x,z] of passage) clearance(x,z,CAR_WIDTH/2+.1,2,4.4);
+  clearance(54.53,-36.6,8.9,2.1,7);
+});
+
+it.each(['low','high'] as const)('keeps both rails through the %s yard doors and parks eight six-car sets',tier=>{
+  const way=northWay({tier});
+  try {
+    expect(way.yardSets.map(s=>s.matrices.length)).toEqual([2,6,6,6,6,6,6,6,6]);
+    for(const set of way.yardSets.slice(1)) {
+      const positions=set.matrices.map(m=>new Vector3().setFromMatrixPosition(m));
+      expect(positions[0].distanceTo(positions[5])).toBeCloseTo(119,0);
+    }
+    const ray=new Raycaster();
+    const y=landOriginY+249.6+.31;
+    ray.far=.065;
+    for(const {passage} of shopRoads) for(const [u,v] of passage)
+      for(const side of [-1,1]) for(const dx of [-.25,.25]) {
+        const [x,z]=armourWorld([u+dx,v+side*TRACK_GAUGE/2]);
+        ray.set(new Vector3(x,y+.04,z),new Vector3(0,-1,0));
+        const hit=ray.intersectObject(way.mesh,false)[0];
+        expect(hit?.point.y,[u,v,side,dx].join()).toBeCloseTo(y,2);
+      }
+  } finally { way.dispose(); }
+});
