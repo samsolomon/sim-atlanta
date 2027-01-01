@@ -109,6 +109,8 @@ pub struct PatternOut {
     pub dist: Vec<f64>,
     pub arr: Vec<u32>,
     pub dep: Vec<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layover_from: Option<u32>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -148,6 +150,15 @@ pub struct FeedSpec {
 }
 
 pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
+    load_for_shapes(path, spec, None)
+}
+
+/// Load a regional subset without reassigning names pinned for the rail feed.
+pub fn load_for_shapes(
+    path: &std::path::Path,
+    spec: &FeedSpec,
+    keep_shape: Option<fn(&[(f64, f64)]) -> bool>,
+) -> Result<FeedResult> {
     let mut z = Archive::open(path)?;
     let feed = spec.feed;
 
@@ -193,6 +204,7 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
         shape: String,
         headsign: String,
         short: String,
+        block: String,
     }
     let mut trips: HashMap<String, Trip> = HashMap::new();
     z.each("trips.txt", |r| {
@@ -206,6 +218,7 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
                     shape: r.get("shape_id").to_string(),
                     headsign: r.get("trip_headsign").to_string(),
                     short: r.get("trip_short_name").to_string(),
+                    block: r.get("block_id").to_string(),
                 },
             );
         }
@@ -214,19 +227,74 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
         return Err(anyhow!("{feed}: some kept trips have no shape_id"));
     }
 
-    // Stop times for kept trips
-    let mut st: HashMap<String, Vec<(u32, String, Option<u32>, Option<u32>)>> = HashMap::new();
-    z.each("stop_times.txt", |r| {
-        let tid = r.get("trip_id");
-        if trips.contains_key(tid) {
-            st.entry(tid.to_string()).or_default().push((
-                r.get("stop_sequence").parse().unwrap_or(0),
-                r.get("stop_id").to_string(),
-                parse_time(r.get("arrival_time")),
-                parse_time(r.get("departure_time")),
+    // Shapes for kept trips
+    let used_shapes: HashSet<&str> = trips.values().map(|t| t.shape.as_str()).collect();
+    let mut raw_shapes: HashMap<String, Vec<(u32, f64, f64)>> = HashMap::new();
+    z.each("shapes.txt", |r| {
+        let sid = r.get("shape_id");
+        if used_shapes.contains(sid) {
+            raw_shapes.entry(sid.to_string()).or_default().push((
+                r.get("shape_pt_sequence").parse().unwrap_or(0),
+                r.get("shape_pt_lon").parse().unwrap_or(0.0),
+                r.get("shape_pt_lat").parse().unwrap_or(0.0),
             ));
         }
     })?;
+    for pts in raw_shapes.values_mut() {
+        pts.sort_by_key(|p| p.0);
+    }
+    if let Some(keep) = keep_shape {
+        raw_shapes.retain(|_, pts| keep(&pts.iter().map(|p| (p.1, p.2)).collect::<Vec<_>>()));
+
+    }
+
+    // Preserve all bus trip endpoints for block ordering, even outside the packed paths.
+    // Only retained trips need their intermediate stop times.
+    type Call = (u32, String, Option<u32>, Option<u32>);
+    let mut st: HashMap<String, Vec<Call>> = HashMap::new();
+    let mut endpoints: HashMap<String, (Call, Call)> = HashMap::new();
+    z.each("stop_times.txt", |r| {
+        let tid = r.get("trip_id");
+        let Some(trip) = trips.get(tid) else { return };
+        let keep = keep_shape.is_none() || raw_shapes.contains_key(&trip.shape);
+        let track_block = feed == "marta-bus" && !trip.block.is_empty();
+        if !keep && !track_block { return; }
+        let call = (
+            r.get("stop_sequence").parse().unwrap_or(0),
+            r.get("stop_id").to_string(),
+            parse_time(r.get("arrival_time")),
+            parse_time(r.get("departure_time")),
+        );
+        if track_block {
+            let (first, last) = endpoints.entry(tid.to_owned()).or_insert_with(|| (call.clone(), call.clone()));
+            if call.0 < first.0 { *first = call.clone(); }
+            if call.0 > last.0 { *last = call.clone(); }
+        }
+        if keep { st.entry(tid.to_owned()).or_default().push(call); }
+    })?;
+
+    let mut blocks: HashMap<(&str, &str), Vec<(&str, u32, u32, &str, &str)>> = HashMap::new();
+    for (tid, (first, last)) in &endpoints {
+        let trip = &trips[tid];
+        let departure = first.3.or(first.2);
+        let arrival = last.2.or(last.3);
+        if let (Some(departure), Some(arrival)) = (departure, arrival) {
+            blocks.entry((&trip.service, &trip.block)).or_default()
+                .push((tid, departure, arrival, &first.1, &last.1));
+        }
+    }
+    let mut layover_until: HashMap<&str, u32> = HashMap::new();
+    for legs in blocks.values_mut() {
+        legs.sort_by_key(|leg| (leg.1, leg.0));
+        for pair in legs.windows(2) {
+            let [arriving, leaving] = pair else { continue };
+            let gap = leaving.1.saturating_sub(arriving.2);
+            if gap > 0 && gap <= 20 * 60 && arriving.4 == leaving.3 &&
+                matches!(arriving.4, "500276" | "500278" | "500279" | "500280" | "500281") {
+                layover_until.insert(arriving.0, leaving.1);
+            }
+        }
+    }
 
     // Stops
     let used_stops: HashSet<&str> = st.values().flatten().map(|x| x.1.as_str()).collect();
@@ -246,22 +314,8 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
         }
     })?;
 
-    // Shapes for kept trips
-    let used_shapes: HashSet<&str> = trips.values().map(|t| t.shape.as_str()).collect();
-    let mut raw_shapes: HashMap<String, Vec<(u32, f64, f64)>> = HashMap::new();
-    z.each("shapes.txt", |r| {
-        let sid = r.get("shape_id");
-        if used_shapes.contains(sid) {
-            raw_shapes.entry(sid.to_string()).or_default().push((
-                r.get("shape_pt_sequence").parse().unwrap_or(0),
-                r.get("shape_pt_lon").parse().unwrap_or(0.0),
-                r.get("shape_pt_lat").parse().unwrap_or(0.0),
-            ));
-        }
-    })?;
     let mut shapes: HashMap<String, (Vec<(f64, f64)>, Vec<f64>, String)> = HashMap::new();
-    for (sid, mut pts) in raw_shapes {
-        pts.sort_by_key(|p| p.0);
+    for (sid, pts) in raw_shapes {
         let coords: Vec<(f64, f64)> = pts.iter().map(|p| (geo::round5(p.1), geo::round5(p.2))).collect();
         let coords = geo::thin(&coords, 8.0);
         let cum = geo::cumulative(&coords);
@@ -269,9 +323,10 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
         shapes.insert(sid, (coords, cum, route));
     }
 
+    let pinned = if keep_shape.is_some() { Default::default() } else { path_ids::pinned(feed)? };
     let ids = path_ids::assign(
         feed,
-        &path_ids::pinned(feed)?,
+        &pinned,
         shapes.iter().map(|(sid, (coords, _, _))| {
             (sid.as_str(), coords.as_slice(), trips.values().filter(|t| t.shape == *sid).count())
         }),
@@ -313,15 +368,23 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
             })
             .clone();
 
-        let (arr, dep) = match fill_times(&seq, &dist) {
+        let (arr, mut dep) = match fill_times(&seq, &dist) {
             Some(x) => x,
             None => continue,
         };
         let start = arr[0];
+        let mut layover_from = None;
+        if let Some(until) = layover_until.get(tid.as_str()) {
+            let last = dep.last_mut().unwrap();
+            if *until > *last {
+                layover_from = Some(*last - start);
+                *last = *until;
+            }
+        }
         let arr: Vec<u32> = arr.iter().map(|a| a - start).collect();
         let dep: Vec<u32> = dep.iter().map(|d| d - start).collect();
 
-        let pkey = format!("{}|{}|{}|{:?}|{:?}", t.route, t.shape, stop_ids.join(","), arr, dep);
+        let pkey = format!("{}|{}|{}|{:?}|{:?}|{:?}", t.route, t.shape, stop_ids.join(","), arr, dep, layover_from);
         let pi = *pattern_idx.entry(pkey).or_insert_with(|| {
             let r = &routes[&t.route];
             patterns.push(PatternOut {
@@ -333,6 +396,7 @@ pub fn load(path: &std::path::Path, spec: &FeedSpec) -> Result<FeedResult> {
                 dist: dist.clone(),
                 arr: arr.clone(),
                 dep: dep.clone(),
+                layover_from,
             });
             patterns.len() - 1
         });

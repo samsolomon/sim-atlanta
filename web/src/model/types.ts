@@ -104,6 +104,8 @@ export interface Pattern {
   arr: number[];
   /** Seconds after trip start the train departs each stop. */
   dep: number[];
+  /** Seconds after trip start when a block-derived terminal wait begins. */
+  layoverFrom?: number | null;
 }
 
 /** Service calendar: which dates a service id runs. Dates are YYYYMMDD numbers. */
@@ -203,6 +205,7 @@ export interface TrainState {
   headsign: string;
   /** Current timetable call, during a dwell or exactly at a zero-duration call. */
   scheduledStop?: Id;
+  inferredLayover?: boolean;
   nextStop?: Id;
   /** Display name of the next stop when it comes from a live feed rather than a stop id. */
   nextStopName?: string;
@@ -250,6 +253,16 @@ export interface LiveBus {
   routeId?: Sourced<Id>;
   bearing?: Sourced<number>; // degrees clockwise from north
   speed?: Sourced<number>; // metres/second
+}
+
+export interface BusState extends LiveBus {
+  timetable?: {
+    inferredLayover?: boolean;
+    destination?: Sourced<string>;
+    nextStop?: Sourced<string>;
+    bay?: Sourced<Id>;
+    projectedFrom?: Projection;
+  };
 }
 
 /** Compact wire representation; fields inherit the vehicle's observation time. */

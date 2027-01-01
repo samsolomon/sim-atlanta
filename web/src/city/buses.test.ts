@@ -9,6 +9,9 @@ import { makeProjector } from '../core/scene-data';
 import type { TerrainCity } from '../terrain/transport-data';
 import { BUS_STREETS, CityBuses, busRuns } from './buses';
 import { POOL } from './headlight-pools';
+import { BUS_FRONT_AXLE, BUS_REAR_AXLE } from '../vignette/xcelsior';
+import { VehicleFollow } from './vehicle-follow';
+import { busCard } from '../map/card';
 import { stripBusRoads } from './tiles/ground-traffic';
 
 // A 5 × 5 grid, 100 m apart, flat at 300 m except a 10 m dip under the bridge's midpoint.
@@ -43,6 +46,198 @@ describe('CityBuses', () => {
     expect(p.run.name).toBe('Peachtree Road Northeast');
     const axis = p.line.at(p.s);
     expect((p.z-axis.z)*axis.dx - (p.x-axis.x)*axis.dz).toBeCloseTo(3.5);
+    b.dispose();
+  });
+
+  it('shares the triangle allotment between timetable and live instances nearest the eye', () => {
+    const b = make();
+    b.eye = new THREE.Vector3(60, 1, 0);
+    b.triangleLimit = 12; // one fixture box
+    const near = { ...fix('near', 60, 0), at: null, timetable: {} };
+    b.update([fix('far', -100, 0), near], 0);
+    expect(b.positions.map(p => p.id)).toEqual(['near']);
+    expect(b.drawnTriangles()).toBe(12);
+    b.update([fix('live', 55, 0)], 16);
+    expect(b.positions.map(p => p.id)).toEqual(['live']);
+  });
+
+  it.each(['selected', 'followed'])('preserves a %s timetable bus when the street cannot fit a bus', mode => {
+    const b = make();
+    const id = 'trip';
+    const follow = new VehicleFollow();
+    if (mode === 'followed') follow.start({ kind: 'bus', id, tier: 'scheduled' });
+    const near = fix('near', 55, 0);
+    const sample = (x: number) => {
+      const fixAt = fix(id, x, 0, t, 90);
+      return { ...fixAt, at: null, timetable: {},
+        position: { ...fixAt.position, tier: 'scheduled' as const } };
+    };
+    b.eye = new THREE.Vector3(55, 1, 0);
+    b.triangleLimit = 12;
+    b.update([near, sample(-60)], 0, undefined, id);
+    expect(b.positions.map(p => p.id)).toEqual([id]);
+    expect(b.drawnTriangles()).toBe(12);
+
+    b.triangleLimit = 11;
+    b.update([near, sample(-58)], 16, undefined, id);
+    expect(b.positions).toEqual([]);
+    expect(b.drawnTriangles()).toBe(0);
+    expect(busCard(b.trackedPosition(id)!.report, t)).toContain('>Timetable<');
+    if (mode === 'followed') {
+      expect(follow.frame(b.followPosition(id), bounds, 16, false)).toBeDefined();
+      expect(follow.phase).toBe('unseen');
+      expect(follow.vehicle?.id).toBe(id);
+    }
+
+    b.triangleLimit = 12;
+    b.update([near, sample(-56)], 32, undefined, id);
+    expect(b.positions.map(p => p.id)).toEqual([id]);
+    if (mode === 'followed') {
+      follow.frame(b.followPosition(id), bounds, 32, false);
+      expect(follow.phase).toBe('drawn');
+      expect(follow.lineage).toEqual([id]);
+    }
+    b.dispose();
+  });
+
+  it('glides timetable buses between samples without snapping them each frame', () => {
+    const b = make();
+    const sample = (x: number) => ({ ...fix('trip', x, 0, t, 90), at: null, timetable: {} });
+    b.update([sample(0)], 1000, undefined, 'trip', 250);
+    b.update([sample(10)], 1250, undefined, 'trip', 250);
+    expect(b.positions[0].x).toBeCloseTo(0);
+    b.update(null, 1375, undefined, 'trip', 250, true);
+    expect(b.positions[0].x).toBeCloseTo(5);
+    expect(b.snaps).toBe(2);
+    b.update(null, 1500, undefined, 'trip', 250, true);
+    expect(b.positions[0].x).toBeCloseTo(10);
+    b.update([], 1501, undefined, 'trip', 250);
+    expect(b.positions).toEqual([]);
+    expect(b.mesh.count).toBe(0);
+    b.dispose();
+  });
+
+  it('seats both axles within 20 mm on a graded road with two height samples', () => {
+    let queries = 0;
+    const graded = (x: number) => x * .08;
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt,
+      groundAt: x => { queries++; return graded(x); } });
+    const report = { ...fix('grade', 32, 0, t, 90), at: null, timetable: {} };
+    b.update([report], 0, undefined, undefined, 250);
+    b.update(null, 125, undefined, undefined, 250, true);
+    expect(queries).toBe(2);
+    const transform = new THREE.Matrix4();
+    b.mesh.getMatrixAt(0, transform);
+    for (const axle of [BUS_FRONT_AXLE, BUS_REAR_AXLE]) {
+      const tyre = new THREE.Vector3(1.1, 0, axle).applyMatrix4(transform);
+      expect(Math.abs(tyre.y - graded(tyre.x))).toBeLessThan(.02);
+    }
+    b.dispose();
+  });
+
+  it.each([1, 30])('keeps axles on a grade break at clock speed %i', speed => {
+    const grade = (x: number) => Math.max(0,x)*.08;
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt, groundAt: grade });
+    const sample = (x: number) => ({ ...fix('grade', x, 0, t, 90), at: null, timetable: {} });
+    b.update([sample(-4.4)], 0, undefined, undefined, 250);
+    b.update([sample(-4.4 + 2.5*speed)], 250, undefined, undefined, 250);
+    const transform = new THREE.Matrix4();
+    for (let now = 266; now <= 500; now+=16) {
+      b.update(null, now, undefined, undefined, 250, true);
+      b.mesh.getMatrixAt(0, transform);
+      for (const axle of [BUS_FRONT_AXLE, BUS_REAR_AXLE]) {
+        const tyre = new THREE.Vector3(1.1, 0, axle).applyMatrix4(transform);
+        expect(Math.abs(tyre.y-grade(tyre.x)), `clock speed ${speed} at frame ${now}`).toBeLessThan(.02);
+      }
+    }
+    b.dispose();
+  });
+
+  it('fits pitch from the available span at a graded bridge end', () => {
+    const deck: TransportRun = { kind: 'bridge', cls: 'primary', pts: [[-60, 0], [60, 0]] };
+    const b = new CityBuses({ runs: [deck], origin: { lon: 0, lat: 0 }, bounds,
+      groundAt: () => -10, deckAt: x => x >= -60 && x <= 60 ? 10 + x*.08 : null });
+    b.update([fix('deck-end', 59, 0, t, 90)], 0);
+    expect(b.positions[0].y).toBeCloseTo(14.72, 3);
+    expect(b.positions[0].pitch).toBeCloseTo(-Math.atan(.08), 3);
+    b.dispose();
+  });
+
+  it('keeps the bus level when the two axle samples span deck and lower ground', () => {
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt,
+      groundAt: x => x >= 0 ? 4 : 0 });
+    b.update([fix('edge', 0, 0, t, 90)], 0);
+    expect(b.positions[0].y).toBe(4);
+    expect(b.positions[0].pitch).toBeCloseTo(0);
+    b.dispose();
+  });
+
+  it('omits a timetable sample when the only nearby street is perpendicular to the trip', () => {
+    const run: TransportRun = { kind: 'ground', cls: 'primary', pts: [[-100, 0], [100, 0]] };
+    const b = new CityBuses({ runs: [run], groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds });
+    const sample = fix('turn', 40, 3, t, 0);
+    expect(b.snap(sample)).not.toBeNull();
+    expect(b.snap({ ...sample, at: null, timetable: {} })).toBeNull();
+    expect(b.snap({ ...fix('turn', 40, 3, t, 90), at: null, timetable: {} })).not.toBeNull();
+    b.dispose();
+  });
+
+  it('keeps a followed timetable trip and its selected card across a snap gap for up to three minutes', () => {
+    const runs: TransportRun[] = [
+      { kind: 'ground', cls: 'primary', pts: [[-170, 0], [-70, 0]] },
+      { kind: 'ground', cls: 'primary', pts: [[70, 0], [170, 0]] },
+    ];
+    const layer = new CityBuses({ runs, groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds });
+    const id = 'marta:bus:trip:gap';
+    const follow = new VehicleFollow();
+    follow.start({ kind: 'bus', id, tier: 'scheduled' });
+    const update = (x: number, now: number, stop = 'First stop') => {
+      const sample = fix(id, x, 0, t, 90);
+      const scheduled = { tier: 'scheduled' as const, source: 'test', asOf: '' };
+      layer.update([{ ...sample, at: null, timetable: { nextStop: { value: stop, ...scheduled } },
+        position: { ...sample.position, ...scheduled } }],
+        now, undefined, follow.vehicle?.id);
+      const drawn = layer.positions.find(bus => bus.id === id);
+      follow.frame(drawn ? { id, x: drawn.x, z: drawn.z, cars: [drawn], hidden: null, tier: drawn.report.position.tier } : null,
+        bounds, now, false);
+      return { drawn, card: drawn ? busCard(drawn.report, now) : null };
+    };
+
+    const accepted = update(-110, 0);
+    expect(accepted.card).toContain('>Timetable<');
+    const held = update(0, 30_000, 'Next stop after the gap');
+    expect(held.drawn?.x).toBe(accepted.drawn?.x);
+    expect(held.card).toContain('Next stop after the gap');
+    expect(held.card).not.toContain('First stop');
+    expect(update(0, 180_000, 'Later stop').drawn?.x).toBe(accepted.drawn?.x);
+    expect(follow.active).toBe(true);
+    expect(update(110, 180_001).drawn?.x).toBeCloseTo(110);
+    expect(follow.lineage).toEqual([id]);
+    expect(update(0, 360_002).card).toBeNull();
+    expect(follow.phase).toBe('lost');
+    layer.dispose();
+  });
+
+  it('places Lindbergh dwell fixes on the painted north loop', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });
+    const berth = { value: 'marta-bus:stop:500281', tier: 'scheduled' as const, source: 'marta-bus-gtfs', asOf: '' };
+    b.update([{ ...fix('dwell', 2045.94, -7740.28), at: null, timetable: { bay: berth } }], 0);
+    expect(b.positions[0]?.x).toBeGreaterThan(2034);
+    expect(b.positions[0]?.x).toBeLessThan(2044);
+    expect(b.positions[0]?.y).toBe(0);
+    b.dispose();
+  });
+
+  it('admits a close live connector fix and excludes timetable trips from the shortcut', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), origin: { lon: 0, lat: 0 },
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 },
+      groundAt: () => 0, deckAt: () => null });
+    const connector = fix('connector', 2009, -7750, t, 296);
+    const live = b.snap(connector);
+    expect(live?.run.name).toBe('Lindbergh internal connector');
+    expect(Math.hypot(live!.x - 2009, live!.z + 7750)).toBeLessThan(0.4);
+    expect(b.snap({ ...connector, at: null, timetable: {} })?.run.name).not.toBe('Lindbergh internal connector');
     b.dispose();
   });
 
@@ -219,6 +414,7 @@ describe('CityBuses', () => {
     const b = make();
     const camera = new THREE.PerspectiveCamera(45, 1, 1, 50);
     camera.updateMatrixWorld();
+    b.eye = camera.position;
     b.view = new THREE.Frustum().setFromProjectionMatrix(camera.projectionMatrix);
     const fixes = [fix('selected', 150, 0), fix('distant', -150, 0), fix('near', 0, 0)];
     b.update(fixes, 0, undefined, 'selected');

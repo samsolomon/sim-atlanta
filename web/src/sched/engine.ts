@@ -5,7 +5,7 @@ import { feedEnd, projectedSource, serviceDays, serviceRuns, serviceRunsRegular,
 declare const __CITY_STRIP__: boolean;
 
 /** The publisher a feed's projected trips name on their card. */
-const AGENCY: Record<string, string> = { marta: 'MARTA', amtrak: 'Amtrak' };
+const AGENCY: Record<string, string> = { marta: 'MARTA', 'marta-bus': 'MARTA', amtrak: 'Amtrak' };
 
 const SCHEDULED_TRIP_ID = /^(.+):trip:(\d+)-(\d+)-(\d+)$/;
 
@@ -99,7 +99,7 @@ export class Schedule {
       this.paths.set(p.id, { coords: Float64Array.from(p.coords), cum: Float64Array.from(p.cum) });
     }
     for (const t of tf.timetables) {
-      const duration = t.patterns.map((p) => p.arr[p.arr.length - 1]);
+      const duration = t.patterns.map((p) => t.feed === 'marta-bus' ? p.dep[p.dep.length - 1] : p.arr[p.arr.length - 1]);
       const source = `${t.feed}-gtfs`;
       const trips = [...t.trips].sort((a, b) => a[2] - b[2]);
       // A feed with no calendar at all has nothing to project.
@@ -284,7 +284,7 @@ export class Schedule {
 
   /** Every train the timetables say should be on the line at `date`. Past a feed's end its
    * trips repeat the last published week and carry the `inferred` tier, never `scheduled`. */
-  trainsAt(date: Date, feed?: string): TrainState[] {
+  trainsAt(date: Date, feed?: string, include?: (lon: number, lat: number, stop: string | undefined, id: string) => boolean): TrainState[] {
     const out: TrainState[] = [];
     for (const t of this.tables) {
       if (feed && t.feed !== feed) continue;
@@ -308,8 +308,11 @@ export class Schedule {
           if (!geom || !route) continue;
           const { s, nextStop, atStop } = distanceAt(p, elapsed);
           const pt = pointAt(geom, s);
+          const id = `${t.feed}:trip:${pi}-${start}-${day.ymd}`;
+          const scheduledStop = atStop === undefined ? undefined : p.stops[atStop];
+          if (include && !include(pt.lon, pt.lat, scheduledStop, id)) continue;
           out.push({
-            id: `${t.feed}:trip:${pi}-${start}-${day.ymd}`,
+            id,
             routeId: route.id,
             pathId: p.pathId,
             s: { value: s, tier: projected ? 'inferred' : 'scheduled', source: t.source, asOf: t.asOf },
@@ -320,7 +323,8 @@ export class Schedule {
             vehicleType: route.vehicleType,
             headsign: p.headsign,
             nextStop: p.stops[nextStop],
-            scheduledStop: atStop === undefined ? undefined : p.stops[atStop],
+            scheduledStop,
+            ...(p.layoverFrom != null && elapsed > p.layoverFrom ? { inferredLayover: true } : {}),
             label: short || undefined,
             ...(projected ? { projectedFrom: t.projection } : {}),
           });

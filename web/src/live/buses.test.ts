@@ -65,3 +65,24 @@ it('distinguishes a delayed first observation from a completed empty response', 
   await poll;
   expect(feed.firstPollComplete).toBe(true);
 });
+
+it('waits past three minutes of outage and clears fallback on an empty successful snapshot', async () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  const request = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', request);
+  const feed = new LiveBuses();
+  expect(feed.timetableFallback()).toBe(false);
+  await feed.poll();
+  expect(feed.timetableFallback(181_001)).toBe(false);
+  for (let at = 31_000; at <= 181_000; at += 30_000) {
+    now.mockReturnValue(at);
+    await feed.poll();
+  }
+  expect(feed.timetableFallback(181_000)).toBe(false);
+  expect(feed.timetableFallback(181_001)).toBe(true);
+  expect(feed.timetableFallback(361_000)).toBe(false);
+  now.mockReturnValue(211_000);
+  request.mockImplementationOnce(async () => new Response(JSON.stringify({ fetched: Date.now(), buses: [] })));
+  await feed.poll();
+  expect(feed.timetableFallback()).toBe(false);
+});

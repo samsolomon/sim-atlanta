@@ -8,6 +8,13 @@ describe('confidence line', () => {
     expect(confidence(live, true)).toEqual({ tier: 'live', skyModelled: true, shifted: false });
     expect(confidenceWords(confidence(live, true))).toEqual(['Live']);
   });
+  it('names a bus-only outage, retains Timetable on a dual outage and returns to Live', () => {
+    expect(confidenceWords(confidence(live, true), 'scheduled')).toEqual(['Live trains · timetable buses']);
+    expect(confidenceWords(confidence({ realTime: true, rail: 'down' }, true), 'scheduled')).toEqual(['Timetable']);
+    expect(confidenceWords(confidence(live, true))).toEqual(['Live']);
+    expect(confidenceWords(confidence(live, true), 'inferred')).toEqual(['Live trains · inferred buses']);
+    expect(confidenceWords(confidence(live, false), 'scheduled')).toEqual(['Live trains · timetable buses', 'illustrative sky']);
+  });
   it('never reads Live on a shifted clock, even if the feed is up', () => {
     const c = confidence({ realTime: false, rail: 'live' }, true);
     expect(c.tier).toBe('timetable');

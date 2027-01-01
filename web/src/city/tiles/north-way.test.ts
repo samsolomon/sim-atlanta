@@ -12,6 +12,8 @@ import { extensions } from '../north-profile-study';
 import { bed,clipZ,cross,directedRoads,mains } from './north-track';
 import { northWay } from './north-way';
 import { drawLindbergh } from './lindbergh';
+import { busStreetHeight } from './ground-traffic';
+import { lindberghBusRoads, lindberghRoadHeight } from './lindbergh-bus-roads';
 
 it('keeps both R16 ports and the four directed NX connections distinct from the yard',()=>{
   const roads=directedRoads();
@@ -137,13 +139,51 @@ it('returns both staggered mouths to a level street without sloping shoulders',(
   for (const [i,front] of [-7749,-7719].entries()) {
     for (let z=front-1;z>=-7774;z--) {
       const x=cross(mains[i].pts,z);
-      for (let w=0;w<=12;w++) expect(surface(x+(i?1:-1)*w,z)).toBeCloseTo(6.4,1);
+      for (let w=0;w<=12;w++) {
+        const edge = x+(i?1:-1)*w;
+        expect(surface(edge,z), `street at ${edge}, ${z}, bed ${bed(z)}`).toBeCloseTo(6.4,1);
+      }
     }
     const z=front+1;
     expect(surface(cross(mains[i].pts,z),z)).toBeLessThan(1);
   }
   for(let z=-7750;z>=-7774;z--)
     expect(surface((cross(mains[0].pts,z)+cross(mains[1].pts,z))/2,z)).toBeCloseTo(6.4,1);
+  way.dispose();
+});
+
+it('seats the east Lindbergh bays and both Morosgo lanes on drawn paving', () => {
+  const way = northWay(), ray = new Raycaster(), down = new Vector3(0, -1, 0);
+  const oldGround = () => -64.2;
+  expect(busStreetHeight(() => -58.59, 1993.32, -7738.75, true)).toBe(-58.59);
+  expect(busStreetHeight(() => -59.49, 1989.81, -7695.41, true)).toBe(-59.49);
+  const bays = [[2028.14,-7687.71],
+    [2034.07,-7716.92], [2039.08,-7741.68]];
+  for (const [x,z] of [...bays, [2055,-7764], [2055,-7760]]) {
+    const y = busStreetHeight(oldGround, x, z, true)!;
+    expect(y).toBeGreaterThan(-60);
+    ray.set(new Vector3(x, y + .025, z), down);
+    expect(ray.intersectObject(way.mesh,false)[0]?.point.y).toBeCloseTo(y, 3);
+    expect(busStreetHeight(oldGround, x, z, false)).toBe(-64.2);
+  }
+  const morosgo = lindberghBusRoads[1].pts;
+  // Farther east buses follow the painted terrain past the modeled cover.
+  for (let i = 7; i < morosgo.length && morosgo[i][0] <= 2090; i++) {
+    const [ax,az] = morosgo[i-1], [bx,bz] = morosgo[i];
+    const length = Math.hypot(bx-ax,bz-az);
+    for (const lane of [-1.4, 0, 1.4]) {
+      let prev: number | null = null;
+      for (let f=.025; f<1; f+=.05) {
+        const x = ax + (bx-ax)*f - lane*(bz-az)/length;
+        const z = az + (bz-az)*f + lane*(bx-ax)/length;
+        const next = lindberghRoadHeight(x, z)!;
+        expect(next, `Morosgo segment ${i}, lane ${lane}, fraction ${f}`).not.toBeNull();
+        if (prev !== null) expect(Math.abs(next-prev), `Morosgo segment ${i}, lane ${lane}, fraction ${f}`)
+          .toBeLessThan(length * .05 * .08 + .035);
+        prev = next;
+      }
+    }
+  }
   way.dispose();
 });
 

@@ -39,7 +39,7 @@ export function paintCut(ctx:CanvasRenderingContext2D,row:Row,x:number,y:number,
   }
 }
 
-export function drawCrossings(quad:Face) {
+export function drawCrossings(quad:Face, pavement:Face=quad) {
   for(const deck of roads) {
     drawDeckBands(deck,323.8,([a,b,c,d],colour)=>quad(a,b,c,d,colour));
     const edge=(r:number[],i:number,h:number)=>[r[i],r[i+2]-323.8+h,r[i+1]];
@@ -100,7 +100,7 @@ export function drawCrossings(quad:Face) {
     const lower=([x,y,z]:number[])=>[x,y-2,z];
     quad(a,b,lower(b),lower(a),stone);
   };
-  quad(join(0,mouthZ),join(1,mouthZ),join(1,back),join(0,back),paving);
+  pavement(join(0,mouthZ),join(1,mouthZ),join(1,back),join(0,back),paving);
   skirt(join(0,back),join(1,back));
   quad(join(0,mouthZ,-2),join(1,mouthZ,-2),join(1,mouthZ),join(0,mouthZ),stone);
   for(const i of [0,1]) {
@@ -117,11 +117,11 @@ export function drawCrossings(quad:Face) {
     };
     // Share the lip vertex with both paving panels. A single long
     // edge across the change in grade left a dotted crack in the ink.
-    quad(corner(16),corner(22),outer(front),inner(front),paving);
+    pavement(corner(16),corner(22),outer(front),inner(front),paving);
     const cover=(a:number,b:number)=>{
-      quad(inner(a),outer(a),outer(b),inner(b),paving);
-      quad(inner(a),wall(a),wall(b),inner(b),paving);
-      quad(wall(a),join(i,a),join(i,b),wall(b),paving);
+      pavement(inner(a),outer(a),outer(b),inner(b),paving);
+      pavement(inner(a),wall(a),wall(b),inner(b),paving);
+      pavement(wall(a),join(i,a),join(i,b),wall(b),paving);
       skirt(outer(a),outer(b));
     };
     if(i) cover(front,mouthZ);

@@ -7,7 +7,7 @@ export type Face = (a:number[],b:number[],c:number[],d:number[],colour:string,ga
 // Bend the rail-kit Lindbergh section onto the two running lines. The
 // platform edges follow each chord. The concourse runs on a straight
 // local grid, with the same fall as the track below it.
-export function drawLindbergh(quad:Face) {
+export function drawLindbergh(quad:Face, pavement:Face=quad) {
   const floor=.07+CAR_FLOOR, lip=CAR_WIDTH/2+.13;
   const north=stationZ-92.2, south=stationZ+92.2;
   const posts=[49,66,83];
@@ -49,12 +49,12 @@ export function drawLindbergh(quad:Face) {
     const z=localZ(x,u);
     return [x0+.976*x-.218*u,bed(z)+h,z];
   }
-  function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string,caps:'both'|'top'|'bottom'|'none'='both') {
+  function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string,caps:'both'|'top'|'bottom'|'none'='both', tops:Face=quad) {
     const ring=[[-1,-1],[1,-1],[1,1],[-1,1]];
     const p=(i:number,t:number)=>point(x+ring[i%4][0]*w/2,u+ring[i%4][1]*l/2,y+t);
     for(let i=0;i<4;i++) quad(p(i,0),p(i+1,0),p(i+1,h),p(i,h),c);
     if(caps==='both' || caps==='bottom') quad(p(0,0),p(1,0),p(2,0),p(3,0),c);
-    if(caps==='both' || caps==='top') quad(p(0,h),p(1,h),p(2,h),p(3,h),c);
+    if(caps==='both' || caps==='top') tops(p(0,h),p(1,h),p(2,h),p(3,h),c);
   }
   const street=6.4;
   const plazaMasts = [-52,-38,-24,-10,35];
@@ -67,10 +67,10 @@ export function drawLindbergh(quad:Face) {
     const distance = Math.hypot(Math.abs(Math.abs(x-1)-8), Math.min(...plazaMasts.map(m=>Math.abs(u-m))));
     return -2.7 * Math.max(0,1-distance/6.5) ** 2;
   };
-  quad(point(-15,-99,street),point(17,-99,street),point(17,-58,street),point(-15,-58,street),stone,[0,0,0,0]);
+  pavement(point(-15,-99,street),point(17,-99,street),point(17,-58,street),point(-15,-58,street),stone,[0,0,0,0]);
   for (let j=1;j<plazaCuts.length;j++) for(let i=1;i<plazaEdges.length;i++) {
     const a=plazaEdges[i-1], b=plazaEdges[i], u=plazaCuts[j-1], v=plazaCuts[j];
-    quad(point(a,u,street),point(b,u,street),point(b,v,street),point(a,v,street),stone,
+    pavement(point(a,u,street),point(b,u,street),point(b,v,street),point(a,v,street),stone,
       [plazaLight(a,u),plazaLight(b,u),plazaLight(b,v),plazaLight(a,v)]);
   }
   // Return the plaza edges to street level on both sides of
@@ -79,11 +79,12 @@ export function drawLindbergh(quad:Face) {
   // internal faces out to pay for the extra deck samples.
   for(const s of [-1,1]) {
     const edge=1+s*16;
-    slab(edge+s*3,13,6,224,-2,street+2,'#9a9487');
+    slab(edge+s*3,13,6,224,-2,street+2,'#9a9487','both',pavement);
     for(const [a,b] of [[-99,-92],[41,125]]) {
       slab(edge,(a+b)/2,.45,b-a,street,1,'#898479');
       slab(edge,(a+b)/2,.55,b-a,street+1,.15,cream);
-      slab(edge+s*4,(a+b)/2,2,b-a,street,.7,'#767c50');
+      // The west north-end strip carries the north bus loop.
+      if (s > 0 || a !== -99) slab(edge+s*4,(a+b)/2,2,b-a,street,.7,'#767c50');
     }
     for(let i=0;i<2;i++) {
       const top=street*(2-i)/3;

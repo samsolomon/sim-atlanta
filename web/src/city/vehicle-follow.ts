@@ -119,7 +119,12 @@ export class VehicleFollow {
     if (!v) return;
     // A live train keeps its id while the feed re-snaps it to a sibling path variant.
     if (fix && fix.id === v.id && fix.tier === v.tier && v.tier === 'live' && fix.pathId !== v.pathId) v.pathId = fix.pathId;
-    // A trip that changes path or tier is a different claim. End rather than relabel it.
+    // A published bus trip keeps its identity during a block-derived terminal wait.
+    if (fix && v.kind === 'bus' && fix.id === v.id && fix.pathId === v.pathId &&
+        ((fix.tier === 'inferred' && v.tier === 'scheduled') || (fix.tier === 'scheduled' && v.tier === 'inferred'))) {
+      this.tier = v.tier = fix.tier;
+    }
+    // A trip that changes path or source is a different claim.
     if (!fix || fix.id !== v.id || fix.pathId !== v.pathId || fix.tier !== v.tier ||
         !Number.isFinite(fix.x) || !Number.isFinite(fix.z)) {
       this.stop('lost');
