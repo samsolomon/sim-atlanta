@@ -381,7 +381,7 @@ export class StripRuntime {
     const peak = sum([resident, cost(extra)]);
     // Prefer staging a pair with 512 px paint over a blank frame. Keep
     // the normal geometry, including the complete tree and lamp suffix.
-    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak,true))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async (signal, progress) => {

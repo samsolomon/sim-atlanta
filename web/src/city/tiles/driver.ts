@@ -4,7 +4,7 @@ import { eastRowSeen } from '../stream/east-view';
 import { eastRowUnder, eastSeamPair } from '../stream/residency';
 import { StreamCity, type StreamHost } from '../stream/stream-city';
 import { cost, type Selection } from './selection';
-import { fitLowStreet, streetCost } from './street';
+import { streetCost } from './street';
 import { trace } from './trace';
 
 type Point = { x: number; z: number };
@@ -175,12 +175,8 @@ export class Driver {
   leave(id: string) {
     this.cancel(id);
     this.ledger.release('near/'+id);
-    this.fitTraffic();
     if (id === 'r16') this.crossing.resumeDetail();
     for (const key of this.refused.keys()) this.refused.set(key, "");
-  }
-  private fitTraffic(incoming = 0) {
-    if (this.ledger.tier === 'low' && this.ledger.charged('street')) fitLowStreet(this.ledger,incoming);
   }
   private managed(id: string) { return this.host.boards.some(b => !b.pinned && b.id === id); }
   private state() { return JSON.stringify(this.ledger.total()); }
@@ -242,18 +238,14 @@ export class Driver {
     const peak = this.peak(id);
     // Speculative S2 may wait on a live northern cell. Never evict that
     // cell on its behalf. A committed destination can use the cover now.
-    this.fitTraffic(peak.triangles);
-    if (id === 'east-s2' && !this.ledger.fits(peak)) {
+    if (id === 'east-s2' && !this.ledger.fits(peak,true)) {
       if (!this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) && !this.host.needed(id)) {
-        this.fitTraffic();
         this.refused.set(id,this.state());
         throw dropped;
       }
       this.crossing.reclaim();
-      this.fitTraffic(peak.triangles);
     }
     if (!this.ledger.charge(key,peak)) {
-      this.fitTraffic();
       this.refused.set(id,this.state());
       if (id === 'r16') this.crossing.resumeDetail();
       else this.crossing.reclaim();
@@ -270,7 +262,7 @@ export class Driver {
       this.ledger.release(key);
       if (id === 'r16') this.crossing.resumeDetail();
       throw error;
-    } finally { this.active.delete(id); this.fitTraffic(); }
+    } finally { this.active.delete(id); }
   }
   validate(built: Built, dropped: unknown) {
     for (const [id,area] of built) {
@@ -281,7 +273,6 @@ export class Driver {
       if (actual.bytes > peak.bytes || actual.draws > peak.draws || actual.triangles > peak.triangles) {
         const enlarged = cost(Math.max(actual.bytes,peak.bytes), Math.max(actual.triangles,peak.triangles),
           Math.max(actual.draws,peak.draws));
-        this.fitTraffic(enlarged.triangles-ticket.peak.triangles);
         if (!this.ledger.charge('near/'+id,enlarged)) throw dropped;
         ticket.peak = enlarged;
       }

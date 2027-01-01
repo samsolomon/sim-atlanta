@@ -37,10 +37,27 @@ export class Selection {
   private readonly held = new Map<string, Held>();
   private external = new Map<string,Cost>();
   private closed = false;
+  private streetMax = 0;
   constructor(readonly tier: Tier, private readonly timeoutMs = 8000) {}
 
-  fits(add: Cost) {
+  // Low cars submit fresh instance counts each frame. Admit other work
+  // against the fixed part of the ticket (all bytes and draws). Optional
+  // tree upgrades still compete against the cars already on screen.
+  private fixed(total: Cost, street = this.reservedTriangles('street')) {
+    if (this.tier === 'low') total.triangles -= street;
+    return total;
+  }
+
+  private balanceStreet() {
+    const ticket = this.external.get('street');
+    if (!ticket || this.tier !== 'low') return;
+    const room = limits.low.triangles - 5_000 - this.fixed(this.total()).triangles;
+    ticket.triangles = Math.max(0, Math.min(this.streetMax, 400 * Math.floor(room / 400)));
+  }
+
+  fits(add: Cost, yieldCars = false) {
     const total = sum([this.total(),add]);
+    if (yieldCars) this.fixed(total);
     return fields.every(k=>total[k]<=limits[this.tier][k]);
   }
 
@@ -70,9 +87,12 @@ export class Selection {
     const total = sum([value, ...Array.from(this.external, ([key,v]) => key === id ? cost(0) : v),
       ...Array.from(this.held.values(), h => h.resident),
       ...Array.from(this.jobs.values(), job => job.peak)]);
+    this.fixed(total, id === 'street' ? value.triangles : this.reservedTriangles('street'));
     const over = fields.find(k => total[k] > limits[this.tier][k]);
     if (over) { trace?.('refusal', id, over); return false; }
     this.external.set(id,{ ...value });
+    if (id === 'street') this.streetMax = value.triangles;
+    this.balanceStreet();
     trace?.('reserved', id, total.bytes);
     return true;
   }
@@ -92,6 +112,7 @@ export class Selection {
     const entry = this.held.get(id);
     this.held.delete(id);
     if (entry) { entry.dispose(); trace?.('release', id); }
+    this.balanceStreet();
   }
   dispose() {
     this.closed = true;
@@ -104,7 +125,7 @@ export class Selection {
       prepare: (signal: AbortSignal, progress: Progress) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
     owner?.throwIfAborted();
     if (this.closed || this.jobs.has(id) || this.external.has(id)) throw Error('Strip unavailable or draining');
-    const total = sum([this.total(), peak]);
+    const total = this.fixed(sum([this.total(), peak]));
     sum([resident]);
     const over = fields.find(k => total[k] > limits[this.tier][k] || resident[k] > peak[k]);
     if (over) {
@@ -140,6 +161,7 @@ export class Selection {
     };
     owner?.addEventListener('abort', abort, { once: true });
     this.jobs.set(id, { peak: { ...peak }, controller });
+    this.balanceStreet();
     trace?.('reserved', id, total.bytes);
     const next = { ...resident };
     const cancelled = new Promise<never>((_, reject) => {
@@ -170,7 +192,7 @@ export class Selection {
         clearTimeout(timer);
         owner?.removeEventListener('abort', abort);
         try { staged?.dispose(); }
-        finally { this.jobs.delete(id); trace?.('drain', id); }
+        finally { this.jobs.delete(id); this.balanceStreet(); trace?.('drain', id); }
       }
     };
     return Promise.race([run(), cancelled]);

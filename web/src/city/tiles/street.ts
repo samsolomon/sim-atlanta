@@ -1,7 +1,7 @@
 import type { CourseSignal } from '../traffic-signals';
 import type { TrafficCourse } from '../road-traffic';
 import type { VRoad } from '../../vignette/world';
-import { cost, limits, type Selection, type Tier } from './selection';
+import { cost, type Selection, type Tier } from './selection';
 
 // Hold both moving fleets and a cold replacement through R16.
 // Upgrade before sharp terrain competes for the remaining tree budget.
@@ -12,19 +12,7 @@ export function streetCost(tier: Tier, near: boolean) {
 }
 
 export function reserveStreet(ledger: Selection, near: boolean) {
-  if (ledger.tier === 'low' && near) return fitLowStreet(ledger);
   return ledger.charge('street',streetCost(ledger.tier,near));
-}
-
-// Retain the 24 slots, profiles and draws across host swaps. Only the
-// triangles can yield, since each frame submits fresh instance counts.
-export function fitLowStreet(ledger: Selection, incoming = 0) {
-  const ticket = streetCost('low',true);
-  const other = ledger.total().triangles - ledger.reservedTriangles('street');
-  // Preserve the opening margin through the spring east-row handover.
-  const room = limits.low.triangles - 5_000 - other - incoming;
-  ticket.triangles = Math.max(0,Math.min(ticket.triangles,400*Math.floor(room/400)));
-  return ledger.charge('street',ticket);
 }
 
 export interface StreetPlan {
