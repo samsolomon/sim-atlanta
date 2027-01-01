@@ -22,43 +22,35 @@ the web type check and release CI passed at implementation head `bf8f382fe`. The
 and inferred service, timetable cards, berth snapping, instance limits and
 return to live.
 
+## Verification with the R88 release overlay
+
+The camera-test build of `a91892135` replayed R88 release data from
+`3a2f94fef`, road pin `c6285d53`, the refreshed scene bakes and the new
+2,390,550-byte bus pack (457,808 bytes gzip). The data build, 32 Rust tests,
+29 focused web tests, type check and three scene bakes passed.
+
 [Low daylight](../log/bus-timetable-1152/low-day.webp) and
-[High daylight](../log/bus-timetable-1152/high-day.webp) show the same
-Lindbergh loop on Saturday, January 9, 2027, at 12:13 p.m. Atlanta time.
-Both rendered a scheduled bus; the High view also shows the Route 15 card.
+[High daylight](../log/bus-timetable-1152/high-day.webp) show the
+Lindbergh loop at 12:13 p.m. Atlanta time on January 9, 2027.
 [Low night](../log/bus-timetable-1152/low-night.webp) and
-[High night](../log/bus-timetable-1152/high-night.webp) use 7 p.m. on the same
-date. High shows the headlight pool. The Low still records a bus instance in
-the replay, but the vehicle is obscured in that frame.
+[High night](../log/bus-timetable-1152/high-night.webp) show the same
+camera at 7 p.m., with the headlights visible in both. The
+[Follow replay](../log/bus-timetable-1152/follow.mp4) tracks one Route 5
+trip for 45 frames as it moves 20 m on a supported road near Morosgo Drive.
 
-The first review caught a selected bus losing priority, a failed pack load
-disabling retries and a missing projection date. The correction keeps a
-selected bus first when a slot is available, retries failed pack loads at
-30-second intervals and displays the source feed's end date. The hard caps
-still apply. A timetable trip disappears off supported street geometry.
-When rail remains live during a bus outage, the corner's scene word follows
-rail and individual bus cards say Timetable or Inferred.
+The timetable runs mounted R16 at the West return pose `1000,-6400`.
+The local live GPS replay drew one bus at that camera while R16 was
+detached, so its costs are a separate sample.
 
-An earlier development replay used road pin `c6285d53` with local data.
-Its settled West return at `1000,-6400` mounted R16 in all four runs.
-The values below are the frame-cost and selection-ledger counts, with
-renderer program counts. The live replay used one local GPS fixture. The
-Saturday timetable was active, but had no drawable bus at this pose.
+| Tier and fleet | R16 | Bus instances | Rendered triangles | Rendered draws | Ledger triangles | Ledger draws | Programs |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Low timetable | Mounted | 1 | 656,094 | 50 | 1,445,293 | 202 | 83 |
+| Low live | Detached | 1 | 238,362 | 36 | 856,817 | 120 | 82 |
+| High timetable | Mounted | 1 | 2,814,904 | 91 | 2,188,025 | 212 | 98 |
+| High live | Detached | 1 | 1,304,451 | 80 | 1,326,659 | 158 | 97 |
 
-| Tier and fleet | Bus instances | Frame triangles | Ledger triangles | Ledger draws | Programs |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Low timetable | 0 | 1,372,597 | 1,445,293 | 202 | 83 |
-| Low live | 1 | 1,372,909 | 1,445,605 | 203 | 83 |
-| High timetable | 0 | 2,115,329 | 2,188,025 | 212 | 98 |
-| High live | 1 | 2,115,329 | 2,188,025 | 212 | 98 |
-
-The Low and High program ceilings were unchanged in this replay. The
-two fleets share the same mesh and material. A weekday run also had no
-drawable timetable bus in the West frame. The final West capacity comparison uses the R88 release data and road overlay.
-
-A release-data camera build replay kept one Route 5 trip in Follow near
-Morosgo Drive for 45 frames and 20 m over 11 seconds. Final evidence will
-be refreshed after the second review corrections.
+Head CI and coordinator approval are pending. Simultaneous live and
+timetable fleets belong to PR 2.
 
 ## Live guard replay
 
