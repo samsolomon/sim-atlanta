@@ -254,9 +254,11 @@ it('prices Low profiles at rush hour including a cold replacement and empty host
     room=ticket.triangles;
     resident.update(clock,0);
     expect(triangles()).toBe(full);
+    const beforeMove = profiles(resident);
+    expect(beforeMove).toBeGreaterThan(0);
     focus.x = -1000; focus.z = -6500;
     resident.update(clock,0);
-    expect(profiles(resident)).toBeLessThan(15675);
+    expect(profiles(resident)).toBeLessThan(beforeMove);
     resident.refreshHeights();
     expect(profiles(resident)).toBe(0);
   } finally {resident.dispose();next.dispose();}
