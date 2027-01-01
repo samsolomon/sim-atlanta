@@ -77,10 +77,17 @@ export function* repaintCoverGround(g: THREE.BufferGeometry, d: CoverArea, norma
   attr.needsUpdate = true;
 }
 
+export function validateCoverStyle(d: CoverArea, style?: CoverStyle) {
+  const grid = d.area.ground.cols * d.area.ground.rows;
+  if (grid && style?.ground && style.ground.length !== grid * 3) throw Error('Coverage grid mismatch');
+  if (style?.paint && style.paint.length !== d.ringN.length * 6) throw Error('Coverage wall mismatch');
+}
+
 // The native geometry stores ground, skirt, rings and deck quads in that order.
 // Preserve the indices and draw ranges, including independently hidden areas.
 export function paintCover(g: THREE.BufferGeometry, d: CoverArea, normals: boolean,
     style?: CoverStyle, weather: CoverWeather = summer) {
+  validateCoverStyle(d, style);
   const colors = new Uint8Array(g.attributes.position.count * 3);
   const source = style?.ground;
   const { grid, rim, massStart, end } = groundRange(g, d, normals, !!source);
@@ -90,7 +97,6 @@ export function paintCover(g: THREE.BufferGeometry, d: CoverArea, normals: boole
     while(n--){colors.set(rgb,offset);offset+=3;}
   };
   if (grid && source) {
-    if (source.length !== grid * 3) throw Error('Coverage grid mismatch');
     paintGround(colors, 0, grid, source, weather);
     if (rim) paintRim(colors, grid, rim.tint);
     fill(massStart - end, [61,53,42]);
@@ -98,7 +104,6 @@ export function paintCover(g: THREE.BufferGeometry, d: CoverArea, normals: boole
     paintGround(colors, 0, end, undefined, weather);
   }
   const walls=style?.paint;
-  if(walls&&walls.length!==d.ringN.length*6)throw Error('Coverage wall mismatch');
   d.ringN.forEach((n:number,i:number)=>{
     const t=6*i;
     const tall=d.y[i*2+1]-d.y[i*2]>160;

@@ -5,8 +5,8 @@ import { paintCover, repaintCoverGround } from './paint';
 
 const area = {
   area: { ground: { cols: 2, rows: 2 } },
-  ringN: [3],
-  y: [0, 20],
+  ringN: new Uint8Array([3]),
+  y: new Int16Array([0, 20]),
 } as Parameters<typeof paintCover>[1];
 
 const cover = () => new BufferGeometry().setAttribute('position', new BufferAttribute(new Int16Array(45), 3));
