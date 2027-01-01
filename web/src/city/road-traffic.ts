@@ -189,7 +189,7 @@ export interface RoadTrafficOptions {
 }
 /** Offstage metres for one course. A signalised course adds the longest it can be held,
  * so a trip delayed at every light still leaves before its slot's next trip begins. */
-function offstage(lane: TrafficCourse) {
+export function offstage(lane: TrafficCourse) {
   // The full red, plus headway for a 15-car queue, at every light.
   const budget = lane.signals?.length && !lane.closed ? lane.signals.length * (SIGNAL_MAX_WAIT_S + 30) : 0;
   return (lane.offstageM ?? 0) + (budget + (lane.queueWaitS ?? 0)) * lane.speedMps;
@@ -290,7 +290,7 @@ export function electricKind(kind: Kind, phase: number, eligible: boolean): Elec
 
 // A monotone distance map concentrates existing cars at a bottleneck. Value and
 // slope match free flow at both ends; slots keep their original trip periods.
-function rushDistance(s: number, course: TrafficCourse, hour: number) {
+export function rushDistance(s: number, course: TrafficCourse, hour: number) {
   const rush = course.rush;
   if (!rush) return s;
   const u = (s - rush.center) / rush.radius;
@@ -422,7 +422,7 @@ export class RoadTraffic {
   private readonly material = vehicleMaterial(this.night, true);
   private readonly contactAxles = new Map<Batch, ReturnType<typeof outerAxles>>();
   private readonly meshes = new Map<Batch, THREE.InstancedMesh>();
-  private readonly slots: Slot[];
+  private slots: Slot[];
   declare private streetRevision?: number;
   declare private streetLanes?: Set<TrafficCourse>;
   /** SUV batches a far hatch, van or other SUV body can join, the main body first; and the batches that may join one. */
@@ -494,8 +494,9 @@ export class RoadTraffic {
     if (allowStreet && opts.through && this.peak > 0) {
       // First in line, so no other car takes their place on the road.
       const { courses: on, slots, variants } = opts.through.fleet;
-      courses = [...on, ...courses];
-      this.slots.unshift(...slots);
+      // Dealt and dressed as ever above, less the cars whose place on these roads they take.
+      this.slots = [...slots, ...opts.through.keep(this.slots, courses)];
+      courses = [...on, ...courses.filter(course => !opts.through!.fleet.owns(course))];
       for (const [kind, n] of variants) variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + n);
     }
     this.lanes = this.buildLanes(courses);

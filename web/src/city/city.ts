@@ -1511,7 +1511,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // R16's far form while its board is out, and the board itself until this layer is rebuilt with it.
     pastDowntown.westHeight = (x, z, road) => {
       const board = mosaic?.patches.get('r16')?.connectorBoard;
-      return board ? board.roadHeight(x, z, road) : westDeckHeight(x, z) ?? eastFar?.streetGrid('r16')?.groundAt(x, z) ?? eastFar?.railGround('r16', x, z) ?? null;
+      return board ? board.roadHeight(x, z, road) : westDeckHeight(x, z);
     };
     through = await inTasks(throughFleet(pastDowntown));
   }
@@ -1579,6 +1579,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       ...(through ? { through } : {}) };
     yield* fleetSteps('connector', quality);
     const routes = yield* ConnectorTraffic.routeSteps(options);
+    if (through) {
+      yield 'through lanes';
+      through.on([trafficOptions, ...neighbors].map(board => board.city.bounds));
+    }
     yield 'connector layer';
     if (eastController.signal.aborted) return;
     fitTrafficPlanes(clippingPlanes);

@@ -5,6 +5,7 @@ import { RoadTraffic, type RoadTrafficOptions, type TrafficCourse } from './road
 import type { ThroughFleet } from './tiles/freeway-traffic';
 
 export const CONNECTOR_TRAFFIC_CAP = { low: 48, high: 120 } as const;
+export const CONNECTOR_TRAFFIC_SEED = 80375;
 export const CONNECTOR_AADT = 237_000; // GDOT station 121-5472, 2025 calculated, both directions.
 /** A loaded board and the ground/deck sampler used to render its roads. */
 export type ConnectorBoard = Pick<RoadTrafficOptions, 'city' | 'roadHeight'>;
@@ -39,7 +40,7 @@ export class ConnectorTraffic extends RoadTraffic {
     const neighbors = opts.neighbors ?? [];
     const lanes = routes ?? connectorTrafficRoutes(opts.city, neighbors.map(board => board.city));
     const fleet = opts.through;
-    const courses = connectorCourses(fleet ? lanes.filter(lane => !fleet.owns(lane)) : lanes);
+    const courses = connectorCourses(lanes);
     const boards = [opts, ...neighbors];
     const through = fleet?.on(boards.map(board => board.city.bounds));
     const bounds = { ...opts.city.bounds };
@@ -67,6 +68,6 @@ export class ConnectorTraffic extends RoadTraffic {
     const northRowMounted = neighbors.some(board => board.city.bounds.minZ === -6500);
     super({ ...opts, through, electric: 'freeway', fleet: 'connector', reserveMovement: northRowMounted && opts.quality === 'low' ? usesExit250 : undefined,
       fitWheelPlane: northRowMounted ? (road, x, z) => onStudyTread(road.pts, x, z) : undefined, city: { ...opts.city, bounds }, roadHeight }, courses,
-      CONNECTOR_TRAFFIC_CAP[opts.quality] - (through?.cars ?? 0), 80375, 'Illustrative Connector traffic');
+      CONNECTOR_TRAFFIC_CAP[opts.quality], CONNECTOR_TRAFFIC_SEED, 'Illustrative Connector traffic');
   }
 }

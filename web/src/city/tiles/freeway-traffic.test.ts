@@ -6,7 +6,7 @@ import { bounds } from '../../square-board/sections';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { ConnectorTraffic, CONNECTOR_TRAFFIC_CAP } from '../connector-traffic';
 import { edgeFade, type RoadTraffic, type Slot } from '../road-traffic';
-import { inside, throughFleet, type Drawn } from './freeway-traffic';
+import { inside, PAST_LINE_CAP, throughFleet, type Drawn } from './freeway-traffic';
 import { westDeckHeight } from '../i85-west';
 import { streetBounds } from './street';
 import paths from './freeway-paths.json';
@@ -132,6 +132,7 @@ it('changes no through car as boards load, and never lets the layer outgrow its 
   const clock = midnight + 8.2 * 3600e3, full = layer(everything), all = drawn(full, clock);
   full.dispose();
   for (const boards of [['downtown'], ['downtown', 'midtown-south', 'midtown-central'], everything.filter(b => b !== 'east-s1'), everything.filter(b => b !== 'r16'), everything] as (keyof typeof bounds)[][]) {
+    on.board = boards.includes('r16');
     const l = layer(boards);
     try {
       const { seen } = drawn(l, clock);
@@ -141,8 +142,8 @@ it('changes no through car as boards load, and never lets the layer outgrow its 
       }
       let most = 0;
       for (let t = 0; t < 1200; t += 20) { l.update(clock + t * 1000, 0); most = Math.max(most, l.visibleCars); }
-      expect(most).toBeLessThanOrEqual(CONNECTOR_TRAFFIC_CAP.high);
-    } finally { l.dispose(); }
+      expect(most).toBeLessThanOrEqual(CONNECTOR_TRAFFIC_CAP.high + PAST_LINE_CAP);
+    } finally { on.board = true; l.dispose(); }
   }
 });
 
@@ -251,10 +252,83 @@ it.each(['was never loaded', 'unloads before the layer is dealt again'])('crosse
   } finally { on.board = true; l.dispose(); }
 });
 
-it('leaves downtown the strip’s share of the cars until the strip has loaded', () => {
-  const held = fleet.on([bounds.downtown]).cars;
-  on.strip = false;
-  try { expect(fleet.on([bounds.downtown]).cars).toBeLessThan(held - 10); } finally { on.strip = true; }
+/** The roads as people see them: which one a car downtown is on, or null past the line and on R16's far form. */
+function road(x: number, z: number, r16: boolean) {
+  if (x > 1800 && z < -6340 || !r16 && z < -5700) return null;
+  if (x > 300 && z < -4400) return 'I-85';
+  if (x < 120 && z < -4250) return 'I-75';
+  return z > 880 && (x > 420 || x < -180) ? 'I-20' : 'Connector';
+}
+const sets = { all: everything, 'all but R16': everything.filter(b => b !== 'r16'), 'downtown only': ['downtown'], 'downtown and Midtown': ['downtown', 'midtown-south', 'midtown-central'] } as Record<string, (keyof typeof bounds)[]>;
+it.each(Object.keys(sets))('keeps downtown’s count on every road, by day and by night, with %s loaded', name => {
+  // Atlanta's own weekday shape, in round numbers: the morning peak, and a tenth to a fifth of it at 03:00.
+  const weekday = Array.from({ length: 24 }, (_, h) => h === 7 ? .07 : h === 3 ? .015 : .05), profile = { weekday, weekend: weekday }, r16 = sets[name].includes('r16');
+  on.board = r16;
+  const layers = [layer(sets[name], false, -55, profile), layer(sets[name], true, -55, profile)];
+  try {
+    for (const hour of [7, 3]) {
+      let peak = 0;
+      const mean = layers.map(l => {
+        const n: Record<string, number> = { 'I-85': 0, 'I-75': 0, 'I-20': 0, Connector: 0 };
+        let steps = 0;
+        for (let s = 0; s < 3500; s += 17, steps++) {
+          const { all } = drawn(l, midnight + hour * 3600e3 + s * 1000, true);
+          let past = 0;
+          for (const c of all) { const at = road(c.x, c.z, r16); if (at) n[at]++; else if (c.x > 1800) past++; }
+          peak = Math.max(peak, all.length);
+          expect(past).toBeLessThanOrEqual(PAST_LINE_CAP);
+          expect(all.length).toBeLessThanOrEqual(CONNECTOR_TRAFFIC_CAP.high + PAST_LINE_CAP);
+        }
+        for (const k in n) n[k] = +(n[k] / steps).toFixed(1);
+        return n;
+      });
+      if (process.env.CARS) console.log('ROW', name, hour, JSON.stringify(mean), 'most', peak, 'slots', layers.map(l => inner(l).slots.length).join());
+      for (const k in mean[0]) expect(Math.abs(mean[1][k] - mean[0][k]), `${k} at ${hour}:00: ${mean[0][k]} on main, ${mean[1][k]} here`).toBeLessThanOrEqual(2);
+    }
+  } finally { on.board = true; for (const l of layers) l.dispose(); }
+}, 30_000);
+
+/** Metres between two cars' outlines on the ground, 0 if they touch. */
+function gap(a: number[][], b: number[][]) {
+  let least = Infinity;
+  for (const [p, q] of [[a, b], [b, a]]) {
+    // Inside the other, or the nearest edge.
+    for (const [x, z] of p) {
+      let within = true;
+      for (let i = 0; i < 4; i++) {
+        const [ax, az] = q[i], [bx, bz] = q[(i + 1) % 4], dx = bx - ax, dz = bz - az;
+        if (dx * (z - az) - dz * (x - ax) < 0) within = false;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        least = Math.min(least, Math.hypot(ax + t * dx - x, az + t * dz - z));
+      }
+      if (within) return 0;
+    }
+  }
+  return least;
+}
+it.each([['split', 2604, -6888], ['merge', 2702, -7170]] as const)('keeps every two cars apart within 150 m of the GA 400 %s, all day', (name, cx, cz) => {
+  const P = fleet.courses[0].line.length + fleet.courses[0].offstageM!;
+  let least = Infinity, when = 0, pairs = 0;
+  // No clock but the cars' own matters here, and they repeat after one round. A day in steps runs every phase of it.
+  const check = (second: number) => {
+    const near: number[][][] = [];
+    for (const slot of fleet.slots) {
+      const s = ((second * 18 + slot.phase) % P + P) % P, { line } = slot.lane;
+      if (s > line.length) continue;
+      const c = line.at(s);
+      if (Math.hypot(c.x - cx, c.z - cz) > 150) continue;
+      // Mirrors and all: 2.3 m for a car, 2.7 m for a truck.
+      const h = (slot.length ?? { sedan: 4.8, hatch: 4.4, suv: 5, van: 6, pickup: 5.9, box: 8, semi: 21 }[slot.kind]) / 2, w = ['box', 'semi'].includes(slot.kind) ? 1.35 : 1.15;
+      const f = line.at(Math.min(line.length, s + h)), r = line.at(Math.max(0, s - h)), n = Math.hypot(f.x - r.x, f.z - r.z), ux = (f.x - r.x) / n, uz = (f.z - r.z) / n;
+      near.push([[h, -w], [h, w], [-h, w], [-h, -w]].map(([a, b]) => [c.x + a * ux - b * uz, c.z + a * uz + b * ux]));
+    }
+    for (let i = 1; i < near.length; i++) for (let j = 0; j < i; j++) { const g = gap(near[i], near[j]); pairs++; if (g < least) { least = g; when = second; } }
+  };
+  for (let t = 0; t < P / 18; t += .1) check(t);
+  for (let t = 0; t < 86400; t += 7) check(t);
+  if (process.env.CARS) console.log('GAP', name, least.toFixed(2), 'm at', when.toFixed(1), 's, pairs', pairs);
+  expect(pairs).toBeGreaterThan(1000);
+  expect(least).toBeGreaterThan(.5);
 });
 
 it('splits a line at the boards it crosses', () => {
