@@ -8,7 +8,7 @@ Refs #1484, #1309, #1244. Nothing is built yet.
 
 ## Steps
 1. **One car, one clock.** A Buckhead highway car is a downtown car past the line: same model, paint and speed. Its place comes from that car's own clock, both ways. Nothing dissolves at x 1820.
-2. **The split.** Each trip goes to GA 400 or I-85 by the reported share, 84,100 of 204,000, chosen from the car and trip number.
+2. **The split.** A car's lane decides where it goes, so no car changes lanes. Two of the five lanes each way belong to GA 400. Downtown's lane shares give them 40 to 42 % of the cars; the reported share is 41 % (84,100 of 204,000).
 3. **High first.** Trucks carry on too. The separate Buckhead highway fleet goes away.
 4. **Low next, same design.** Highway cars share the street cars' allowance of 6,400 triangles and give way with them. Same meshes and programs, no new draw.
 5. **Over the decks.** Street cars stop about 130 m short of the Lenox and Peachtree decks. They drive across on the lanes in the road's lane table, once #1536 is in. They use the same allowance.
