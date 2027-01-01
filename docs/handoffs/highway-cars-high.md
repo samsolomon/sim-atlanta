@@ -76,6 +76,28 @@ cars drawn over an hour, with Atlanta's own hourly traffic:
 - Codex reviewed it three times. The third was for the new deal. It found that a crossing car could change from
   an electric body to an ordinary one when a board loaded, and that the clipping probe crashed. Both are fixed.
 
+## High West draws, on 6d07c56d4
+
+This head has main at `98652dcd8`, with the Armour tidy-up and the Atlanta Terminal track. All web tests pass (4,507;
+33 skipped).
+
+| Switch on / off | Ledger peak | Most real calls in a frame |
+|---|---|---|
+| Marked return, day | 217 / 217 | 144 / 144 |
+| Marked return, night | 217 / 217 | 167 / 167 |
+| R16 loading with I-85 in view, day | 217 / 217 | 203 / 198 |
+| The same, night | 217 / 217 | 196 / 198 |
+
+- Trains are present in all of them. Programs are 97 or 98, the same on and off. The stop is 220.
+- The cars add no draw to the peak: downtown's Connector layer has the same 15 batches on and off. Over 445 instants of
+  one weekday it drew at most 8 on and 8 off, and 8 and 9 from a second view.
+- The High street ticket at R16 is 9 draws, down from 10. The tenth was the old strip highway fleet's pickup.
+  `ground-traffic.test.ts` names the nine.
+- One earlier run drew 224 calls in one frame. It did not come back in six later runs on each setting. That frame, and
+  the Connector layer's missing ledger entry, are in #1643.
+- `busy-0700.jpg` shows three cars together at the split and at the merge, 12 frames over 3.7 s each, with 07:00 weekday
+  traffic in afternoon light. It was taken on `b5795de2d`, the same car code.
+
 ## Limits
 
 - Cars past the line are sparse: about 17 over 4 km of two highways at the peak.
