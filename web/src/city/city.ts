@@ -329,6 +329,8 @@ installShadowEdgeFade();
 
 export async function createCity(container: HTMLElement, rf: RoutesFile, quality = pickQuality(), options: {
   signal?: AbortSignal;
+  openingCamera?: { x:number; z:number };
+  preload?: AbortController;
   progress?: (label: string) => void;
   /** The area notice, and a retry for the failed areas it names when they can be retried. */
   areaNote?: (text: string | null, retry?: () => void) => void;
@@ -369,6 +371,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
 }): Promise<CityView> {
   const DATA = `${BASE}/data`;
   const low = quality === 'low';
+  const opening = options.openingCamera;
   // Shaded glass keeps a floor (vignette/glass-floor.ts): a Lambert source patch, so no new programs.
   installGlassFloor(glassFloorStrength(location.search, import.meta.env.DEV));
   // Library materials follow the quality tier; ?surfaces=off draws every landmark flat (A/B).
@@ -1757,6 +1760,36 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let pendingEastTarget: { x: number; z: number } | undefined;
   let northLoading = false, northFailed = false;
   let wholeBoardRequested = false;
+  let priorityFiles = options.preload;
+  options.signal?.addEventListener('abort', () => priorityFiles?.abort(), {once:true});
+  function prioritize(x:number,z:number) {
+    if (!rectangle || !mosaic || !square || options.follow?.active) return;
+    const strip = __CITY_STRIP__ && openingStrip?.contains(x,z) && !bridge?.ready;
+    const row = mosaic.unmountedAt(x,z);
+    if (!strip && !row) { finishPriority(); return; }
+    const chain = strip ? [] : square.cameraChain(x,z);
+    if (!strip && !chain.length) return;
+    if (mosaic.priority && chain.length === mosaic.priority.size && chain.every(id => mosaic.priority!.has(id))) return;
+    mosaic.priority = new Set(chain);
+    if (!priorityFiles || priorityFiles !== options.preload || !opening || x !== opening.x || z !== opening.z || priorityFiles.signal.aborted) {
+      priorityFiles?.abort();
+      priorityFiles = new AbortController();
+      square.preloadChain(DATA, chain.filter(id=>!mosaic.areas.has(id)), priorityFiles.signal);
+    }
+  }
+  function finishPriority() {
+    if (!mosaic?.priority) return;
+    mosaic.priority = undefined;
+    priorityFiles?.abort();
+    if (!wholeBoardRequested) return;
+    // Wait for the mount or retarget to publish the latest camera.
+    queueMicrotask(() => {
+      if (eastController.signal.aborted || mosaic.priority) return;
+      mosaic.rerun();
+      approachEast(1400,0);
+      approachNorth(1400,0);
+    });
+  }
   let pendingNorthTarget: { x: number; z: number } | undefined;
   let showPaper = false;
   function updatePlinth(next: NonNullable<typeof eastPlinth>) {
@@ -2181,6 +2214,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const enteringEast = (id: 'east-s9' | 'east-s10', x: number, z: number) =>
     mosaic?.east && mosaic.unmountedAt(x, z) === id;
   function approachNorth(x: number, z: number) {
+    if (mosaic?.priority && !mosaic.priority.has('auburn')) return;
     if (holdAreas) return;
     if (!previewNorth || north || !east || !terrain || !grid) return;
     if (!nearNorth(x, z) && !enteringEast('east-s9', x, z)) {
@@ -2265,6 +2299,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }).finally(() => { northLoading = false; if (!northFailed) pendingNorthTarget = undefined; }); // a failure keeps it for Retry
   }
   function approachEast(x: number, z: number) {
+    if (mosaic?.priority && !mosaic.priority.has('king')) return;
     if (holdAreas) return;
     if (!previewEast || east || !terrain || !grid) return;
     if (!nearEast(x, z) && !(previewNorth && nearNorth(x, z)) &&
@@ -2673,6 +2708,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** A point the orbit target is gliding to (framing a place). */
   let glideTo: THREE.Vector3 | null = null;
   const cancelPendingTarget = () => {
+    finishPriority();
     if (__CITY_STRIP__) openingStrip?.cancel();
     if (__CITY_STRIP__) stripCamera?.cancel();
     mosaic?.cancelTarget();
@@ -2816,11 +2852,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // so no one starts beyond the far switch. A link with its own camera (cam=, a share URL) is placed
     // by main.ts after this and wins; profile cameras, the Brookwood study and drive keep theirs.
     // `?open=board` keeps the full-board frame.
-    const ownCamera = drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
+    if (opening) prioritize(opening.x, opening.z);
+    const ownCamera = opening || drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
     const shot = rectangle && !ownCamera ? pickOpeningShot(query, undefined, undefined, camera.aspect) : null;
     if (shot) {
       holdEast = !!eastFar && shot.id === 'centennial' && !!options.whiteModel;
       const [x, z, bearing, tilt] = shot.cam;
+      prioritize(x, z);
       // Aim at the shot from the first frame. A row not mounted yet draws as the white placeholder,
       // which dissolves into colour when the row arrives (requested first, ahead of the opening's
       // hold), so nothing jumps and the reveal waits for nothing.
@@ -2834,7 +2872,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       loadFullBoard(false);
     } else if (rectangle || !midtown) {
       loadFullBoard(false);
-      if (!drive && !brookwoodStudy && !Object.hasOwn(profileCameras, profile)) frameFullBoard();
+      if (!opening && !drive && !brookwoodStudy && !Object.hasOwn(profileCameras, profile)) frameFullBoard();
     }
     squareButton.onclick = () => {
       manualCamera();
@@ -3349,6 +3387,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   const frame = (ts: number) => {
+    if (mosaic?.priority && (options.follow?.active || (mosaic.priority.size
+        ? [...mosaic.priority].every(id => mosaic.areas.has(id))
+        : __CITY_STRIP__ && bridge?.ready))) finishPriority();
     raf = requestAnimationFrame(frame);
     const frameStart = performance.now();
     // The reveal can finish during a frame. Release on the next frame, before a pan or
@@ -4172,6 +4213,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     quality,
     ...(__CITY_STRIP__ && openingStrip ? { prepareStrip: () => openingStrip.start() } : {}),
     lookAt(x, z, view) {
+      prioritize(x,z);
       if (__CITY_STRIP__) openingStrip?.visit(x,z);
       // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
       // white stands before mosaic.point decides whether to clamp that pose.
@@ -4285,10 +4327,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic?.cancelTarget();
       pendingNorthTarget = undefined;
       pendingEastTarget = undefined;
+      prioritize(x,z);
+      approachMosaic(x,z,true);
+      approachEast(x,z);
+      approachNorth(x,z);
       const p = destinationPoint(x, z);
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
+      priorityFiles?.abort();
       piers.dispose();
       prewarmer?.dispose();
       perf.setPrewarmPending(null);

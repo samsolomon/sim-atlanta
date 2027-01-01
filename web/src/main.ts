@@ -44,9 +44,19 @@ const params = new URLSearchParams(location.search);
 const landing = initialView(location.search, location.hash);
 // A City landing starts City's code and first data now, alongside the timetable and the shell,
 // instead of after them (phone load time; core/prefetch.ts).
+const landingCamera = landing === 'city' ? parseCityCamera(params.get('cam') ?? eastShareCamera(location.pathname)) : null;
+let landingPreload: AbortController | undefined;
 if (landing === 'city') {
   void import('./city/city');
-  prefetchCity(`${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/data`);
+  const root = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/data`;
+  prefetchCity(root);
+  if (landingCamera && !params.has('board') && !params.has('site') &&
+      !(landingCamera.x >= -1000 && landingCamera.x <= 1000 && landingCamera.z >= -1300 && landingCamera.z <= 700)) {
+    const {signal} = landingPreload = new AbortController();
+    void import('./city/square-mosaic').then(m => {
+      m.preloadChain(root, m.cameraChain(landingCamera.x, landingCamera.z), signal);
+    }).catch(() => {}); // The regular loader reports any failure.
+  }
 }
 let map: maplibregl.Map | null = null;
 const mapCentre: [number, number] = [-84.39, 33.76];
@@ -802,8 +812,13 @@ async function openCity() {
     cityQuality = chosenQuality() ?? pickQuality();
     applyGlassMode();
     watchAutoGraphics(cityQuality, load);
+    const openingCamera = keepPose ?? (opening ? landingCamera : null) ?? undefined;
+    const preload = openingCamera === landingCamera ? landingPreload : undefined;
+    if (!preload) landingPreload?.abort();
+    landingPreload = undefined;
     const d = await createCity(document.getElementById('view3d-canvas')!, rf, chosenQuality(), {
       signal: abort.signal,
+      openingCamera, preload,
       beforeFrame: shell.advanceMovement,
       areaNote: (text, retry) => {
         if (__CITY_STRIP__ && (abort.signal.aborted || load !== cityLoad)) return;

@@ -23,8 +23,8 @@ function record() {
         if (type === 'longtask') add(e.startTime, type, e.duration);
         else {
           const path = new URL(e.name).pathname;
-          if (/^\/(strip\/v1\/|data\/scene\/(square-board|placeholder)\/)/.test(path))
-            add((e as PerformanceResourceTiming).responseEnd, 'resource-end', path, e.startTime);
+          if (/^\/(strip\/v1\/|data\/scene\/(square-board|placeholder|king-memorial|sweet-auburn|downtown)\/)/.test(path))
+            add((e as PerformanceResourceTiming).responseEnd, 'resource-end', path, e.startTime, (e as PerformanceResourceTiming).transferSize);
         }
       }
       if (events.length >= 60000) observer.disconnect();
