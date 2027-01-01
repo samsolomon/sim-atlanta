@@ -292,7 +292,7 @@ export interface CityView {
   setAtmosphere(a: Atmosphere, now: Date): void;
   quality: Quality;
   /** Live buses drawn this frame; `occupies` lets illustrative traffic avoid them (call after the frame's bus update). */
-  buses: Pick<CityBuses, 'occupies' | 'summary'>;
+  buses: Pick<CityBuses, 'occupies' | 'summary' | 'positions'>;
   /** Where City draws this train right now, for its card: a car out on the North Line open
    * cut (inferred track) or a Crescent berthed on the Brookwood model (inferred berth).
    * Recomputed on every call, so it follows the train into a tunnel or along a corridor. */
@@ -352,6 +352,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   stormExpired?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
   buses?: () => LiveBus[] | null;
+  busObservationNow?: () => number;
   beforeFrame?: (timestamp: number) => void;
   follow?: VehicleFollow;
   select?: (hit: VehicleSelection | { kind: 'holiday'; note: string } | null) => void;
@@ -1436,6 +1437,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Live buses on the drawn streets: terrain-painted ground and exact bridge treads, or the
   // flat board's ribbons when there is no measured ground.
   const busStreets = busRuns(vd, !!(grid && vd.terrainTransport));
+  const stripBusKit = __CITY_STRIP__ && bridge && await import('./tiles/ground-traffic');
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
   const buses = new CityBuses({
     runs: busStreets,
@@ -1445,8 +1447,30 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     deckAt: transport ? roadOnSlab(grid!.manifest, transport.deckAt) : (x, z) => Math.max(0.2, flatY(x, z)),
     origin: manifest.origin,
     bounds: b,
+    joinZ: stripBusKit ? stripBusKit.busStreetBounds.seamZ : undefined,
   });
-  (buses.mesh.material as THREE.Material).clippingPlanes = edges;
+  const removeBusRoads = new WeakMap<SeamArea, () => void>();
+  const busBounds = { ...b };
+  let busRoadWait: { id: string; since: number } | undefined;
+  const busEdges = edgePlanes(busBounds);
+  const extendBusBounds = (box: typeof b) => {
+    busBounds.minX = Math.min(busBounds.minX, box.minX);
+    busBounds.maxX = Math.max(busBounds.maxX, box.maxX);
+    busBounds.minZ = Math.min(busBounds.minZ, box.minZ);
+    busBounds.maxZ = Math.max(busBounds.maxZ, box.maxZ);
+    edgePlanes(busBounds).forEach((plane, i) => busEdges[i].copy(plane));
+  };
+  const stripBusFloor = __CITY_STRIP__ && bridge && stripBusKit
+    ? stripBusKit.edgeHeights(bridge.streetHeight, row => mosaic?.areas.get(row) ?? eastFar?.streetGrid(row))
+    : undefined;
+  if (stripBusFloor && stripBusKit) {
+    const { busStreetBounds, stripBusRoads } = stripBusKit;
+    // Bus snap geometry exists while Midtown switches between its two forms.
+    // The published terrain determines whether a pose can actually be drawn.
+    buses.addRoads({ bounds: busStreetBounds, runs: stripBusRoads(), surface: stripBusFloor.height });
+    extendBusBounds(busStreetBounds);
+  }
+  (buses.mesh.material as THREE.Material).clippingPlanes = busEdges;
   scene.add(buses.mesh);
   const hourly = trafficData?.hourly;
   const trafficOptions = terrain && Array.isArray(hourly?.weekday) && Array.isArray(hourly?.weekend)
@@ -1807,6 +1831,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       for (const root of clippedRoots(area)) clipScenery(root, planes);
     }
     scene.add(area.group);
+    if (__CITY_STRIP__ && bridge) {
+      const { city } = area.connectorBoard;
+      const atStripSeam = stripBusKit && area.bounds.minZ === stripBusKit.busStreetBounds.seamZ;
+      removeBusRoads.set(area, buses.addRoads({ bounds: area.bounds, runs: busRuns(city, true),
+        surface: (x, z, run) => {
+          if (run.kind === 'bridge') return area.deckAt?.(x, z, run) ?? null;
+          // A headlight may reach the strip while its bus still stands on Midtown's road.
+          if (atStripSeam && z <= area.bounds.minZ) return stripBusFloor?.height(x, z) ?? null;
+          return area.groundAt(x, z);
+        } }));
+      extendBusBounds(area.bounds);
+    }
     addParkRoutes(id, area, area.connectorBoard.city, area.groundAt);
     if (!keepEmpty) hideEmptyMeshes(area.group);
     scenery.push(area.group);
@@ -2108,6 +2144,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       try { mosaic.unmount(id as never); }
       catch (error) { console.warn('City streaming: unmount refused', error); return; }
       if (__CITY_STRIP__) bridge?.driver?.leave(id);
+      removeBusRoads.get(area)?.();
       parkAreas.delete(id);
       parkPeople?.removeBoard(id);
       updatePlinth(mosaicBase());
@@ -2720,7 +2757,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const yard = way?.yardSets.length
       ? { mesh:way.mesh,sets:way.yardSets,armourMoving:way.armourMoving } : undefined;
     const vehicle = pickVehicle(x, y, r.width, r.height, camera, trains.group, buses.positions, edges,
-      scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group,yard);
+      scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group,yard,busEdges);
     if (vehicle) return options.select(vehicle);
     const ground = holiday.on ? pickGround(x, y, r.width, r.height, camera, controls.target.y, targetY) : null;
     const note = ground && holidayNote(ground.x, ground.z);
@@ -3168,9 +3205,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let lastFrame = performance.now();
   const project = makeProjector(manifest.origin);
   const driveStart = performance.now();
-  // A car counts as drawn only when it is visible and inside its own clipping planes, so
-  // follow never frames a consist that a board edge or tunnel mouth has cut away.
-  const busDrawn = (x: number, z: number) => edges.every(plane => plane.distanceToPoint(new THREE.Vector3(x, 0, z)) >= 0);
   let readTurnbacks: TurnbackReader | undefined;
   const citySupplement: CityTrainSupplement | undefined = __CITY_STRIP__ ? now => {
     if (!northLine?.getBatches()) return;
@@ -3232,11 +3266,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       return { id: v.id, tier: 'illustrative', x: cars[0].x, z: cars[0].z, cars, ...(aim.length && { aim }), hidden: null };
     }
     if (v.kind === 'bus') {
-      const bus = options.buses?.()?.find(b => b.id === v.id);
-      if (!bus) return null;
       const shown = buses.positions.find(p => p.id === v.id);
-      const [x, z] = shown ? [shown.x, shown.z] : project(bus.position.value.lon, bus.position.value.lat);
-      return { id: bus.id, tier: bus.position.tier, x, z, cars: shown && busDrawn(x, z) ? [{ x, z }] : [], hidden: null };
+      if (!shown) return null;
+      const { x, z } = shown;
+      return { id: shown.id, tier: shown.report.position.tier, x, z, cars: [{ x, z }], hidden: null };
     }
     return null;
   }
@@ -3267,7 +3300,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const i = buses.positions.findIndex(p => p.id === target.id);
       if (i < 0) return;
       buses.mesh.getMatrixAt(i, xrayMatrix);
-      ghosts.batch(buses.mesh.geometry, () => buses.mesh.geometry, edges, 1, false).add(xrayMatrix.premultiply(buses.mesh.matrixWorld), GHOST.xrayBus);
+      ghosts.batch(buses.mesh.geometry, () => buses.mesh.geometry, busEdges, 1, false).add(xrayMatrix.premultiply(buses.mesh.matrixWorld), GHOST.xrayBus);
       pushCarEnds(xraySelf, xrayMatrix, 5.5, 1.6);
       Object.assign(xraySelf_, BODY.bus);
       xrayColor.set(MODE_COLOR.bus);
@@ -3400,7 +3433,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     brookwood?.setLights(lightPools);
     for (const layer of [traffic, arterials, midtownArterials]) if (layer) layer.lights = lightPools;
     buses.night.value = atm.dark;
-    buses.update(options.buses?.() ?? null);
+    const busFollow = options.follow?.vehicle;
+    const busPick = busFollow?.kind === 'bus' ? busFollow : options.selected?.();
+    const busFixes = options.buses?.() ?? null;
+    if (__CITY_STRIP__ && bridge && busFixes?.length) {
+      camera.updateMatrixWorld();
+      buses.view = trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
+    buses.update(busFixes, undefined, options.busObservationNow?.(),
+      busPick?.kind === 'bus' ? busPick.id : undefined);
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
     // Ghosts draw only while ink runs (decided below, last frame's answer here): beyond ink's fade
@@ -3445,6 +3486,32 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     brookwood?.updateFreight(sceneTime);
     const followed = options.follow?.vehicle;
     let fix = followed ? locate(followed, states) : null;
+    let waitForBus = false;
+    if (followed?.kind === 'bus' && !fix) {
+      const report = busFixes?.find(bus => bus.id === followed.id);
+      if (report) {
+        const known = buses.waitingForRoad(report.id);
+        const [x, z] = project(report.position.value.lon, report.position.value.lat);
+        const awaitingArea = __CITY_STRIP__ && bridge &&
+          (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z)));
+        const road = known ?? (awaitingArea ? { x, z } : undefined);
+        if (road) {
+          if (busRoadWait?.id !== report.id) busRoadWait = { id: report.id, since: followWall };
+          if (followWall-busRoadWait.since < 20_000) {
+            // GPS can request a missing row. Only a drawn pose can move the camera.
+            if (__CITY_STRIP__ && openingStrip?.contains(road.x, road.z)) void openingStrip.start();
+            mosaic?.seek(road);
+            approachMosaic(road.x, road.z);
+            options.follow!.phase = 'loading';
+            waitForBus = true;
+          }
+        } else if (!(mosaic?.covers(x, z) || openingStrip?.contains(x, z))) {
+          const point = pointOnBoard(x, z);
+          if (point.x !== x || point.z !== z) options.follow!.stop('outside');
+        }
+      }
+    }
+    if (!waitForBus) busRoadWait = undefined;
     if (fix && followed?.kind === 'train' && fix.id !== followed.id) options.follow!.continueTurn(fix);
     // A timetable trip replaced by live rail (or the reverse) hands off to its nearest match.
     if (followed && needsHandoff(options.follow?.vehicle, fix)) {
@@ -3489,7 +3556,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const frameFromPreset = options.follow?.framingRequested;
     const preset = __CITY_STRIP__ && waitForStrip && frameFromPreset && fix?.cabBeyondStation
       ? brookwoodPreset(fix, mosaic?.areas.get('brookwood-station')?.bounds) : undefined;
-    let focus = waitForStrip && !preset ? undefined :
+    let focus = waitForBus || (waitForStrip && !preset) ? undefined :
       options.follow?.frame(preset ?? fix, followBounds, ts, !!motionPreference?.matches, controls.target);
     if (!options.follow?.active) followHold.reset();
     // A Brookwood preset must leave the hold armed for the arrival frame.

@@ -1,7 +1,7 @@
 import type { BusFeed, LiveBus, Sourced } from '../model/types';
 
 const POLL_MS = 30_000;
-const MAX_AGE_MS = 180_000;
+export const BUS_MAX_AGE_MS = 180_000;
 
 export class LiveBuses {
   private buses: LiveBus[] = [];
@@ -59,6 +59,6 @@ export class LiveBuses {
 
   current(): LiveBus[] {
     const now = this.observationNow();
-    return this.buses.filter(bus => bus.at !== null && bus.at <= now && now - bus.at <= MAX_AGE_MS);
+    return this.buses.filter(bus => bus.at !== null && bus.at <= now && now - bus.at <= BUS_MAX_AGE_MS);
   }
 }
