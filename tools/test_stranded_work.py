@@ -211,7 +211,7 @@ class StrandedWorkTest(unittest.TestCase):
         with patch.dict(os.environ, {"SIM_ATLANTA_STRANDED_GIT": str(self.directory / "missing-git")}):
             code, out, err = self.run_audit()
         self.assertEqual((code, out), (2, "baseline not read\n"))
-        self.assertIn("git or gh executable is missing", err)
+        self.assertIn("git executable is missing", err)
         self.assertEqual(self.last_run()["baseline"], "baseline not read")
         self.assertIn("baseline not read\n", self.run_audit("--status")[1])
 
@@ -313,6 +313,49 @@ class StrandedWorkTest(unittest.TestCase):
         self.git("push", "origin", "quiet/topic")
         self.assertEqual(self.run_audit()[0], 1)
 
+    def test_merged_pr_covers_local_detached_and_remote_ancestors(self):
+        head = self.remote_branch(two_commits=True)
+        ancestor = self.git("rev-parse", f"{head}^")
+        self.git("push", "origin", f"{ancestor}:refs/heads/older-remote")
+        self.git("switch", "-c", "local-squashed")
+        older = self.commit("local.txt", "original")
+        merged = self.commit("local.txt", "merged")
+        self.git("branch", "older-local", older)
+        detached = self.directory / "detached"
+        self.git("worktree", "add", "--detach", detached, merged)
+        self.git("switch", "quiet/topic")
+        extra = self.commit("extra.txt", "after merged PR")
+        self.git("switch", "main")
+
+        before = self.run_audit()[1]
+        for marker in ("older-local", "local-squashed", "(detached)", "older-remote"):
+            self.assertIn(marker, before)
+
+        self.responses["pr", "merged"] = [{"headRefOid": head}, {"headRefOid": merged}]
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn(f"quiet/topic {extra[:9]}", out)
+        for marker in ("older-local", "local-squashed", "(detached)", "older-remote"):
+            self.assertNotIn(marker, out)
+        self.assertEqual(self.last_run()["findings"], 1)
+
+    def test_merged_lookup_failure_retains_local_and_remote_findings(self):
+        self.remote_branch()
+        local = self.commit("local.txt", "unpushed work")
+
+        def no_merged_index(args):
+            if args[0] == "pr" and "merged" in args:
+                raise subprocess.CalledProcessError(1, args, stderr="private diagnostics")
+            return self.gh(args)
+
+        code, out, err = self.run_audit(gh=no_merged_index)
+        self.assertEqual(code, 2)
+        self.assertIn(f"main {local[:9]}", out)
+        self.assertIn("origin/quiet/topic", out)
+        self.assertIn("Merged PR check unavailable", err)
+        self.assertNotIn("private diagnostics", err)
+        self.assertEqual(self.last_run()["findings"], 2)
+
     def test_patch_equivalent_commit(self):
         topic = self.remote_branch()
         self.commit("on-main.txt", "main only")
@@ -332,12 +375,15 @@ class StrandedWorkTest(unittest.TestCase):
         self.commit("local.txt", "local")
         self.assertEqual(self.run_audit()[1].count("quiet/topic"), 1)
 
-    def test_offline_fetch_and_github_fail_closed(self):
+    def test_offline_github_retains_findings_and_fetch_failure_is_reported(self):
+        local = self.commit("local.txt", "unpushed work")
+
         def offline_gh(args):
             raise subprocess.CalledProcessError(1, args, stderr="private diagnostics")
 
         code, out, err = self.run_audit(gh=offline_gh)
-        self.assertEqual((code, out), (2, "0 older items in the baseline dated none\n"))
+        self.assertEqual(code, 2)
+        self.assertIn(f"main {local[:9]}", out)
         self.assertIn("gh pr list (open) failed", err)
         self.assertEqual(self.last_run()["exit_code"], 2)
         self.assertNotIn("private diagnostics", err + self.log.read_text())
