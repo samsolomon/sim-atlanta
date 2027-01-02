@@ -94,6 +94,7 @@ export class ShadowInstances {
     const mesh = new InstancedMesh(like.geometry, like.material, size);
     mesh.name = 'Shadow instances';
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.userData.standIn = true;
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};

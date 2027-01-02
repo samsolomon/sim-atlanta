@@ -416,6 +416,7 @@ function hash() {
   let sum = 0;
   let meshes = 0;
   ctx.scene.traverse(o => {
+    if (o.userData.standIn) return; // another mesh's geometry, there for the shadow pass
     const g = (o as THREE.Mesh).geometry;
     if (!(o as THREE.Mesh).isMesh || !g) return;
     meshes++;

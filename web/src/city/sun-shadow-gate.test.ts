@@ -72,7 +72,7 @@ it('keeps other casting lights eligible and respects the shadow-off renderer set
 });
 
 it('draws with stand-ins for the visitor only, when a redraw was asked for', () => {
-  const { map, sun, view, scratch, scene } = setup();
+  const { map, sun, other, view, scratch, scene } = setup();
   let used = 0;
   gateSunShadows(map, sun, view, () => {}, { during: (_, __, draw) => { used++; draw(); } });
   map.render([sun], scene, view);
@@ -83,4 +83,7 @@ it('draws with stand-ins for the visitor only, when a redraw was asked for', () 
   map.needsUpdate = true;
   map.render([sun], scene, view);
   expect([used, map.needsUpdate]).toEqual([1, false]);
+  map.needsUpdate = true;
+  map.render([sun, other], scene, view);
+  expect(used).toBe(1);
 });
