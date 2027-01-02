@@ -13,7 +13,6 @@ type Source = InstancedMesh<BufferGeometry, Material>;
 export class ShadowInstances {
   readonly group = new Group();
   private readonly casters = new Map<string, InstancedMesh>();
-  private readonly shapes = new WeakMap<BufferGeometry, string>();
   private readonly toBox = new Matrix4();
   constructor(private readonly sun: DirectionalLight, private readonly smallest = SMALLEST) {
     this.group.name = 'Shadow instances';
@@ -107,16 +106,7 @@ export class ShadowInstances {
 
   /** Batches with one key cast the same shape from the same place through the same depth material. */
   private key({ geometry, material: m, matrixWorld }: Source) {
-    let shape = this.shapes.get(geometry);
-    if (shape === undefined) {
-      const { array, count } = geometry.attributes.position;
-      let sum = 0;
-      for (let i = 0; i < array.length; i++) sum = Math.imul(sum, 31) + Math.round(array[i] * 4096) | 0;
-      const index = geometry.index?.array;
-      for (let i = 0; index && i < index.length; i++) sum = Math.imul(sum, 31) + index[i] | 0;
-      this.shapes.set(geometry, shape = `${count},${index?.length ?? 0},${geometry.drawRange.start},${geometry.drawRange.count},${sum}`);
-    }
-    return `${shape},${m.side},${m.shadowSide},${clips(m) || m.alphaTest > 0 || m.alphaToCoverage ? m.uuid : ''},${matrixWorld.elements.join()}`;
+    return `${geometry.uuid},${m.side},${m.shadowSide},${clips(m) || m.alphaTest > 0 || m.alphaToCoverage ? m.uuid : ''},${matrixWorld.elements.join()}`;
   }
   dispose() { for (const caster of this.casters.values()) caster.dispose(); this.casters.clear(); this.group.clear(); }
 }

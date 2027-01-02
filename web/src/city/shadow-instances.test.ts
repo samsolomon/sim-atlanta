@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BoxGeometry, ConeGeometry, DirectionalLight, InstancedMesh, Layers, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Object3D, Scene, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, ConeGeometry, DirectionalLight, InstancedMesh, Layers, Plane, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Object3D, Scene, Vector3, type BufferGeometry } from 'three';
 import { ShadowInstances } from './shadow-instances';
 
 /** The sun over (1000, 0, -500), its box 200 m each way. */
@@ -31,7 +31,7 @@ function cast(scene: Scene, instances: ShadowInstances) {
 
 it('casts only the instances in the shadow box, from every row in one batch', () => {
   const { scene, instances } = setup();
-  const a = batch([[1000, -500], [5000, -500], [1050, -450]]), b = batch([[990, -510], [-4000, 0]]), c = batch([[9000, 9000], [9100, 9000]]);
+  const box = new BoxGeometry(4, 10, 4), a = batch([[1000, -500], [5000, -500], [1050, -450]], box), b = batch([[990, -510], [-4000, 0]], box), c = batch([[9000, 9000], [9100, 9000]]);
   const moved = batch([[0, 0], [-4000, 0]]);
   moved.position.set(980.1, 0, -520.3);
   scene.add(a, b, c, moved);
@@ -55,13 +55,13 @@ it('keeps an instance whose crown reaches into the box', () => {
 });
 it('keeps different shapes and clipped materials apart, and leaves special casters alone', () => {
   const { scene, instances } = setup(), near = [[1000, -500], [1001, -500]];
-  const clipped = new MeshLambertMaterial({ clipShadows: true, clippingPlanes: [] });
+  const box = new BoxGeometry(4, 10, 4), clipped = new MeshLambertMaterial({ clipShadows: true, clippingPlanes: [new Plane(new Vector3(1, 0, 0), 0)] });
   const own = batch(near); own.customDepthMaterial = new MeshDepthMaterial();
   const hidden = new Object3D(); hidden.visible = false; hidden.add(batch(near));
   const quiet = batch(near); quiet.castShadow = false;
-  scene.add(batch(near), batch(near, new ConeGeometry(3, 9, 5)), batch(near, undefined, clipped), own, hidden, quiet);
+  scene.add(batch(near, box), batch(near, box), batch(near, new ConeGeometry(3, 9, 5)), batch(near, box, clipped), own, hidden, quiet);
   const drawn = cast(scene, instances);
-  expect(drawn.map(d => d.at.length).sort()).toEqual([2, 2, 4]);
+  expect(drawn.map(d => d.at.length).sort()).toEqual([2, 2, 2, 4]);
   expect(drawn.some(d => d.mesh === own)).toBe(true);
   expect(own.castShadow).toBe(true); expect(quiet.castShadow).toBe(false);
 });
