@@ -183,13 +183,13 @@ export function createPrewarmer(
     }
   }
   const shadowsOn = () => !depthWarmOff && renderer.shadowMap.enabled;
-  /** One compileAhead step: single-object draws until one adds a program or the time is up. */
-  function stepAhead() {
+  /** One compileAhead step: single-object draws until one adds a program, `limit` are drawn or the time is up. */
+  function stepAhead(limit: number) {
     const a = aheads[0], start = performance.now();
     const programs = () => renderer.info.programs?.length ?? 0;
     const before = programs();
     let drawn = 0;
-    while (a.todo.length && programs() === before && performance.now() - start < AHEAD_STEP_MS) {
+    while (a.todo.length && drawn < limit && programs() === before && performance.now() - start < AHEAD_STEP_MS) {
       const o = a.todo.shift()!;
       if (!materials(o).some(wanted)) continue;
       draw([o], false, a);
@@ -276,6 +276,8 @@ export function createPrewarmer(
     },
     step(maxObjects = 4, singleColdDraw = false, shadowFrame = false) {
       const waiting = () => aheads.length + uploads.length + queue.length > 0;
+      // City stops calling once nothing waits, so the next work's first redraw frame must hold again.
+      const drew = (n: number) => { if (!waiting()) heldForShadow = false; return n; };
       if (!shadowFrame) heldForShadow = false;
       else if (waiting()) {
         // A lone redraw passes in a frame. On a long pan every frame can be one, and an area waiting
@@ -284,7 +286,7 @@ export function createPrewarmer(
         maxObjects = Math.min(maxObjects, SHADOW_FRAME_BATCH);
       }
       // A finished area waits on these to mount: they go first, and alone.
-      if (aheads.length) return stepAhead();
+      if (aheads.length) return drew(stepAhead(shadowFrame ? SHADOW_FRAME_BATCH : Infinity));
       const batch: Drawable[] = [];
       // Uploads first: a finished area waits on them to mount.
       while (uploads.length && batch.length < maxObjects) {
@@ -302,9 +304,7 @@ export function createPrewarmer(
         for (const m of materials(o)) if (wanted(m)) attempts.set(m, (attempts.get(m) ?? 0) + 1);
         batch.push(o);
       }
-      // City stops calling once nothing waits, so the next work's first redraw frame must hold again.
-      if (!waiting()) heldForShadow = false;
-      if (batch.length) { draw(batch); return batch.length; }
+      if (batch.length) { draw(batch); return drew(batch.length); }
       // Then the depth programs, once nothing else waits, and only once every casting light has its
       // shadow map: the swap needs one to stand in for, or the pass would allocate and fill the real one.
       if (!depthQueue.length || !depthReady()) return 0;

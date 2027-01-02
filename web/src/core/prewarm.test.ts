@@ -273,17 +273,18 @@ describe('shadow-depth prewarm', () => {
     p.dispose();
   });
 
-  it('holds an area\'s compile-ahead off a main shadow refresh too', async () => {
+  it('holds an area\'s compile-ahead too, at most four a frame, and holds the next one again', async () => {
     const r = fakeRenderer();
     Object.assign(r.renderer, { info: { programs: [] } });
     const p = createPrewarmer(r.renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), THREE.HalfFloatType);
-    const row = new THREE.Group();
-    row.add(mesh());
-    const ready = p.compileAhead(row, () => null);
+    const row = (n: number) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) g.add(mesh()); return g; };
+    const first = p.compileAhead(row(7), () => null);
+    expect([1, 2, 3].map(() => p.step(12, false, true))).toEqual([0, 4, 3]);
+    await first;
+    const second = p.compileAhead(row(1), () => null);
     expect(p.step(12, false, true)).toBe(0);
-    expect(r.renders()).toBe(0);
     expect(p.step(12)).toBe(1);
-    await ready;
+    await second;
     p.dispose();
   });
 
