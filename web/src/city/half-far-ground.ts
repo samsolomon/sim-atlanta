@@ -97,10 +97,14 @@ interface Job {
 export class HalfFarGround {
   private sheets = new WeakMap<object, Sheet>();
   private job?: Job;
-  constructor(private target: Point, private signal?: AbortSignal) {}
+  constructor(private target: Point, private signal?: AbortSignal, private following = () => false) {}
   initial(b: Bounds) { return halfAt(distanceToBoard(this.target, b)); }
   pause(label: string | void) { return label === 'ground paused' || label === 'ground slice'; }
   get moving() { return !this.signal?.aborted && (sliceInput.dragging || performance.now() - sliceInput.inputAt < 150); }
+
+  // Follow can run indefinitely. Let a required first mount progress in
+  // background slices, but never while dragging. Replacements still wait.
+  get pauseMount() { return this.moving && (sliceInput.dragging || !this.following()); }
 
   register(material: MeshLambertMaterial, bounds: Bounds, half: boolean, paint: Paint, bind: Sheet['bind']) {
     const map = material.map!;

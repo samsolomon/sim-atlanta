@@ -111,3 +111,12 @@ it('undoes a mixed join against the promoted paint after the other board leaves'
   expect(material.map!.image.height).toBe(4);
   expect(material.map!.repeat.y).toBe(1);
 });
+
+it('lets new rows mount during sustained Follow but holds swaps and pauses during a drag', () => {
+  const trial = new HalfFarGround(far, undefined, () => true);
+  sliceInput.inputAt = performance.now();
+  expect(trial.moving).toBe(true);
+  expect(trial.pauseMount).toBe(false);
+  sliceInput.dragging = true;
+  expect(trial.pauseMount).toBe(true);
+});

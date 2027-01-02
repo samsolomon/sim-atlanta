@@ -78,7 +78,7 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
   const revert = () => { for (const step of undo) step(); };
   /** Whether both boards still stand after giving the thread back. */
   const resume = async () => {
-    do { await nextFrame(); } while (still() && groundTrial?.moving);
+    do { await nextFrame(); } while (groundTrial?.moving && still());
     return still();
   };
   for (const [side, own, other, neighbour] of [[first, firstRoads, secondRoads, second], [second, secondRoads, firstRoads, first]] as const) {

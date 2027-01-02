@@ -447,7 +447,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const query = new URLSearchParams(location.search);
   const groundTrial = typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && !low &&
     query.get('halfFarGround') === '1' && sliceBudget()
-    ? new (await import('./half-far-ground')).HalfFarGround(opening ?? parseCityCamera(query.get('cam')) ?? { x: 0, z: 0 }, options.signal)
+    ? new (await import('./half-far-ground')).HalfFarGround(opening ?? parseCityCamera(query.get('cam')) ?? { x: 0, z: 0 }, options.signal, () => !!options.follow?.active)
     : undefined;
   /** `?worker=0`: build downtown's first ground surface on the main thread (A/B runs). */
   const surfaceWorkerOff = () => query.get('worker') === '0';

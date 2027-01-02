@@ -553,7 +553,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     let start = performance.now();
     const steps = groundMapSteps(roadCity, options.quality, options.underpass, reduced ? GROUND_PX_PER_M.high / 2 : undefined, roadCity, true);
     for (;;) {
-      if (sliceInput.building && trial?.moving) { yield 'ground paused'; continue; }
+      if (sliceInput.building && trial?.pauseMount) { yield 'ground paused'; continue; }
       const step = steps.next();
       if (step.done) {
         if (decked) paintBelow(step.value.image, city.bounds, bare, roadCity.roads);
