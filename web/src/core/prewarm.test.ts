@@ -260,6 +260,33 @@ describe('shadow-depth prewarm', () => {
     p.dispose();
   });
 
+  it('holds new work again after the queue drained on a redraw frame', () => {
+    const scene = new THREE.Scene();
+    scene.add(mesh());
+    const r = fakeRenderer(), p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    expect([p.step(12, false, true), p.step(12, false, true)]).toEqual([0, 1]);
+    scene.add(mesh());
+    p.scan();
+    expect(p.step(12, false, true)).toBe(0);
+    expect(p.step(12)).toBe(1);
+    p.dispose();
+  });
+
+  it('holds an area\'s compile-ahead off a main shadow refresh too', async () => {
+    const r = fakeRenderer();
+    Object.assign(r.renderer, { info: { programs: [] } });
+    const p = createPrewarmer(r.renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    const row = new THREE.Group();
+    row.add(mesh());
+    const ready = p.compileAhead(row, () => null);
+    expect(p.step(12, false, true)).toBe(0);
+    expect(r.renders()).toBe(0);
+    expect(p.step(12)).toBe(1);
+    await ready;
+    p.dispose();
+  });
+
   it('allows a single depth caster after 30 eligible frames of continuous redraws', () => {
     const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), a = mesh(), b = mesh();
     sun.castShadow = a.castShadow = b.castShadow = true;
