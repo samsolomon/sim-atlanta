@@ -63,8 +63,10 @@ present in all six High runs and absent in all six Low runs. The 224-draw frame 
 - **Brookwood** (one run, not paired): Ready 6.920 s, Station 12.318 s, R16 24.408 s, all 13
   mounted 48.653 s, worst gap 366.6 ms. R97's single run read 6.846 / 12.381 / 23.492 / 46.252 s
   and 333.4 ms, so R16 and the last mount are later by about 0.9 and 2.4 s.
-- **West return**, ready mark to R16: 23.813 s on R97 and 24.738 s on R98 (**+925 ms, slower**),
-  one pair, no refusals.
+- **West return**, ready mark to R16, three R97 to R98 pairs: 23.813 to 24.738 s (+0.925 s),
+  34.197 to 29.660 s (-4.537 s) and 32.221 to 30.434 s (-1.787 s), at 32 to 34.6 °C. The median is
+  1.8 s faster, but West runs swing by about 10 s with heat and order, so the record makes no claim
+  either way. No refusals.
 - **Direct wide link**: S3 12.750 s and S2 13.209 s, worst gap 355.6 ms (R97 published them at
   about 31.6 s).
 - **Touch at Armour Yard, then zoom out to the wide view**: S3 26.074 to 5.045 s, last visible S2
@@ -84,9 +86,9 @@ that camera.
    R16; at 30× R97 stopped answering after Brookwood South and R98 reached Station without R16.
    The cars-off build reproduces the kill, so the cars are not required to trigger it; the
    underlying High memory problem stays open (#1646). Phones open on Low.
-2. **Two phone rows are slower than R97:** Midtown Ready (+293 ms, with South and last mount
-   later) and West (+925 ms). The coordinator accepted both; the causes are being looked for
-   (the warm-up is a suspect, not shown).
+2. **Midtown Ready is slower than R97** (+293 ms, with South and last mount later). The cause is the
+   Downtown warm-up (#1657): on the desktop at 6x, switching it on adds 309 ms to median Ready. A
+   Midtown-only 150 ms allowance (instead of 420 ms) is approved as a small R99 change.
 3. **Every phone row is a single session on one A16** at 30 to 35 °C; Brookwood is not paired.
 4. The after-drag wide rule of #1662 applies to any still camera at 3,000 m or more while sections
    mount, not only to leaving Armour Yard; its timings cover the Armour Yard move, so the other
