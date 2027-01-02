@@ -122,8 +122,9 @@ export function* biltmore(shell: Shell) {
 
   yield 'Biltmore masts';
   const model = shell.finish('#ffd9a0', .7);
+  // The glow adds light without writing depth, so the two faces can draw together.
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    transparent: true, depthWrite: false });
+    transparent: true, depthWrite: false, forceSinglePass: true });
   const letters = new THREE.Mesh(neon.geometry(), material);
   letters.name = 'Biltmore letters';
   letters.visible = false;

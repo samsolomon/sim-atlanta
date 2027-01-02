@@ -208,6 +208,7 @@ it('replaces the Biltmore with its masts and night-lit BILTMORE letters', () => 
   // The masts rise 46 m above the 56 m main roof.
   expect(new Box3().setFromObject(model.group).max.y).toBeCloseTo(102, 0);
   const letters = model.group.getObjectByName('Biltmore letters') as Mesh;
+  expect(letters.material).toMatchObject({ blending: AdditiveBlending, depthWrite: false, forceSinglePass: true });
   expect(letters.visible).toBe(false);
   model.setNight(1);
   expect(letters.visible).toBe(true);
