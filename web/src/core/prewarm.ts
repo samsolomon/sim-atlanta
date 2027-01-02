@@ -39,6 +39,9 @@ const depthWarmOff = (() => {
 type Drawable = THREE.Mesh | THREE.Points | THREE.Line;
 type Props = { get(m: THREE.Material): { currentProgram?: unknown } };
 
+/** Scratch draws allowed beside a main shadow redraw when redraws run back to back. */
+const SHADOW_FRAME_BATCH = 4;
+
 export interface Prewarmer {
   /** Objects still waiting for their first draw, found by the last scan. */
   readonly pending: number;
@@ -47,8 +50,12 @@ export interface Prewarmer {
   finishPaper(): void;
   /** Scan the scene for never-drawn objects (after an area mounts or freight arrives). */
   scan(): void;
-  /** Draw up to `maxObjects` of them in one scratch render. Returns how many it drew. */
-  step(maxObjects?: number, singleColdDraw?: boolean, deferDepth?: boolean): number;
+  /**
+   * Draw up to `maxObjects` of them in one scratch render. Returns how many it drew. `shadowFrame`: this
+   * frame also redraws the main shadow map. Scratch draws wait for the next frame, or when redraws run
+   * back to back go a few at a time, so the two never add up in one frame.
+   */
+  step(maxObjects?: number, singleColdDraw?: boolean, shadowFrame?: boolean): number;
   /**
    * Upload a finished group's buffers (and compile its programs) a batch per frame before it shows:
    * every drawable in it is drawn once on the scratch layer, whether or not its material has
@@ -79,6 +86,8 @@ export function createPrewarmer(
   /** Shadow casters whose depth program may not be compiled yet, one per depth key. */
   let depthQueue: Drawable[] = [];
   let deferredDepthFrames = 0;
+  /** The last step landed on a main shadow redraw and was held back. */
+  let heldForShadow = false;
   const depthSeen = new Set<string>();
   /** What decides a caster's depth program: its materials (variants and custom depth materials are
    * per material), and how its geometry is drawn. */
@@ -265,10 +274,17 @@ export function createPrewarmer(
         depthQueue.push(d);
       });
     },
-    step(maxObjects = 4, singleColdDraw = false, deferDepth = false) {
+    step(maxObjects = 4, singleColdDraw = false, shadowFrame = false) {
       // A finished area waits on these to mount: they go first, and alone.
       if (aheads.length) return stepAhead();
       const batch: Drawable[] = [];
+      if (!shadowFrame) heldForShadow = false;
+      else if (uploads.length || queue.length) {
+        // A lone redraw passes in a frame. On a long pan every frame can be one, and an area waiting
+        // to mount gives up after four seconds, so keep a small batch going.
+        if (!heldForShadow) { heldForShadow = true; return 0; }
+        maxObjects = Math.min(maxObjects, SHADOW_FRAME_BATCH);
+      }
       // Uploads first: a finished area waits on them to mount.
       while (uploads.length && batch.length < maxObjects) {
         const u = uploads[0];
@@ -291,12 +307,12 @@ export function createPrewarmer(
       if (!depthQueue.length || !depthReady()) return 0;
       // High can swap shadow casters every frame on a long pan. After 30
       // skipped batches, admit just one caster alongside the main redraw.
-      if (deferDepth && deferredDepthFrames < 30) {
+      if (shadowFrame && deferredDepthFrames < 30) {
         deferredDepthFrames++;
         return 0;
       }
       deferredDepthFrames = 0;
-      if (deferDepth) maxObjects = 1;
+      if (shadowFrame) maxObjects = 1;
       while (depthQueue.length && batch.length < maxObjects) {
         const o = depthQueue.shift()!;
         const k = depthKey(o);
