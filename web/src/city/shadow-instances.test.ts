@@ -31,14 +31,18 @@ function cast(scene: Scene, instances: ShadowInstances) {
 
 it('casts only the instances in the shadow box, from every row in one batch', () => {
   const { scene, instances } = setup();
-  const a = batch([[1000, -500], [5000, -500], [1050, -450]]), b = batch([[0, 0], [-4000, 0]]), c = batch([[9000, 9000], [9100, 9000]]);
-  b.position.set(980, 0, -520);
-  scene.add(a, b, c);
+  const a = batch([[1000, -500], [5000, -500], [1050, -450]]), b = batch([[990, -510], [-4000, 0]]), c = batch([[9000, 9000], [9100, 9000]]);
+  const moved = batch([[0, 0], [-4000, 0]]);
+  moved.position.set(980.1, 0, -520.3);
+  scene.add(a, b, c, moved);
   const drawn = cast(scene, instances);
-  expect(drawn).toHaveLength(1);
-  expect(drawn[0].at).toEqual([[1000, -500], [1050, -450], [980, -520]]);
+  expect(drawn.map(d => d.mesh.count)).toEqual([3, 1]);
+  expect(drawn[0].at).toEqual([[1000, -500], [1050, -450], [990, -510]]);
+  // To the bit, or the shadow map would differ in places.
+  expect([...drawn[1].mesh.matrixWorld.elements]).toEqual([...moved.matrixWorld.elements]);
+  expect([...drawn[1].mesh.instanceMatrix.array.slice(0, 16)]).toEqual([...moved.instanceMatrix.array.slice(0, 16)]);
   // The board itself is as it was, and the stand-ins are out of every other pass.
-  for (const mesh of [a, b, c]) expect([mesh.castShadow, mesh.count, mesh.visible]).toEqual([true, mesh === a ? 3 : 2, true]);
+  for (const mesh of [a, b, c, moved]) expect([mesh.castShadow, mesh.count, mesh.visible]).toEqual([true, mesh === a ? 3 : 2, true]);
   expect(instances.group.visible).toBe(false);
 });
 it('keeps an instance whose crown reaches into the box', () => {

@@ -7,7 +7,8 @@ type Source = InstancedMesh<BufferGeometry, Material>;
 /**
  * Three casts an instanced batch whole. City's trees and roof parts come as batches a whole row long, so a sun shadow
  * redraw near one corner sent thousands outside the shadow box. For the length of the redraw these batches step aside
- * for stand-ins that hold only the instances inside it, one for every shape rather than one for every row.
+ * for stand-ins that hold only the instances inside it. Those keep the batch's own numbers to the bit, so the shadow map
+ * is the same one.
  */
 export class ShadowInstances {
   readonly group = new Group();
@@ -51,31 +52,34 @@ export class ShadowInstances {
   }
 
   private fill(key: string, set: Source[], view: Matrix4, projection: readonly number[]) {
-    const most = set.reduce((n, mesh) => n + mesh.count, 0);
-    let caster = this.casters.get(key), n = 0;
-    if (!caster) caster = this.caster(key, set[0], 256);
-    const { geometry } = set[0];
+    const { geometry, material, matrixWorld } = set[0], most = set.reduce((n, mesh) => n + mesh.count, 0);
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-    const { center, radius } = geometry.boundingSphere!;
+    const { center, radius } = geometry.boundingSphere!, v = TO.multiplyMatrices(view, matrixWorld).elements, scale = matrixWorld.getMaxScaleOnAxis();
+    let caster = this.casters.get(key), n = 0;
     for (const mesh of set) {
-      const from = mesh.instanceMatrix.array, world = mesh.matrixWorld;
-      for (let i = 0; i < mesh.count; i++) {
-        AT.fromArray(from, i * 16).premultiply(world);
-        const e = AT.elements, r = radius * AT.getMaxScaleOnAxis();
-        const x = e[0] * center.x + e[4] * center.y + e[8] * center.z + e[12], y = e[1] * center.x + e[5] * center.y + e[9] * center.z + e[13];
-        const z = e[2] * center.x + e[6] * center.y + e[10] * center.z + e[14], v = view.elements;
+      const from = mesh.instanceMatrix.array;
+      for (let i = 0, o = 0; i < mesh.count; i++, o += 16) {
+        const x = from[o] * center.x + from[o + 4] * center.y + from[o + 8] * center.z + from[o + 12];
+        const y = from[o + 1] * center.x + from[o + 5] * center.y + from[o + 9] * center.z + from[o + 13];
+        const z = from[o + 2] * center.x + from[o + 6] * center.y + from[o + 10] * center.z + from[o + 14];
+        const size = Math.max(from[o] ** 2 + from[o + 1] ** 2 + from[o + 2] ** 2, from[o + 4] ** 2 + from[o + 5] ** 2 + from[o + 6] ** 2, from[o + 8] ** 2 + from[o + 9] ** 2 + from[o + 10] ** 2);
+        const r = radius * scale * Math.sqrt(size);
         if (Math.abs(v[0] * x + v[4] * y + v[8] * z + v[12]) > 1 + r * projection[0] ||
             Math.abs(v[1] * x + v[5] * y + v[9] * z + v[13]) > 1 + r * projection[5]) continue;
-        if (n === caster.instanceMatrix.count) {
-          const old = caster.instanceMatrix.array;
-          caster = this.caster(key, set[0], Math.min(most, n * 2));
-          caster.instanceMatrix.array.set(old);
+        if (!caster || n === caster.instanceMatrix.count) {
+          const old = caster?.instanceMatrix.array;
+          caster = this.caster(key, set[0], Math.min(most, Math.max(64, n * 2)));
+          if (old) caster.instanceMatrix.array.set(old);
         }
-        AT.toArray(caster.instanceMatrix.array, n++ * 16);
+        const to = caster.instanceMatrix.array;
+        for (let k = 0; k < 16; k++) to[n * 16 + k] = from[o + k];
+        n++;
       }
     }
+    if (!caster) return;
     caster.geometry = geometry;
-    caster.material = set[0].material;
+    caster.material = material;
+    caster.matrixWorld.copy(matrixWorld);
     caster.count = n;
     caster.visible = n > 0;
     caster.instanceMatrix.clearUpdateRanges();
@@ -92,13 +96,15 @@ export class ShadowInstances {
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
+    // Placed where its batch is, by fill.
+    mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
     this.casters.set(key, mesh);
     this.group.add(mesh);
     return mesh;
   }
 
-  /** Batches with one key cast the same shape through the same depth material. */
-  private key({ geometry, material: m }: Source) {
+  /** Batches with one key cast the same shape from the same place through the same depth material. */
+  private key({ geometry, material: m, matrixWorld }: Source) {
     let shape = this.shapes.get(geometry);
     if (shape === undefined) {
       const { array, count } = geometry.attributes.position;
@@ -108,11 +114,11 @@ export class ShadowInstances {
       for (let i = 0; index && i < index.length; i++) sum = Math.imul(sum, 31) + index[i] | 0;
       this.shapes.set(geometry, shape = `${count},${index?.length ?? 0},${geometry.drawRange.start},${geometry.drawRange.count},${sum}`);
     }
-    return `${shape},${m.side},${m.shadowSide},${clips(m) || m.alphaTest > 0 || m.alphaToCoverage ? m.uuid : ''}`;
+    return `${shape},${m.side},${m.shadowSide},${clips(m) || m.alphaTest > 0 || m.alphaToCoverage ? m.uuid : ''},${matrixWorld.elements.join()}`;
   }
   dispose() { for (const caster of this.casters.values()) caster.dispose(); this.casters.clear(); this.group.clear(); }
 }
-const AT = new Matrix4();
+const TO = new Matrix4();
 const clips = (m: Material) => m.clipShadows && !!m.clippingPlanes?.length;
 /** Anything that changes what the depth pass draws for this one batch keeps it as it is. */
 const replaceable = (mesh: Source) => !Array.isArray(mesh.material) && mesh.material.visible && !mesh.customDepthMaterial && !mesh.morphTexture &&
