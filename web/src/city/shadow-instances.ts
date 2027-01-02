@@ -22,6 +22,8 @@ export class ShadowInstances {
 
   /** Runs `draw`, the shadow pass of `scene` as `layers` sees it, with the stand-ins in place. */
   during(scene: Node, layers: Node['layers'], draw: () => void) {
+    // The warm-up's own scene draws a few meshes to compile them, and must not cost the board its stand-ins.
+    if (this.group.parent !== scene) { draw(); return; }
     const sources: Source[] = [], sets = new Map<string, Source[]>();
     const look = (o: Node) => {
       if (!o.visible || o === this.group) return;

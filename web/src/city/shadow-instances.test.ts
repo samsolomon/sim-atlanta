@@ -82,3 +82,11 @@ it('restores the board when the pass throws', () => {
   expect(() => instances.during(scene, new Layers(), () => { throw new Error('lost'); })).toThrow('lost');
   expect(mesh.castShadow).toBe(true); expect(instances.group.visible).toBe(false);
 });
+it('leaves another scene to draw as it is, and keeps its own stand-ins', () => {
+  const { scene, instances } = setup(), other = new Scene(), mesh = batch([[1000, -500], [9000, 0]]);
+  scene.add(batch([[1000, -500], [9000, 0]])); cast(scene, instances);
+  const [kept] = instances.group.children;
+  other.add(mesh);
+  expect(cast(other, instances)[0].mesh).toBe(mesh);
+  expect(instances.group.children).toEqual([kept]);
+});
