@@ -244,7 +244,7 @@ import { listenForTap, pickGround, pickVehicle, type FreightPick, type VehicleSe
 import { Snow } from './snow';
 import { weatherCentre } from '../vignette/weather-box';
 import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
-import { pickOpeningShot, shotDistance } from './opening-shots';
+import { paperWarmAllowanceMs, pickOpeningShot, shotDistance } from './opening-shots';
 import { batchLandmarkBodies, batchLandmarks, buildLandmarkBatches, LANDMARK_LOD, landmarkBatchOff, landmarkBatchReport, type LandmarkEntry } from '../materials/landmark-batch';
 import { surfaceDefaults } from '../materials';
 import { geometryBytes, lowEastRows, StreamCity } from './stream/stream-city';
@@ -1879,6 +1879,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let colourShown = !options.whiteModel;
   let prewarmDone = false;
   let checkedHeldStreetcarProgram = false;
+  let paperAllowance = paperWarmAllowanceMs(null);
   let colourDeadline = 0, paperDone = false;
   /** The bare limbs' mask program, one quiet frame after the boot prewarm (FoliageMaskPass.warm). */
   let maskWarm = false;
@@ -2948,6 +2949,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (opening) prioritize(opening.x, opening.z);
     const ownCamera = opening || drive || brookwoodStudy || Object.hasOwn(profileCameras, profile) || !!parseCityCamera(query.get('cam'));
     const shot = rectangle && !ownCamera ? pickOpeningShot(query, undefined, undefined, camera.aspect) : null;
+    // The opening owns the deadline even if the camera moves during the reveal.
+    if (__CITY_STRIP__ && warmPaper) paperAllowance = paperWarmAllowanceMs(shot);
     if (shot) {
       holdEast = !!eastFar && shot.id === 'centennial' && !!options.whiteModel;
       const [x, z, bearing, tilt] = shot.cam;
@@ -3977,7 +3980,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
     }
     if (__CITY_STRIP__ && warmPaper && prewarmer && firstFrame && !paperDone && !perfOverrides.postOff) {
-      if (whitePhase === 'colour' && !colourDeadline) colourDeadline = performance.now() + 420;
+      if (whitePhase === 'colour' && !colourDeadline) colourDeadline = performance.now() + paperAllowance;
       if (mosaic?.touched || options.follow?.active || (whitePhase !== 'white' && whitePhase !== 'colour') ||
           (colourDeadline && performance.now() >= colourDeadline)) {
         paperDone = true;
