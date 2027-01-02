@@ -14,10 +14,10 @@ afterEach(() => vi.unstubAllGlobals());
 const q = (s: string) => new URLSearchParams(s);
 
 describe('opening shot', () => {
-  it('shortens Low paper only for the two Midtown openings', () => {
+  it('shortens Low paper only for Bank of America Plaza', () => {
     stubSession();
     expect(paperWarmAllowanceMs(pickOpeningShot(q(''), OPENING_SHOTS, () => 0))).toBe(150);
-    expect(paperWarmAllowanceMs(pickOpeningShot(q('open=ansley')))).toBe(150);
+    expect(paperWarmAllowanceMs(pickOpeningShot(q('open=ansley')))).toBe(420);
     expect(paperWarmAllowanceMs(pickOpeningShot(q('open=centennial')))).toBe(420);
     expect(paperWarmAllowanceMs(null)).toBe(420); // Own camera, including Brookwood.
   });

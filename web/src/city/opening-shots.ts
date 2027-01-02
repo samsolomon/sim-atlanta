@@ -26,7 +26,7 @@ export const OPENING_SHOTS: readonly OpeningShot[] = [
 // Low paper may keep warming programs briefly once colour is ready. Midtown
 // can reveal sooner without spending the full Downtown allowance (#1645).
 export const paperWarmAllowanceMs = (shot: OpeningShot | null) =>
-  shot?.id === 'bofa' || shot?.id === 'ansley' ? 150 : 420;
+  shot?.id === 'bofa' ? 150 : 420;
 
 /** The aspect (width / height) the shots were framed at: a desktop window. */
 export const SHOT_ASPECT = 1.6;
