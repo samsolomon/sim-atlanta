@@ -571,8 +571,10 @@ export const ROUTES: Record<string, { dist: number; bearing: number; tilt: numbe
   north: { dist: 700, bearing: 0, tilt: 50, path: [[400, -650], [400, -5300]] },
   zoomout: { dist: 3000, bearing: 0, tilt: 35, path: [[400, -2300], [400, -2300]], dists: [3000, 25000] },
   // Looks north into R16, which the default view leaves unloaded, so its whole mount lands in the
-  // sample; long enough for a sliced mount on a throttled phone profile.
-  r16: { dist: 900, bearing: 0, tilt: 50, path: [[400, -5200], [400, -6100]], sampleMs: 40000 },
+  // sample; long enough for a sliced mount on a throttled phone profile (100 s: at 6x R16 finished
+  // building at about 87.7 s on frozen R96, after the old 40 s sample). The camera still flies out and back
+  // in the first 40 s, then holds.
+  r16: { dist: 900, bearing: 0, tilt: 50, path: [[400, -5200], [400, -6100]], sampleMs: 100000, travelMs: 40000 },
   // Streaming's growth check (?stream=1): out to R16 and back over 60 s, so R16 mounts, then a 40 s
   // hold back at Five Points, where R16 is past the fog and City is over budget, so it unmounts.
   r16visit: { dist: 900, bearing: 0, tilt: 50, path: [[400, -650], [400, -5600]], sampleMs: 100000, travelMs: 60000 },
