@@ -23,6 +23,11 @@ export const OPENING_SHOTS: readonly OpeningShot[] = [
   { id: 'centennial', name: 'Downtown from Centennial Olympic Park', cam: [286, -335, 143, 70, 1287] },
 ];
 
+// Low paper may keep warming programs briefly once colour is ready. Midtown
+// can reveal sooner without spending the full Downtown allowance (#1645).
+export const paperWarmAllowanceMs = (shot: OpeningShot | null) =>
+  shot?.id === 'bofa' ? 150 : 420;
+
 /** The aspect (width / height) the shots were framed at: a desktop window. */
 export const SHOT_ASPECT = 1.6;
 /**

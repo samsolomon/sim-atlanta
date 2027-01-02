@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OPENING_SHOTS, pickOpeningShot } from './opening-shots';
+import { OPENING_SHOTS, paperWarmAllowanceMs, pickOpeningShot } from './opening-shots';
 import { FAR_BUILDINGS_M } from './far-board';
 import { bounds } from '../square-board/sections';
 import budget from '../core/perf-budget.json';
@@ -14,6 +14,14 @@ afterEach(() => vi.unstubAllGlobals());
 const q = (s: string) => new URLSearchParams(s);
 
 describe('opening shot', () => {
+  it('shortens Low paper only for Bank of America Plaza', () => {
+    stubSession();
+    expect(paperWarmAllowanceMs(pickOpeningShot(q(''), OPENING_SHOTS, () => 0))).toBe(150);
+    expect(paperWarmAllowanceMs(pickOpeningShot(q('open=ansley')))).toBe(420);
+    expect(paperWarmAllowanceMs(pickOpeningShot(q('open=centennial')))).toBe(420);
+    expect(paperWarmAllowanceMs(null)).toBe(420); // Own camera, including Brookwood.
+  });
+
   it('keeps the full board behind ?open=board, and names a shot with ?open=<id>', () => {
     stubSession();
     expect(pickOpeningShot(q('open=board'))).toBeNull();
