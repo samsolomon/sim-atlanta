@@ -83,6 +83,7 @@ import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
 import { gateSunShadows } from './sun-shadow-gate';
+import { ShadowInstances } from './shadow-instances';
 import { createLightning } from './lightning';
 import { Bolt } from './lightning-bolt';
 import { PAL, World, turnerGarageId, type Alignment, type VData } from '../vignette/world';
@@ -1727,10 +1728,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const drive = underpassDrive(query, vd);
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
   let refreshedSun = false;
+  // Low has the triangle stop a whole row's trees would pass in one shadow redraw (#1654).
+  const shadowInstances = low && !perfOverrides.nopass.has('shadow-instances') ? new ShadowInstances(sun) : undefined;
+  if (shadowInstances) scene.add(shadowInstances.group);
   const installSunShadowGate = () => gateSunShadows(renderer.shadowMap, sun, camera, () => {
     refreshedSun = true;
     perf.shadowUpdate();
-  });
+  }, shadowInstances);
   installSunShadowGate();
   const onContextRestored = () => {
     // Three installs a fresh WebGLShadowMap when the renderer's context is restored.
@@ -4551,6 +4555,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       streetcar.dispose();
       buses.dispose();
       traffic?.dispose();
+      shadowInstances?.dispose();
       arterials?.dispose();
       midtownArterials?.dispose();
       disposeBoard();

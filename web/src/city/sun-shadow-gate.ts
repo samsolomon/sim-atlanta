@@ -1,8 +1,12 @@
 import type { Camera, DirectionalLight, WebGLRenderer } from 'three';
+import type { ShadowInstances } from './shadow-instances';
 
 /** Gate the actual depth pass, including requests made by prewarm and diagnostics. */
 export function gateSunShadows(
   shadowMap: WebGLRenderer['shadowMap'], sun: DirectionalLight, view: Camera, onUpdate: () => void,
+  /** Draws the visitor's pass with fewer casters (shadow-instances.ts). The warm-up's own cameras need each batch itself, and so
+   * would another light, as the stand-ins hold what is in the sun's box. */
+  instances?: Pick<ShadowInstances, 'during'>,
 ) {
   const render = shadowMap.render;
   let refreshedOnce = false;
@@ -35,6 +39,8 @@ export function gateSunShadows(
       refreshSun = sun.intensity === 0;
       onUpdate();
     }
-    render.call(this, lights, scene, camera);
+    if (instances && visitor && lights.length === 1 && sun.intensity > 0 && (shadowMap.autoUpdate || shadowMap.needsUpdate))
+      instances.during(scene, camera.layers, () => render.call(this, lights, scene, camera));
+    else render.call(this, lights, scene, camera);
   };
 }
