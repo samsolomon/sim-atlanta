@@ -30,6 +30,25 @@ function fifthStreetPeak(lane: TrafficLane) {
 export const connectorCourses = (lanes: TrafficLane[]): (TrafficLane & TrafficCourse)[] => lanes.map(lane => ({ ...lane,
   rush: fifthStreetPeak(lane), speedMps: 18, dailyFlow: CONNECTOR_AADT * .5 * lane.share, truckShare: .07, semiShare: .7 }));
 
+/** The drawn road under a car on any of these boards, which may change later. */
+export function boardHeights(boards: readonly ConnectorBoard[]): ConnectorBoard['roadHeight'] {
+  // A joined board can be L-shaped. Resolve each axle against the board under it;
+  // the bounding rectangle alone includes empty space outside the diorama.
+  return (x, z, run) => {
+    // At a Capitol Gateway mouth the board is cut away from the apron in: cars drive on the
+    // tube's floor there, stay in view a few lengths in, then vanish (covered).
+    const mouth = capitolTunnelFloorAt(x, z);
+    if (mouth !== null) return mouth;
+    if (run.tunnel) return null;
+    for (const board of boards) {
+      const b = board.city.bounds;
+      if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)
+        return board.roadHeight(x, z, run);
+    }
+    return null;
+  };
+}
+
 export class ConnectorTraffic extends RoadTraffic {
   /** The routes the constructor would build, as steps, for a rejoin spread over frames. */
   static routeSteps(opts: ConnectorTrafficOptions) {
@@ -50,21 +69,7 @@ export class ConnectorTraffic extends RoadTraffic {
       bounds.minZ = Math.min(bounds.minZ, city.bounds.minZ);
       bounds.maxZ = Math.max(bounds.maxZ, city.bounds.maxZ);
     }
-    // A joined board can be L-shaped. Resolve each axle against the board under it;
-    // the bounding rectangle alone includes empty space outside the diorama.
-    const roadHeight: ConnectorBoard['roadHeight'] = (x, z, run) => {
-      // At a Capitol Gateway mouth the board is cut away from the apron in: cars drive on the
-      // tube's floor there, stay in view a few lengths in, then vanish (covered).
-      const mouth = capitolTunnelFloorAt(x, z);
-      if (mouth !== null) return mouth;
-      if (run.tunnel) return null;
-      for (const board of boards) {
-        const b = board.city.bounds;
-        if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)
-          return board.roadHeight(x, z, run);
-      }
-      return null;
-    };
+    const roadHeight = boardHeights(boards);
     const northRowMounted = neighbors.some(board => board.city.bounds.minZ === -6500);
     super({ ...opts, through, electric: 'freeway', fleet: 'connector', reserveMovement: northRowMounted && opts.quality === 'low' ? usesExit250 : undefined,
       fitWheelPlane: northRowMounted ? (road, x, z) => onStudyTread(road.pts, x, z) : undefined, city: { ...opts.city, bounds }, roadHeight }, courses,

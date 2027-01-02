@@ -112,7 +112,7 @@ import { StreetFigures } from './street-figures';
 import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
 import { cityTravellers, type BakedWalkway, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
-import { fleetSteps } from './road-traffic';
+import { fleetSteps, type RoadTraffic } from './road-traffic';
 import midtownRowBounds from '../../../pipeline/prototypes/square-board/midtown-rows.json';
 import { loadArterials } from './arterials';
 import { cityRoadHeight } from './road-height';
@@ -1448,7 +1448,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // program budget). One instanced draw for all producers; the hidden template compiles it at boot.
   // Capacity covers every producer's maximum: road traffic caps, 64 buses, trains, streetcars, freight.
   // Dev: ?pools=0 turns them off for matched before/after stills from one build.
-  const lightPools = low || (import.meta.env.DEV && query.get('pools') === '0') ? null : new HeadlightPools(640);
+  const lightPools = low || (import.meta.env.DEV && query.get('pools') === '0') ? null
+    : new HeadlightPools(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('laneflow') === '1' ? 1200 : 640);
   if (lightPools) scene.add(lightPools.mesh, lightPools.template);
   if (freight) scene.add(freight.group);
   // Freight under the covered spans as rust ghosts (illustrative, like the cars). `?freightghost=` (dev
@@ -1523,7 +1524,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     };
     through = await inTasks(throughFleet(pastDowntown));
   }
-  let traffic = trafficOptions && new ConnectorTraffic(through ? { ...trafficOptions, through } : trafficOptions);
+  // More cars (#1638), camera builds with ?laneflow=1 only: the highways' cars are dealt once for the whole board.
+  let flow: import('./freeway-flow').FreewayFlow | undefined, flowTraffic: import('./freeway-flow').FreewayTraffic | undefined;
+  const flowPlanes = edges.map(plane => plane.clone());
+  if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && trafficOptions && through && query.get('laneflow') === '1') {
+    const { freewayFlow, FreewayTraffic } = await import('./freeway-flow');
+    flow = await inTasks(freewayFlow(through));
+    flowTraffic = new FreewayTraffic({ ...trafficOptions, clippingPlanes: flowPlanes }, flow, await inTasks(flow.on([vd.bounds])));
+  }
+  let traffic: RoadTraffic | undefined = flowTraffic ?? (trafficOptions && new ConnectorTraffic(through ? { ...trafficOptions, through } : trafficOptions));
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
   const trafficRejoin = new LatestBuild();
@@ -1545,7 +1554,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   /** The running Connector traffic's clip planes, shared with its materials. */
-  let trafficPlanes: THREE.Plane[] | undefined;
+  let trafficPlanes: THREE.Plane[] | undefined = flowTraffic && flowPlanes;
   /**
    * Streaming unmounts: the area's cars are clipped away at once, and the rebuild without it (Midtown's
    * arterials still in one task) waits until the camera is still, but no longer than TRAFFIC_WAIT_MS: a followed vehicle keeps the camera moving for as long as it lasts,
@@ -1583,6 +1592,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // The boards mounted when the rebuild starts: any mount or unmount after this replaces it.
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
+    if (flow && flowTraffic) {
+      const spans = yield* flow.on([trafficOptions, ...neighbors].map(board => board.city.bounds));
+      if (eastController.signal.aborted) return;
+      fitTrafficPlanes(flowPlanes);
+      flowTraffic.mount([trafficOptions, ...neighbors], spans);
+      return;
+    }
     const options = { ...trafficOptions, neighbors, clippingPlanes,
       ...(through ? { through } : {}) };
     yield* fleetSteps('connector', quality);
