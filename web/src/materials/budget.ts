@@ -51,6 +51,7 @@ export const TEXTURE_SOURCES: Record<string, TextureSource> = {
   'city/midtown-marta-vents.ts': { bytes: 2_663_648, bucket: 'other', note: 'Electric Saturation mural' },
   'city/figure-looks.ts': { bytes: 1_536, bucket: 'other', note: 'street figure palette' },
   'city/east-far.ts': { bytes: 18_200_000, bucket: 'other', note: 'the east strip far map, one 850x4000 RGBA8 canvas plus mipmaps on High, 425x2000 on Low (?east=1)' },
+  'city/half-far-ground.ts': { bytes: 89_478_484, bucket: 'other', note: 'High camera trial only, one replacement upload at a time, at most Downtown 4096x4096 RGBA8 with mips' },
   'terrain/ground-map.ts': { bytes: 420_000_000, bucket: 'other', note: 'terrain ground maps, up to 5735x1639 and 4096x4096 (routed to the terrain owner)' },
   'terrain/transport.ts': { bytes: 43_692, bucket: 'other', note: 'freight track 128x16' },
   'trees/foliage-kit.ts': { bytes: 9 * 1_398_100, bucket: 'other', note: '9 leaf shapes x 512x512 RGBA8 plus mipmaps; eastern redbud adds cordate.' },

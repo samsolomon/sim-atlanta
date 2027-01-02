@@ -148,5 +148,5 @@ export function underpassLights(city: TerrainCity, floor: GroundSurface, pavemen
     lens.material.color.setScalar(0.16 + dark * 2.8);
   }
   setNight(0);
-  return { group, setNight, ceiling };
+  return { group, setNight, ceiling, setPavement(map: THREE.Texture) { mat.uniforms.tread.value = map; } };
 }

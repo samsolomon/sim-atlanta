@@ -138,7 +138,7 @@ import { landingPortals } from './transport';
 import { bridgeApproaches } from './bridge-approaches';
 import { streetPortals } from './street-bridges';
 import { junctionPortals, onJunction } from './junction-decks';
-import { groundMap, groundMapSteps } from './ground-map';
+import { GROUND_PX_PER_M, groundMap, groundMapSteps } from './ground-map';
 import { dormantMap } from '../landscape/dormancy';
 import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabMapArea, slabPaint, slabTop } from './slab';
 import type { DrapeGround } from './drape';
@@ -151,6 +151,7 @@ import { buildRolloutRow, rolloutPlantings, rolloutSpecies, treeMode } from '../
 type Tree = [number, number, number, number];
 type Contours = { value: number };
 export interface DowntownTerrainOptions {
+  groundTrial?: import('../city/half-far-ground').HalfFarGround;
   atlantic?: ReturnType<typeof atlanticDeck>;
   quality: TerrainQuality;
   /** Low: leave the far-board buildings out of this build; the caller builds them with buildFar.
@@ -241,10 +242,11 @@ export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZero
 }
 
 function* makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuality, contours: Contours,
-  join?: TerrainJoins, bottom = mesh.minY - mesh.grid.manifest.stepM, details?: DowntownTerrainOptions['boardDetails'], underpass?: Underpass) {
+  join?: TerrainJoins, bottom = mesh.minY - mesh.grid.manifest.stepM, details?: DowntownTerrainOptions['boardDetails'], underpass?: Underpass,
+  trialPaint?: Build<THREE.CanvasTexture>) {
   const { vertical, bounds: b } = mesh.grid.manifest;
   const geometry = mesh.geometry;
-  const map = yield* groundMapSteps(city, quality, underpass);
+  const map = yield* (trialPaint ?? groundMapSteps(city, quality, underpass));
   yield 'board texture';
   const material = groundMaterial(map, contours, vertical.sceneZeroNavd88M);
   const surface = new THREE.Mesh(geometry, material);
@@ -545,14 +547,32 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets. Painted before
   // the board's: the painter records what it painted by board name (road lint), and the board's stands.
   const deckMap = decked ? groundMap({ ...slabPaint(slabMapArea(roadCity), bare), bounds: slabBounds() }, options.quality) : null;
-  const boardSteps = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
+  const trial = options.groundTrial;
+  const half = trial?.initial(roadCity.bounds) ?? false;
+  function* paint(reduced: boolean) {
+    let start = performance.now();
+    const steps = groundMapSteps(roadCity, options.quality, options.underpass, reduced ? GROUND_PX_PER_M.high / 2 : undefined, roadCity, true);
+    for (;;) {
+      if (sliceInput.building && trial?.pauseMount) { yield 'ground paused'; continue; }
+      const step = steps.next();
+      if (step.done) {
+        if (decked) paintBelow(step.value.image, city.bounds, bare, roadCity.roads);
+        return step.value;
+      }
+      if (performance.now() - start >= 2) {
+        yield 'ground slice';
+        start = performance.now();
+      } else yield step.value;
+    }
+  }
+  const boardSteps = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass, trial ? paint(half) : undefined);
   // Only a background build needs these extra frame boundaries. Keep the
   // leading board in its existing boot task.
-  const board = sliceInput.building ? yield* boardSteps : runSync(boardSteps);
+  const board = sliceInput.building || trial ? yield* boardSteps : runSync(boardSteps);
   // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
   let deckMaterial: THREE.MeshLambertMaterial | null = null;
   if (deckMap) {
-    paintBelow(board.material.map!.image, city.bounds, bare, roadCity.roads);
+    if (!trial) paintBelow(board.material.map!.image, city.bounds, bare, roadCity.roads);
     deckMaterial = board.material.clone();
     deckMaterial.onBeforeCompile = board.material.onBeforeCompile;
     deckMaterial.map = deckMap;
@@ -562,6 +582,11 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   if (trench) board.add(trench.mesh);
   const lighting = underpassLights(city,mesh,board.material.map);
   if (lighting) board.add(lighting.group);
+  trial?.register(board.material, roadCity.bounds, half, paint, map => {
+    board.material.map = map;
+    if (trench) trench.mesh.material.map = map;
+    lighting?.setPavement(map);
+  });
   yield 'board';
   // The west end of 17th lands on the parking slab. Retain the eastern
   // earth approach and every other portal in the row.

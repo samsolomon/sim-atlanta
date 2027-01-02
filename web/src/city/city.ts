@@ -445,6 +445,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   const query = new URLSearchParams(location.search);
+  const groundTrial = typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && !low &&
+    query.get('halfFarGround') === '1' && sliceBudget()
+    ? new (await import('./half-far-ground')).HalfFarGround(opening ?? parseCityCamera(query.get('cam')) ?? { x: 0, z: 0 }, options.signal, () => !!options.follow?.active)
+    : undefined;
   /** `?worker=0`: build downtown's first ground surface on the main thread (A/B runs). */
   const surfaceWorkerOff = () => query.get('worker') === '0';
   // A/B for phone measurements: ?ground=old draws the near ground at every distance.
@@ -500,10 +504,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const extensions = new WeakMap<SeamArea, () => void>();
   const beginExtension = northExtensionRequests(() => northLine);
   function beginRow(direction: string) {
-    if (direction !== 'r16') return { prepare: prepareStation };
+    if (direction !== 'r16') return { prepare: prepareStation, groundTrial };
     const extension = beginExtension();
     return {
-      validate: extension.validate,
+      groundTrial, validate: extension.validate,
       *prepare(_: string, area: SeamArea) {
         if (!area.northMount) throw Error('R16 requires mounted rails');
         extensions.set(area, yield* extension.prepare(area.northMount.rails));
@@ -1051,7 +1055,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const downtownPatch = cutPatchBytes && cutYields.length ? decodePatch(cutPatchBytes, cutYields) : null;
         if (downtownPatch) downtownPatchBytes = cutPatchBytes;
         const crowns = slabApplies(ground.manifest) ? trees.trees.filter(([x,z]) => !underSouthWalk(x,z)) : trees.trees;
-        terrain = await inTasks(buildDowntownTerrain(ground, city, crowns, { quality, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: downtownPatch, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
+        terrain = await inTasks(buildDowntownTerrain(ground, city, crowns, { quality, groundTrial, yields: [...(landmarkDeck?.yields ?? []), ...cutYields, ...cutWalls.yields, ...portalApronYields(spanPlans, cutGround((x, z) => { const h = ground.sample(x, z); return h === null ? null : h - ground.manifest.vertical.sceneZeroNavd88M; }, cutWalls.yields)), ...railApproachYields(vd.terrainTransport?.rail ?? [], (x, z) => { const y = ground.sample(x, z); return y !== null && Number.isFinite(y) ? y - ground.manifest.vertical.sceneZeroNavd88M : null; })], patch: downtownPatch, bottomY: midtown && square ? square.midtownBaseNavd88M - ground.manifest.vertical.sceneZeroNavd88M : undefined, separateBuilding: square?.summitDowntown, join: downtownJoin, openings: downtownOpenings, surface, deferFarBoxes: true }));
         await pause('terrain/ground');
         mosaic?.areas.set('downtown', terrain);
         downtownPlinth = world.buildPlinth(terrain.bottomY);
@@ -2031,7 +2035,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (!square!.isSouthRow(id)) continue;
         const parent = mosaic!.areas.get(square!.boardNeighbors[id][0]);
         if (!parent) continue;
-        const restore = joinGroundMaps(parent.board.material.map as THREE.CanvasTexture, row.board.material.map as THREE.CanvasTexture, SOUTH_SEAM_BLEND_PX);
+        const restore = groundTrial?.join(parent.board.material, row.board.material, SOUTH_SEAM_BLEND_PX) ?? joinGroundMaps(parent.board.material.map as THREE.CanvasTexture, row.board.material.map as THREE.CanvasTexture, SOUTH_SEAM_BLEND_PX);
         const disposeRow = row.dispose.bind(row);
         row.dispose = () => { restore(); disposeRow(); };
       }
@@ -2046,7 +2050,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           let undo: (() => void) | undefined, gone = false;
           const disposeRow = row.dispose.bind(row);
           row.dispose = () => { gone = true; undo?.(); disposeRow(); };
-          void healEastSeam(DATA, { id: parentId, area: parent }, { id, area: row }, quality, () => !gone && !eastController.signal.aborted)
+          void healEastSeam(DATA, { id: parentId, area: parent }, { id, area: row }, quality, () => !gone && !eastController.signal.aborted, groundTrial)
             .then(restore => { undo = restore; })
             .catch(error => console.warn('City: east seam roads failed', error));
         }
@@ -2060,7 +2064,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           const dispose = row.dispose.bind(row);
           row.dispose = () => { gone = true; undo?.(); undo = undefined; dispose(); };
         }
-        void healEastSeam(DATA, { id, area: north }, { id: nextId, area: south }, quality, () => !gone && !eastController.signal.aborted)
+        void healEastSeam(DATA, { id, area: north }, { id: nextId, area: south }, quality, () => !gone && !eastController.signal.aborted, groundTrial)
           .then(restore => { undo = restore; })
           .catch(error => console.warn('City: east row seam roads failed', error));
       }
@@ -2068,7 +2072,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
         const { freightRailhead, passengerRailhead, disposeBuildings } = northernRow.northMount!;
-        const restoreMaps = joinGroundMaps(
+        const restoreMaps = groundTrial?.join(northernRow.board.material, station.board.material) ?? joinGroundMaps(
           northernRow.board.material.map as THREE.CanvasTexture, station.board.material.map as THREE.CanvasTexture);
         preparedBrookwood?.mountNorthRail(freightRailhead, passengerRailhead);
         const northCommit = extensions.get(northernRow);
@@ -2316,7 +2320,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const downtown = terrain, king = east, westGrid = grid, signal = eastController.signal;
     void Promise.all([import('./sweet-auburn-board'), import('./king-memorial-board')]).then(async ([{ loadNorth }, { joinedPlinth }]) => {
       signal.throwIfAborted();
-      const area = await loadNorth(DATA, westGrid, king.grid, quality, downtown.bottomY, signal, mosaic?.joins('auburn').slice(2));
+      const area = await loadNorth(DATA, westGrid, king.grid, quality, downtown.bottomY, signal, mosaic?.joins('auburn').slice(2), true, groundTrial);
       if (signal.aborted) { area.dispose(); return; }
       // The streetcar's track and stops are ready before the board shows, a frame apart.
       const board = area.connectorBoard;
@@ -2404,7 +2408,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const westGrid = grid;
     void import('./king-memorial-board').then(async ({ loadEast, joinedPlinth }) => {
       eastController.signal.throwIfAborted();
-      const area = await loadEast(DATA, westGrid, quality, downtown.bottomY, eastController.signal, mosaic ? mosaic.joins('king').slice(1) : previewNorth ? northSouthJoin : undefined);
+      const area = await loadEast(DATA, westGrid, quality, downtown.bottomY, eastController.signal, mosaic ? mosaic.joins('king').slice(1) : previewNorth ? northSouthJoin : undefined, true, groundTrial);
       if (eastController.signal.aborted) { area.dispose(); return; }
       mosaic?.mount('king', area);
       updatePlinth(mosaic ? mosaicBase() : joinedPlinth(b, downtown.bottomY));
@@ -3828,6 +3832,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (mosaic?.priority?.size === 0 && bridge?.ready && !bridge.waitingForDetail) finishPriority();
     }
     watchCamera(camera.position, controls.target, camera.quaternion);
+    if (groundTrial && mosaic) groundTrial.frame(controls.target, mosaic.areas, renderer);
     treeDetail();
     if (__CITY_STRIP__ && bridge?.ready && figures) {
       const nearStrip = controls.target.z < bridge.mask[3] + 600;

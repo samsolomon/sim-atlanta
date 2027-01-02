@@ -53,7 +53,7 @@ export async function loadEast(
   bottomY: number,
   signal: AbortSignal,
   extraJoin?: JoiningEdge | JoiningEdge[],
-  rowSeams = true,
+  rowSeams = true, groundTrial?: import('./half-far-ground').HalfFarGround,
 ) {
   async function asset(name: string) {
     const response = await fetch(`${base}/scene/king-memorial/${name}`, { signal });
@@ -96,7 +96,7 @@ export async function loadEast(
   const area = yield* buildDowntownTerrain(grid, city, neighborhoodTrees({ ...context, trees, treeLowCount }, quality), {
     // Trees join the City-wide batch only when the whole board is built.
     deferTrees: true,
-    dayOfYear: budget ? sliceInput.dayOfYear : undefined,
+    groundTrial, dayOfYear: budget ? sliceInput.dayOfYear : undefined,
     boardRoads: grantBoardRoads(context.roads),
     boardDetails(builder, ground, material) { drawGrantStreet(builder, ground, zero); grantLighting(material, grantNight, zero); },
     simpleLeafClumps: context.treeLowCount !== undefined,
@@ -121,7 +121,7 @@ export async function loadEast(
   };
   }
   // An abandoned build still runs to its end; the caller then disposes what it returns.
-  const built = budget ? await runBudgeted(build(), { budgetMs: budget, stats: sliceStats }) : runSync(build());
+  const built = budget ? await runBudgeted(build(), { breakFrame: groundTrial?.pause, budgetMs: budget, stats: sliceStats }) : runSync(build());
   built.commitTrees();
   return built;
 }

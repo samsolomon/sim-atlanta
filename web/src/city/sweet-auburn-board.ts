@@ -39,7 +39,7 @@ export function verifyNorth(west: GroundGrid, south: GroundGrid, north: GroundGr
 }
 
 export async function loadNorth(base: string, west: GroundGrid, south: GroundGrid, quality: TerrainQuality,
-  bottomY: number, signal: AbortSignal, extraJoins: JoiningEdge[] = [], rowSeams = true) {
+  bottomY: number, signal: AbortSignal, extraJoins: JoiningEdge[] = [], rowSeams = true, groundTrial?: import('./half-far-ground').HalfFarGround) {
   async function asset(name: string) {
     const response = await fetch(base + '/scene/sweet-auburn/' + name, { signal });
     if (!response.ok) throw new Error('Missing Sweet Auburn asset ' + name);
@@ -73,7 +73,7 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
     finishFor: b => b.id === wheatStreetId ? wheatStreetTower : oddFellowsFinish(b) ?? edgewoodFinish(b) ?? irwinHouseFinish(b),
     // Trees join the City-wide batch only when the whole board is built.
     deferTrees: true,
-    dayOfYear: budget ? sliceInput.dayOfYear : undefined,
+    groundTrial, dayOfYear: budget ? sliceInput.dayOfYear : undefined,
   });
   try {
     const decks = yield* buildSurfaceTransport(city, grid, area.groundAt);
@@ -102,7 +102,7 @@ export async function loadNorth(base: string, west: GroundGrid, south: GroundGri
   }
   }
   // An abandoned build still runs to its end; the caller then disposes what it returns.
-  const built = budget ? await runBudgeted(build(), { budgetMs: budget, stats: sliceStats }) : runSync(build());
+  const built = budget ? await runBudgeted(build(), { breakFrame: groundTrial?.pause, budgetMs: budget, stats: sliceStats }) : runSync(build());
   built.commitTrees();
   return built;
 }

@@ -72,7 +72,7 @@ function seamStep(north: Uint8ClampedArray, south: Uint8ClampedArray) {
 }
 
 /** The seam blend, on copies: north's last `band` rows and south's first. The originals stay. */
-function blendSeam(north: HTMLCanvasElement, south: HTMLCanvasElement, band: number) {
+export function blendSeam(north: HTMLCanvasElement, south: HTMLCanvasElement, band: number) {
   const w = north.width, h = north.height;
   const copy = (source: HTMLCanvasElement) => {
     const canvas = document.createElement('canvas');
