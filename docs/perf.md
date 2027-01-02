@@ -194,7 +194,9 @@ to let a release through.
    (ceiling 495). Rerun on the final head, not an earlier one.
 3. Draw ledger at High West: count both states, 17:30 with the sun up and 18:00 with the sun
    at zero, as the highest of three runs each, against 220 draws. Record Low and High
-   triangles and programs against their caps too.
+   triangles and programs against their caps too. Count the triangles really drawn in each
+   frame and report the highest frame, not only the planned ledger total: R97 and R98 kept
+   the ledger at 1,494,623 on Low West while a few sun-up frames drew up to 1.59 million.
 4. Phone rows from the Device protocol above on the frozen build, Low, with each pair
    inside 0.5 °C. Forced High on the phone runs only when the coordinator asks for it.
 5. Write the live Worker version id into the release record before deploy, so a
