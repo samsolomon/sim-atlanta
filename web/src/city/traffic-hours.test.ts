@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freewayTrafficAt, streetTrafficProfile, trafficHourBlend } from './traffic-hours';
+import { freewaySegmentDirection, freewayTrafficAt, streetTrafficProfile, trafficHourBlend } from './traffic-hours';
 
 const directions = ['inbound', 'outbound'] as const;
 
@@ -64,4 +64,16 @@ it('exports street density and queue ranges with a scaled daily profile', () => 
   expect(streetTrafficProfile.redQueueVehiclesPerLaneAt17).toEqual([4, 8]);
   expect(streetTrafficProfile.weekday).toContainEqual({ hour: 17, multiplier: 1 });
   expect(streetTrafficProfile.weekday).toContainEqual({ hour: 12, multiplier: 0.5 });
+});
+
+it('classifies each segment on an east–west road passing south of Five Points', () => {
+  const west = [-1000, 600] as const;
+  const closest = [0, 600] as const;
+  const east = [1000, 600] as const;
+
+  expect(freewaySegmentDirection(west, closest)).toBe('inbound');
+  expect(freewaySegmentDirection(closest, east)).toBe('outbound');
+  expect(freewaySegmentDirection(east, closest)).toBe('inbound');
+  expect(freewaySegmentDirection(closest, west)).toBe('outbound');
+  expect(freewaySegmentDirection(west, east)).toBe('outbound');
 });

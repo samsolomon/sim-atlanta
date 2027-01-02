@@ -2,6 +2,18 @@ import { serviceDays } from '../sched/time';
 
 export type TrafficDirection = 'inbound' | 'outbound';
 
+/**
+ * A directed lane segment is inbound when its end is closer to Five Points
+ * than its start. Points are [x, z] in City metres from Five Points.
+ * Equal-distance segments use the outbound profile.
+ */
+export function freewaySegmentDirection(
+  from: readonly [number, number],
+  to: readonly [number, number],
+): TrafficDirection {
+  return to[0] ** 2 + to[1] ** 2 < from[0] ** 2 + from[1] ** 2 ? 'inbound' : 'outbound';
+}
+
 export interface TrafficConditions {
   /** Vehicles per kilometre per lane. */
   density: number;
