@@ -14,8 +14,9 @@ const afterFrame = () => frameOrTimeout().then(() => new Promise<void>(resolve =
 export class LatestBuild {
   private newest = 0;
   private startedAt = -Infinity;
-  /** `budget` null runs each build at once (?slice=0, Node). */
-  constructor(private readonly budget: BudgetOptions['budgetMs'] | null = sliceBudget(), private readonly nextTask: () => Promise<unknown> = afterFrame) { }
+  /** `budget` null runs each build at once (?slice=0, Node). `breakFrame` picks the steps that end their frame within budget. */
+  constructor(private readonly budget: BudgetOptions['budgetMs'] | null = sliceBudget(), private readonly nextTask: () => Promise<unknown> = afterFrame,
+    private readonly breakFrame?: BudgetOptions['breakFrame']) { }
 
   /** `build` is called when its first step runs, and applies its own result in its last. */
   async start(build: () => Build<void>) {
@@ -33,7 +34,7 @@ export class LatestBuild {
     }
     await this.nextTask();
     if (superseded()) return;
-    await runBudgeted(whileNewest(), { budgetMs: this.budget, nextFrame: this.nextTask });
+    await runBudgeted(whileNewest(), { budgetMs: this.budget, nextFrame: this.nextTask, breakFrame: this.breakFrame });
   }
 
   cancel() {

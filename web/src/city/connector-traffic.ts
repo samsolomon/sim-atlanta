@@ -1,7 +1,8 @@
 import { capitolTunnelFloorAt } from '../terrain/capitol-tunnel';
 import { onStudyTread, usesExit250 } from '../../../pipeline/prototypes/highway-four/contact';
 import { connectorTrafficRoutes, connectorTrafficRouteSteps, type TrafficLane } from './connector-traffic-routes';
-import { RoadTraffic, type RoadTrafficOptions, type TrafficCourse } from './road-traffic';
+import { RoadTraffic, slotsFor, type RoadTrafficOptions, type TrafficCourse } from './road-traffic';
+import type { Build } from '../core/slice';
 import type { ThroughFleet } from './tiles/freeway-traffic';
 
 export const CONNECTOR_TRAFFIC_CAP = { low: 48, high: 120 } as const;
@@ -34,6 +35,14 @@ export class ConnectorTraffic extends RoadTraffic {
   /** The routes the constructor would build, as steps, for a rejoin spread over frames. */
   static routeSteps(opts: ConnectorTrafficOptions) {
     return connectorTrafficRouteSteps(opts.city, (opts.neighbors ?? []).map(board => board.city));
+  }
+
+  /** With through cars: which of its own stay beside them, worked out a slice a frame for the constructor to pick up. */
+  static *dealSteps(opts: ConnectorTrafficOptions, routes: TrafficLane[]): Build<void> {
+    const peak = Math.max(...opts.hourly.weekday, ...opts.hourly.weekend);
+    if (!opts.through || !(peak > 0)) return;
+    const through = opts.through.on([opts, ...opts.neighbors ?? []].map(board => board.city.bounds)), courses = connectorCourses(routes);
+    yield* through.prepare(slotsFor(courses, CONNECTOR_TRAFFIC_CAP[opts.quality], peak, CONNECTOR_TRAFFIC_SEED, opts.quality), courses);
   }
 
   constructor(opts: ConnectorTrafficOptions, routes?: TrafficLane[]) {

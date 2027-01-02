@@ -1526,7 +1526,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let traffic = trafficOptions && new ConnectorTraffic(through ? { ...trafficOptions, through } : trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
-  const trafficRejoin = new LatestBuild();
+  const trafficRejoin = new LatestBuild(undefined, undefined, label => label === 'highway deal');
   /** Rejoin Connector traffic across the mounted boards: in a page that builds in steps, a share of
    * each frame from the next one, so no mount carries it. The old cars stay until it is done. */
   function extendConnectorTraffic() {
@@ -1590,6 +1590,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (through) {
       yield 'through lanes';
       through.on([trafficOptions, ...neighbors].map(board => board.city.bounds));
+      yield* ConnectorTraffic.dealSteps(options, routes);
     }
     yield 'connector layer';
     if (eastController.signal.aborted) return;
