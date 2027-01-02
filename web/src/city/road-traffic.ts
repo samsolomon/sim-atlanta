@@ -34,12 +34,12 @@ const PROFILE_TOLERANCE = .005;
 const CHECKS = [.5, .25, .75, .125, .375, .625, .875];
 /** Metres around a car's footprint that still count as on screen: its long low-sun shadow, and
  * an off-screen car that would block a visible one at the same spot. */
-const CULL_MARGIN = 30;
+export const CULL_MARGIN = 30;
 /** Scene heights a car can occupy, for culling before its height is known. */
-const CULL_Y = [-80, 150] as const;
+export const CULL_Y = [-80, 150] as const;
 /** A car shorter on screen than this, in CSS px, is not drawn. Trucks always are (Sam, 2026-12-14). */
-const MIN_CAR_PX = 1;
-const isTruck = (kind: Kind) => kind === 'box' || kind === 'semi';
+export const MIN_CAR_PX = 1;
+export const isTruck = (kind: Kind) => kind === 'box' || kind === 'semi';
 
 /** For each profile step of a line: the single vertex strictly inside it, -1, or -2 for several. */
 function corners(line: Line, steps: number, first = 0) {
@@ -55,7 +55,7 @@ function corners(line: Line, steps: number, first = 0) {
 }
 
 /** `line.at` without allocating: writes x, z into `out`. */
-function pointAt(course: TrafficCourse, s: number, out: { x: number; z: number }) {
+export function pointAt(course: TrafficCourse, s: number, out: { x: number; z: number }) {
   const { line } = course;
   const vertex = line.vertexAt(s), pts = course.travelPts ?? line.pts;
   const i = Math.min(Math.floor(vertex), pts.length - 2), f = vertex - i;
@@ -66,7 +66,7 @@ function pointAt(course: TrafficCourse, s: number, out: { x: number; z: number }
 }
 
 /** One course's per-frame state, built once so the frame loop allocates nothing. */
-interface LaneState {
+export interface LaneState {
   course: TrafficCourse;
   slots: Slot[];
   /** Placed together with signals or a moving queue (positions depend on each other). */
@@ -126,7 +126,7 @@ export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<voi
   }
 }
 /** One instanced draw: a kind, or one shaped body of it. */
-type Batch = `low:${BodyId}` | StandaloneKind | `${BodyKind}:${BodyId}`;
+export type Batch = 'far:car' | 'far:truck' | `low:${BodyId}` | StandaloneKind | `${BodyKind}:${BodyId}`;
 /** Keep the electric variants' existing minimum culling reach even when their fallback body is shorter. */
 const KIND_LENGTH: Record<Kind, number> = {
   sedan: 4.885, hatch: 4.1, suv: 4.9, van: 5.3, box: 8.2, pickup: roadPickupLength('xlt'), semi: SEMI_LENGTH,
@@ -165,6 +165,8 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 }
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
+  /** The most cars of one body to draw at once, where a layer has many more in all. */
+  mostOfBody?: number;
   street?: StreetPlan;
   /** Cars dealt once for the lanes that carry on into the strip, and where this layer draws them. */
   through?: Through;
@@ -395,8 +397,8 @@ function coverMovement(slots: Slot[], courses: TrafficCourse[], matches: (course
 }
 
 /** Cars dissolve over the last metres before a stretch that is not drawn, and so never at a join between two that are. */
-const EDGE_FADE = 18;
-function spanAt(spans: readonly Span[], s: number) {
+export const EDGE_FADE = 18;
+export function spanAt(spans: readonly Span[], s: number) {
   for (const span of spans) if (s >= span.from && s <= span.to) return span;
 }
 export function edgeFade(spans: readonly Span[], s: number, half: number) {
@@ -419,9 +421,9 @@ export class RoadTraffic {
   /** Signalised cars the footprint check dropped behind another car on their own course this
    * frame. A queue should never need it; opposing lanes pinching at a node are not counted. */
   signalOverlaps = 0;
-  private readonly material = vehicleMaterial(this.night, true);
-  private readonly contactAxles = new Map<Batch, ReturnType<typeof outerAxles>>();
-  private readonly meshes = new Map<Batch, THREE.InstancedMesh>();
+  protected readonly material = vehicleMaterial(this.night, true);
+  protected readonly contactAxles = new Map<Batch, ReturnType<typeof outerAxles>>();
+  protected readonly meshes = new Map<Batch, THREE.InstancedMesh>();
   private slots: Slot[];
   declare private streetRevision?: number;
   declare private streetLanes?: Set<TrafficCourse>;
@@ -437,11 +439,11 @@ export class RoadTraffic {
   private readonly peak: number;
   private share = 0;
   private pose = new THREE.Object3D();
-  private lanes: LaneState[] = [];
-  private readonly frustumBox = new THREE.Box3();
-  private readonly axles = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }];
-  private readonly point = { x: 0, z: 0 };
-  private readonly lightPoint = { x: 0, z: 0 };
+  protected lanes: LaneState[] = [];
+  protected readonly frustumBox = new THREE.Box3();
+  protected readonly axles = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }];
+  protected readonly point = { x: 0, z: 0 };
+  protected readonly lightPoint = { x: 0, z: 0 };
   /** Headlight pools at night on High (city/headlight-pools.ts); unset on Low. stepLegacy draws none. */
   lights: PoolSink | null = null;
   /** Streaming, between an unmount and this layer's rebuild: no headlight pool past these planes, as
@@ -451,7 +453,7 @@ export class RoadTraffic {
   /** One mast and head per stop line, coloured from the shared controller every frame. */
   private readonly heads: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[]; last: Uint8Array; street: boolean }[] = [];
 
-  constructor(private readonly opts: RoadTrafficOptions, courses: TrafficCourse[], cap: number, seed: number, name: string) {
+  constructor(protected readonly opts: RoadTrafficOptions, courses: TrafficCourse[], cap: number, seed: number, name: string) {
     this.group.name = name;
     this.group.userData.positionTier = 'illustrative';
     const profiles = [opts.hourly.weekday, opts.hourly.weekend];
@@ -593,7 +595,8 @@ export class RoadTraffic {
     }
   }
 
-  private carMesh(geometry: THREE.BufferGeometry, count: number, fade: boolean) {
+  protected carMesh(geometry: THREE.BufferGeometry, count: number, fade: boolean, most = this.opts.mostOfBody ?? Infinity) {
+    count = Math.min(count, most);
     const mesh = new THREE.InstancedMesh(geometry, this.material, count);
     geometry.setAttribute('braking', new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
       .setUsage(THREE.DynamicDrawUsage));
@@ -886,7 +889,7 @@ export class RoadTraffic {
   }
 
   /** Road height at `s` on a lane, from its cached profile; null where no road is drawn. */
-  private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
+  protected heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
     if (allowStreet && lane.spans) {
       const span = spanAt(lane.spans, s);
       if (span?.drawn && !span.cached?.()) return span.drawn() ? span.height!(s) : null;
@@ -901,6 +904,8 @@ export class RoadTraffic {
       return a === NO_ROAD ? this.exactHeight(lane, s, x, z) : a;
     }
     let smooth = lane.smooth[i];
+    // Over the frame's share: the line between its two ends will do, and a later frame looks closer.
+    if (!smooth && this.samples > this.closeLooks) return this.interpolate(lane, i, s0, span, s) ?? this.exactHeight(lane, s, x, z);
     if (!smooth) {
       // First use of this step: keep interpolating only if the drawn road agrees at its eighths,
       // which catches deck edges, steps in the surface and terrain folds.
@@ -938,7 +943,7 @@ export class RoadTraffic {
     return a + (b - a) * ((s - s0) / span);
   }
 
-  private exactHeight(lane: LaneState, s: number, x: number, z: number) {
+  protected exactHeight(lane: LaneState, s: number, x: number, z: number) {
     const { line, roads } = lane.course;
     const y = this.sample(x, z, roads[Math.min(roads.length - 1, Math.floor(line.vertexAt(s)))],lane);
     return y === null || !Number.isFinite(y) ? null : y;
@@ -1021,8 +1026,10 @@ export class RoadTraffic {
   private planes = 0;
 
   /** Road-surface samples and lanes stepped in the current update, for `?perf` (per-frame means). */
-  private samples = 0;
-  private lanesStepped = 0;
+  protected samples = 0;
+  /** Past this many samples in an update, a new stretch of road is not checked against its surface yet. */
+  protected closeLooks = Infinity;
+  protected lanesStepped = 0;
   private sample(x: number, z: number, road: VRoad, lane?: LaneState) {
     this.samples++;
     if (allowStreet && lane && this.streetLanes?.has(lane.course))
@@ -1030,7 +1037,7 @@ export class RoadTraffic {
     return this.opts.roadHeight(x, z, road);
   }
 
-  private step(clockMs: number, darkness: number, view?: THREE.Frustum, eye?: THREE.Vector3, pxPerMetre = 0) {
+  protected step(clockMs: number, darkness: number, view?: THREE.Frustum, eye?: THREE.Vector3, pxPerMetre = 0) {
     // Metres of camera distance per metre of car length, at MIN_CAR_PX.
     const reach = eye && pxPerMetre > 0 ? pxPerMetre / MIN_CAR_PX : Infinity;
     const timing = perf.trafficTiming;
@@ -1164,14 +1171,7 @@ export class RoadTraffic {
           (at, px, pz) => this.exactHeight(lane, at, px, pz), s, x, z, ux, uz) : undefined;
         if (timing && plane !== undefined) { this.planeMs += performance.now() - p0; this.planes++; }
         if (plane) {
-          // Forward and lateral tangents share the fitted plane. Orthonormalize
-          // before writing the matrix so crossfall does not shear the body.
-          const forwardNorm=Math.hypot(1,plane.grade), upNorm=Math.hypot(1,plane.grade,plane.roll);
-          const fx=ux/forwardNorm, fy=plane.grade/forwardNorm, fz=uz/forwardNorm;
-          const upX=(-ux*plane.grade-uz*plane.roll)/upNorm, upY=1/upNorm;
-          const upZ=(-uz*plane.grade+ux*plane.roll)/upNorm;
-          dirty=write(m,o,upY*fz-upZ*fy,upZ*fx-upX*fz,upX*fy-upY*fx,
-            upX,upY,upZ,fx,fy,fz,x,plane.y,z)||dirty;
+          dirty = writeOnPlane(m, o, plane, x, z, ux, uz) || dirty;
         } else {
           dirty = write(m, o, cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx,
             x, (front.y + rear.y) * .5 + .03, z) || dirty;
@@ -1241,7 +1241,7 @@ export class RoadTraffic {
   }
 
   /** One axle on the lane's drawn road, or false where the road is missing or off the board. */
-  private axle(lane: LaneState, at: number, box: TerrainCity['bounds'], out: { x: number; z: number; y: number }) {
+  protected axle(lane: LaneState, at: number, box: TerrainCity['bounds'], out: { x: number; z: number; y: number }) {
     const line = lane.course.line;
     if (lane.course.closed) at = THREE.MathUtils.euclideanModulo(at, line.length);
     const p = pointAt(lane.course, at, out);
@@ -1396,9 +1396,19 @@ export class RoadTraffic {
   }
 }
 
+/** A car's matrix on the plane its wheels were fitted to. */
+export function writeOnPlane(m: Float32Array, o: number, plane: { grade: number; roll: number; y: number }, x: number, z: number, ux: number, uz: number) {
+  // Forward and lateral tangents share the fitted plane. Orthonormalize
+  // before writing the matrix so crossfall does not shear the body.
+  const { grade, roll } = plane, forwardNorm = Math.hypot(1, grade), upNorm = Math.hypot(1, grade, roll);
+  const fx = ux / forwardNorm, fy = grade / forwardNorm, fz = uz / forwardNorm;
+  const upX = (-ux * grade - uz * roll) / upNorm, upY = 1 / upNorm, upZ = (-uz * grade + ux * roll) / upNorm;
+  return write(m, o, upY * fz - upZ * fy, upZ * fx - upX * fz, upX * fy - upY * fx, upX, upY, upZ, fx, fy, fz, x, plane.y, z);
+}
+
 /** Write a pose (rotation columns, then position) at `o` of a column-major matrix array; true
  * if any element changed. */
-function write(m: Float32Array, o: number, e0: number, e1: number, e2: number, e4: number, e5: number, e6: number,
+export function write(m: Float32Array, o: number, e0: number, e1: number, e2: number, e4: number, e5: number, e6: number,
   e8: number, e9: number, e10: number, x: number, y: number, z: number) {
   const before = m[o] !== Math.fround(e0) || m[o + 1] !== Math.fround(e1) || m[o + 2] !== Math.fround(e2) ||
     m[o + 4] !== Math.fround(e4) || m[o + 5] !== Math.fround(e5) || m[o + 6] !== Math.fround(e6) ||

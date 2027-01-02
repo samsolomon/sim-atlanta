@@ -76,12 +76,12 @@ function dealer<T extends string>(options: readonly (readonly [T, number])[]) {
  * hourly profile brings them on, so the shares hold at any hour, not only at the busiest. The
  * nearest cars dealt before it in its lane, ahead and behind, may not match in both (`alike` bodies count as one). No random draw is used and no slot moves.
  */
-export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet, first: Partial<Record<BodyId, string>> = {}) {
+export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet, first: Partial<Record<BodyId, string>> = {}, tones = TONES) {
   const firsts = new Map(Object.entries(first));
   const lanes = new Map<Lane, Dealt<Lane>[]>();
   // Slots an electric car takes over keep a look for when it is not drawn, outside the tally.
   const deal = (group: readonly Dealt<Lane>[]) => {
-    const tone = dealer(Object.entries(TONES) as [Tone, number][]);
+    const tone = dealer(Object.entries(tones) as [Tone, number][]);
     const body = new Map(Object.entries(fleet).map(([kind, mix]) => [kind, dealer(mix)]));
     const paint = new Map<string, ReturnType<typeof dealer<string>>>();
     for (const slot of [...group].sort((a, b) => a.threshold - b.threshold || a.phase - b.phase)) {

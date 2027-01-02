@@ -40,6 +40,8 @@ export interface Through { fleet: ThroughFleet; spans: ReadonlyMap<TrafficCourse
  */
 export interface ThroughFleet {
   courses: ThroughCourse[];
+  /** Every lane of the whole board south of the strip, as a layer on all its boards has them. */
+  lanes: readonly TrafficCourse[];
   slots: Slot[];
   bounds: Bounds;
   /** North of this and past x 1800, a car is on the strip: the layer's own clip planes don't cut it. */
@@ -303,7 +305,7 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
   yield 'through ends';
   let latest: { key: string; through: Through } | undefined;
   const fleet: ThroughFleet = {
-    courses, slots,
+    courses, slots, lanes,
     // A car length beyond the two outer clipping planes, and the whole board to the south.
     bounds: { minX: host.minX, minZ: streetBounds.minZ - 20, maxX: streetBounds.maxX + 20, maxZ: host.maxZ },
     edgeZ: PAST_Z,
