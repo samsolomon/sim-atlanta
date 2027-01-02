@@ -110,3 +110,16 @@ it('does not leave a stripe under paint on the south edge that differs the other
   const at = (m: typeof north, x: number, y: number) => (m.image as unknown as Canvas).data[(y * 80 + x) * 4];
   expect([at(north, 41, 28), at(south, 41, 20)]).toEqual([at(north, 10, 28), at(south, 10, 20)]);
 });
+
+it('uses eight padding rows at half size and sixteen at full size across a mixed pair', async () => {
+  const { paddedGround } = await import('./half-far-ground');
+  vi.stubGlobal('document', { createElement: () => new Canvas() });
+  const a = filled(200), b = filled(100);
+  a.height = 64; a.data.fill(200);
+  const native = (c: Canvas) => c as unknown as HTMLCanvasElement;
+  const north = paddedGround(native(a), native(b), true, false, 0) as unknown as Canvas;
+  const south = paddedGround(native(b), native(a), false, true, 0) as unknown as Canvas;
+  expect([north.height, south.height]).toEqual([80, 40]);
+  expect(north.row(64)).toEqual([100, 100, 100]);
+  expect(south.row(0)).toEqual([200, 200, 200]);
+});

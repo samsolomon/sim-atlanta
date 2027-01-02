@@ -179,7 +179,7 @@ export function groundMap(...args: Parameters<typeof groundMapSteps>) {
 }
 
 /** The canvas stays private until every pass has painted, in the same order as boot. */
-export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, resolution?: number | { width: number; height: number }, board: TerrainCity = data) {
+export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, resolution?: number | { width: number; height: number }, board: TerrainCity = data, sliced = false) {
   const canvas = document.createElement('canvas');
   const size = typeof resolution === 'object' ? resolution : groundMapSize(data.bounds, quality, resolution);
   canvas.width = size.width;
@@ -213,7 +213,9 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   const zebraPattern = [Math.max(.65, 1.45 * markTexel), Math.max(.75, 1.25 * markTexel)];
   const covers = (data.ground ?? []).filter(g => g.kind in landColors)
     .sort((a,b) => landOrder.indexOf(a.kind) - landOrder.indexOf(b.kind));
+  let batch = 0;
   for (const g of covers) {
+    if (sliced && ++batch % 32 === 0) yield 'ground batch';
     ctx.beginPath();
     for (const ring of g.rings) { trace(ctx, ring); ctx.closePath(); }
     ctx.fillStyle = landColors[g.kind];
@@ -431,10 +433,14 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   // Sidewalks go down first so a casing can't cut across the next intersection.
   const stubs = data.groundStubs ?? [];
   yield 'board roads';
-  for (const r of [...roads, ...stubs]) if (streets.has(r.cls)) stroke(r, roadWidth(r) + 5, PAL.sidewalk);
+  for (const r of [...roads, ...stubs]) {
+    if (sliced && ++batch % 32 === 0) yield 'ground batch';
+    if (streets.has(r.cls)) stroke(r, roadWidth(r) + 5, PAL.sidewalk);
+  }
   const localStreets = roads.filter(r => r.cls === 'residential' && ansleyStreet(r));
   const pavers = localStreets.length ? paverSurface(quality === 'high') : PAL.sidewalk;
   for (const r of localStreets) {
+    if (sliced && ++batch % 32 === 0) yield 'ground batch';
     const width = roadWidth(r);
     stroke(r, width+5, pavers);
     stroke(r, width+1.9, '#819272');
@@ -455,6 +461,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   paintTrailShoulders(ctx, roads, board);
   for (const r of stubs) stroke(r, roadWidth(r), paths.has(r.cls) ? PAL.sidewalk : PAL.asphalt);
   for (const r of roads) {
+    if (sliced && ++batch % 32 === 0) yield 'ground batch';
     if (markedCrossing(r) || ansleyCrossing(r)) continue;
     if (yard === 'east-s9' && apronAccess(r)) {
       stroke(r, 3.2, '#c4c0b3');
@@ -487,6 +494,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
     stroke(r, w, r.sub === 'sidewalk' && ansleyStreet(r) ? pavers : paths.has(r.cls) ? PAL.sidewalk : r.cls === 'motorway' ? PAL.asphaltHwy : PAL.asphalt, ga13Rim(r, b));
   }
   for (const r of roads) {
+    if (sliced && ++batch % 32 === 0) yield 'ground batch';
     const profile = streetProfile(r);
     if (profile) {
       const pieces = markings.get(r) ?? [r.pts];
@@ -539,6 +547,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
     type Segment = { a: P2; b: P2; road: PaintRoad };
     const index = new PlacementIndex<Segment>(24);
     for (const r of roads) {
+      if (sliced && ++batch % 32 === 0) yield 'ground batch';
       if (!streets.has(r.cls) && !markedCrossing(r) && !ansleyCrossing(r)) continue;
       for (let i = 1; i < r.pts.length; i++) {
         const a = r.pts[i - 1], b = r.pts[i];

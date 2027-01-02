@@ -169,7 +169,7 @@ export class SquareMosaic {
   /** `south`: load the south band's rows when wanted (streaming: on unless ?stream=0).
    * `east`: load the east strip's rows too (?east=1, with streaming). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
-    private readonly beginRow?: (direction: Section) => { prepare: PrepareRow; validate?: () => void }, readonly south = false, readonly east = false) {
+    private readonly beginRow?: (direction: Section) => { prepare: PrepareRow; validate?: () => void; groundTrial?: import('./half-far-ground').HalfFarGround }, readonly south = false, readonly east = false) {
     // The scheduler is part of streaming (which is what loads south rows): without it
     // every section builds as soon as its files are in, as before.
     this.turns = south ? new BuildTurns() : undefined;

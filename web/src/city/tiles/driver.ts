@@ -43,7 +43,7 @@ export function measure(group: Object3D) {
         maps.add(mat.map as unknown as Texture);
     }
   });
-  for (const map of maps) bytes += Math.ceil(map.image.width * map.image.height * 16/3);
+  for (const map of maps) bytes += Math.max(map.userData?.fullGroundBytes ?? 0, Math.ceil(map.image.width * map.image.height * 16/3));
   return cost(bytes, triangles, draws);
 }
 

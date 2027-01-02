@@ -398,7 +398,7 @@ export type PrepareRow = (id: Board, area: TrafficArea) => Build<void> | undefin
 /** Called with a section's built areas before they join the board; a promise holds the join. */
 export type ReadyRows = (built: Map<Board, TrafficArea>) => Promise<void> | undefined;
 
-export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow; ready?: ReadyRows;
+export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { groundTrial?: import('../city/half-far-ground').HalfFarGround; northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow; ready?: ReadyRows;
   /** The strip has complete backing under skipped Midtown neighbours. */
   standalone?: boolean;
   backfill?: boolean;
@@ -544,7 +544,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             if (b.id === hendersonId) return hendersonFinish(quality === 'high', terrainY);
           }
           : id === 'east-s8' ? inmanFinish(quality === 'high', terrainY) : id === "east-s7" ? b => b.id === breweryId ? breweryFinish : factoryFinish(b.id) ?? wardOfficeFinish(b.id, quality === "high", grid) : id === "east-s9" ? b => hulseyBuilding(b.id) ?? krogFinish?.(b) : id === "east-s10" ? b => hulseyBuilding(b.id) : undefined,
-        boardRoads, boardGround: southPaint?.ground,
+        groundTrial: options?.groundTrial, boardRoads, boardGround: southPaint?.ground,
         // The S10 trail bridge is more than a kilometre away. Use the
         // existing skirt batch so the King Memorial seam adds no draw.
         boardDetails: id === 'east-s10'
@@ -727,7 +727,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   // disposed: nothing half-built is registered or left behind (the area is not in the scene).
   if (direction === 'r16') performance.mark('r16:build-start');
   const workBefore = sliceStats.totalMs;
-  const built = budget ? await runBudgeted(buildPatches(), { budgetMs: budget, nextFrame: next, stats: sliceStats, work: own }) : runSync(buildPatches());
+  const built = budget ? await runBudgeted(buildPatches(), { breakFrame: options?.groundTrial?.pause, budgetMs: budget, nextFrame: next, stats: sliceStats, work: own }) : runSync(buildPatches());
   if (budget) sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
   // A replayed bake that the mount left stale (fewer carves than baked) builds its ground now.
   for (const area of built.values()) area.groundSurface.endBake();

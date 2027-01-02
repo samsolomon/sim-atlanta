@@ -49,7 +49,7 @@ export function restoreOwn(now: Uint8ClampedArray, before: Uint8ClampedArray, af
  * `first` and `second` share a stretch of an edge: `second` lies east of `first`, or south of it.
  * Returns the undo. It paints a strip per frame, so a repair never holds one frame for all of them.
  */
-export async function healEastSeam(root: string, first: Side, second: Side, quality: TerrainQuality, still: () => boolean) {
+export async function healEastSeam(root: string, first: Side, second: Side, quality: TerrainQuality, still: () => boolean, groundTrial?: import('../city/half-far-ground').HalfFarGround) {
   const a = first.area.bounds, b = second.area.bounds;
   const axis: Axis = a.maxX === b.minX ? 0 : 1;
   const at = axis ? b.minZ : b.minX;
@@ -77,7 +77,10 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
   const undo: (() => void)[] = [];
   const revert = () => { for (const step of undo) step(); };
   /** Whether both boards still stand after giving the thread back. */
-  const resume = async () => { await nextFrame(); return still(); };
+  const resume = async () => {
+    do { await nextFrame(); } while (still() && groundTrial?.moving);
+    return still();
+  };
   for (const [side, own, other, neighbour] of [[first, firstRoads, secondRoads, second], [second, secondRoads, firstRoads, first]] as const) {
     if (!await resume()) { revert(); return undefined; }
     const target = groundCanvas(side);
@@ -93,6 +96,16 @@ export async function healEastSeam(root: string, first: Side, second: Side, qual
     // Reading and painting the board's canvas is its own step: with the compare above it ran 51 ms at 4x.
     if (!await resume()) { revert(); return undefined; }
     const { bounds } = side.area, { canvas, map } = target;
+    if (groundTrial) {
+      // Keep the road delta in world coordinates. Undo removes just this
+      // layer even if the underlying board changed size in the meantime.
+      undo.push(groundTrial.repair(side.area.board.material as object, dest => {
+        const sx = dest.width / (bounds.maxX - bounds.minX), sz = dest.height / (bounds.maxZ - bounds.minZ);
+        dest.getContext('2d')!.drawImage(both.canvas, (area.minX - bounds.minX) * sx, (area.minZ - bounds.minZ) * sz,
+          (area.maxX - area.minX) * sx, (area.maxZ - area.minZ) * sz);
+      }));
+      continue;
+    }
     const perX = canvas.width / (bounds.maxX - bounds.minX), perZ = canvas.height / (bounds.maxZ - bounds.minZ);
     const left = (area.minX - bounds.minX) * perX, width = (area.maxX - area.minX) * perX;
     const top = (area.minZ - bounds.minZ) * perZ, height = (area.maxZ - area.minZ) * perZ;
