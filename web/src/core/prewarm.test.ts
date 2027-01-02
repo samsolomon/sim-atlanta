@@ -219,7 +219,7 @@ describe('shadow-depth prewarm', () => {
     map.dispose();
   });
 
-  it('keeps depth queued through a main shadow refresh without delaying colour', () => {
+  it('keeps depth queued through a main shadow refresh', () => {
     const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), caster = mesh();
     sun.castShadow = caster.castShadow = true;
     sun.shadow.map = new THREE.WebGLRenderTarget(64, 64);
@@ -227,7 +227,7 @@ describe('shadow-depth prewarm', () => {
     const r = shadowRenderer();
     const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
     p.scan();
-    expect(p.step(12, false, true)).toBe(1);
+    expect(p.step(12)).toBe(1);
     expect(p.step(12, false, true)).toBe(0);
     expect(p.pending).toBe(1);
     expect(r.renders.map(x => x.shadow)).toEqual([false]);
@@ -238,6 +238,56 @@ describe('shadow-depth prewarm', () => {
     sun.shadow.map.dispose();
   });
 
+  it('holds the colour batch off a main shadow refresh, then draws it whole on the next frame', () => {
+    const scene = new THREE.Scene();
+    for (let i = 0; i < 12; i++) scene.add(mesh());
+    const r = fakeRenderer(), p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    expect(p.step(12, false, true)).toBe(0);
+    expect(r.renders()).toBe(0);
+    expect(p.step(12)).toBe(12);
+    p.dispose();
+  });
+
+  it('draws at most four a frame, never none, while redraws run back to back', async () => {
+    const scene = new THREE.Scene(), row = new THREE.Group();
+    for (let i = 0; i < 6; i++) row.add(mesh());
+    scene.add(row);
+    const r = fakeRenderer(), p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    const mounted = p.upload(row);
+    expect([1, 2, 3].map(() => p.step(12, false, true))).toEqual([0, 4, 2]);
+    await mounted;
+    p.dispose();
+  });
+
+  it('holds new work again after the queue drained on a redraw frame', () => {
+    const scene = new THREE.Scene();
+    scene.add(mesh());
+    const r = fakeRenderer(), p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    expect([p.step(12, false, true), p.step(12, false, true)]).toEqual([0, 1]);
+    scene.add(mesh());
+    p.scan();
+    expect(p.step(12, false, true)).toBe(0);
+    expect(p.step(12)).toBe(1);
+    p.dispose();
+  });
+
+  it('holds an area\'s compile-ahead too, at most four a frame, and holds the next one again', async () => {
+    const r = fakeRenderer();
+    Object.assign(r.renderer, { info: { programs: [] } });
+    const p = createPrewarmer(r.renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    const row = (n: number) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) g.add(mesh()); return g; };
+    const first = p.compileAhead(row(7), () => null);
+    expect([1, 2, 3].map(() => p.step(12, false, true))).toEqual([0, 4, 3]);
+    await first;
+    const second = p.compileAhead(row(1), () => null);
+    expect(p.step(12, false, true)).toBe(0);
+    expect(p.step(12)).toBe(1);
+    await second;
+    p.dispose();
+  });
+
   it('allows a single depth caster after 30 eligible frames of continuous redraws', () => {
     const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), a = mesh(), b = mesh();
     sun.castShadow = a.castShadow = b.castShadow = true;
@@ -246,7 +296,7 @@ describe('shadow-depth prewarm', () => {
     const r = shadowRenderer();
     const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
     p.scan();
-    expect(p.step(12, false, true)).toBe(2);
+    expect(p.step(12)).toBe(2);
     for (let i = 0; i < 30; i++) expect(p.step(12, false, true)).toBe(0);
     expect(p.step(12, false, true)).toBe(1);
     expect(p.pending).toBe(1);

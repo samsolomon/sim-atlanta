@@ -4041,8 +4041,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const t = performance.now();
       // A phone can spend a whole frame linking one new material. Keep the
       // adaptive batch for uploads, where many objects share a compiled program.
-      // The scratch camera deliberately bypasses culling. A depth batch
-      // can add 12 colour and 12 depth draws to a full shadow refresh.
+      // The scratch camera deliberately bypasses culling, so a batch can add 12 colour draws, and
+      // 12 depth draws, to a full shadow refresh. It waits for the next frame instead.
       if (prewarmer.step(prewarmBatch, low, refreshedSun)) {
         const ms = performance.now() - t;
         perf.prewarmStep(ms);
